@@ -1,6 +1,6 @@
 # Attraction by Vera — Admin Contributor Handover
 
-This document describes the repository as inspected on 10 October 2026. It is
+This document describes the repository. It is
 an implementation handover, not authorization to change the customer
 storefront or introduce production services.
 
@@ -50,8 +50,25 @@ The current division of responsibility is:
   flows. Those files are protected as detailed in section 4.
 - Admin contributor: implement admin pages and local management interactions
   within the existing `/admin` section and shell.
-- Both contributors: coordinate before changing shared design, data, types,
-  persistence contracts, dependencies, or configuration.
+- Admin work may begin now: add admin route pages beneath the existing
+  `src/app/admin/` tree and use the existing shell and reusable components.
+- Do not independently redesign or replace the storefront's product, category,
+  order, customer, state, or persistence architecture. Coordinate any change
+  that would make admin data shared with or alter storefront behavior.
+
+### Pre-implementation checklist
+
+Before writing admin features, the contributor should:
+
+- Inspect the latest committed repository and confirm the agreed base commit;
+  do not rely on uncommitted files in another contributor's working tree.
+- Create and work on a dedicated feature branch from that base.
+- Read this handover and inspect the current admin shell, shared types/data,
+  and storefront state boundaries.
+- Confirm with the storefront owner any decision that changes shared product
+  data, categories, order state, persistence, or customer information.
+- Keep independent admin-only mock data, types, and state separate unless a
+  shared-data change is explicitly approved.
 
 ## 2. Existing admin implementation
 
@@ -133,6 +150,85 @@ products. The other listed admin sections are in the wider production scope
 and in the existing navigation; clarify priorities with the project owner if
 the available time does not cover all of them. Do not omit or silently redefine
 a documented section.
+
+### Admin scope by data readiness
+
+The contributor may implement admin page structure and interactions in
+parallel with these data decisions, provided they use the existing shell and
+shared UI and keep any new state admin-specific.
+
+#### 1. Can be built immediately with existing data and types
+
+- Admin route pages, forms, tables, filters, empty states and local interaction
+  patterns under `src/app/admin/`, using the existing `AdminShell` and shared
+  UI components.
+- A read-only product catalogue view, product detail presentation, and basic
+  search/filtering from `src/data/products.ts` and `src/types/product.ts`.
+- A read-only category listing and category labels from
+  `src/data/categories.ts` and `src/types/category.ts`.
+- Dashboard product/category counts derived from those existing collections.
+  These counts are catalogue counts only; do not present them as stock,
+  sales, or business-performance metrics.
+- Admin view-models and status presentation that use the existing
+  `CartItem`, `MockOrder`, `OrderItem`, `OrderStatus`, and checkout types,
+  along with `formatNaira`, shared `Badge`, `Button`, `Input`, `Card`,
+  `Container`, `EmptyState`, and `PageHeading`.
+
+Existing types can shape a view, but the admin route currently has no access
+to the storefront provider and there is no admin order/customer collection.
+Do not imply that typed views are already connected to live storefront
+records.
+
+#### 2. Needs new admin-specific mock data or types
+
+Keep these additions isolated from storefront data contracts, for example in
+new admin-scoped modules under `src/data/admin/` and
+`src/components/admin/`. These directories do not currently contain mock
+data or management models. Do not put admin-only types into the shared
+`src/types/` tree without owner coordination.
+
+- Representative admin order records and dashboard/reports fixtures for
+  recent orders, sales summaries, best sellers, trends and payment/delivery
+  displays. Use the existing order types when they accurately fit; add
+  admin-only fixture data separately.
+- Inventory records, stock quantities and low-stock thresholds; none exist
+  in current product or variant types.
+- Admin customer fixtures and fields not derivable from safe persisted orders,
+  such as account-creation date. Clearly label invented records as management
+  sample data, not actual store customers.
+- Reviews as records; current products contain only static rating and review
+  count.
+- Coupon and promotion management records, plus any minimal roles/settings
+  presentation. Their detailed rules and schemas are unspecified.
+- Local editable product records for forms and demonstrations. They may start
+  from copies of the existing products, but mutations must remain isolated
+  from storefront imports until the owner approves a shared data contract.
+
+#### 3. Requires coordination with the storefront owner first
+
+- Making admin product edits, publishing/archive changes, price changes,
+  variants, or stock changes update products displayed by the storefront.
+  The storefront currently imports static product data; there is no shared
+  mutable catalogue service.
+- Adding/removing/renaming categories, or changing category identifiers and
+  assignments that storefront routes, filters, or products depend on.
+- Reading or changing actual storefront orders across routes, changing the
+  order status transition rules, or sharing persistence. The admin layout does
+  not use `StorefrontStateProvider`; directly editing the storefront's
+  localStorage contract is not an approved integration.
+- Accessing, persisting, or exposing customer names, emails, phone numbers,
+  addresses, account records, or other customer information. Safe persisted
+  orders intentionally omit checkout contact/address details; address and
+  profile pages are not durable customer records.
+- Replacing or redesigning the storefront's product/data/state/persistence
+  architecture, changing shared product/category/order types, or modifying
+  protected storefront files.
+- Introducing coupon/promotion rules that alter storefront prices or checkout,
+  or any payment, delivery, authentication, or authorization behavior.
+
+Until a decision is approved, build against isolated admin fixtures and keep
+admin actions scoped to those fixtures. Coordination is required before
+turning a standalone admin view into a cross-area shared data flow.
 
 ## 4. Files the contributor must not modify
 
