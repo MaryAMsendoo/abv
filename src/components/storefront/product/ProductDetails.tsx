@@ -2,8 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/shared/Icon";
+import { useStorefrontState } from "@/context/StorefrontState";
 import { ProductCard } from "@/components/storefront/home/ProductCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -27,7 +29,13 @@ function getDiscount(product: Product) {
 }
 
 export function ProductDetails({ product }: ProductDetailsProps) {
+  const router = useRouter();
   const category = categories.find((item) => item.id === product.categoryId);
+  const {
+    addToCart,
+    toggleWishlist,
+    wishlistIds,
+  } = useStorefrontState();
   const [quantity, setQuantity] = useState(1);
   const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>(
     () =>
@@ -39,7 +47,7 @@ export function ProductDetails({ product }: ProductDetailsProps) {
       ),
   );
   const [notice, setNotice] = useState("");
-  const [isWishlisted, setIsWishlisted] = useState(false);
+  const isWishlisted = wishlistIds.includes(product.id);
   const discount = getDiscount(product);
   const relatedProducts = products.filter(
     (item) => item.id !== product.id && item.categoryId === product.categoryId,
@@ -51,20 +59,14 @@ export function ProductDetails({ product }: ProductDetailsProps) {
     setNotice("");
   }
 
-  function announcePrototypeAction(action: "cart" | "checkout") {
-    const variantDescription = Object.entries(selectedVariants)
-      .map(([name, value]) => `${name}: ${value}`)
-      .join(", ");
-    const selection = variantDescription ? ` (${variantDescription})` : "";
+  function handleAddToCart() {
+    addToCart(product.id, quantity, selectedVariants);
+    setNotice(`${quantity} × ${product.name} added to your prototype cart.`);
+  }
 
-    if (action === "checkout") {
-      setNotice("Checkout is a prototype flow and is not connected yet.");
-      return;
-    }
-
-    setNotice(
-      `${quantity} × ${product.name}${selection} selected. Cart is a prototype and is not persisted yet.`,
-    );
+  function handleBuyNow() {
+    addToCart(product.id, quantity, selectedVariants);
+    router.push("/cart");
   }
 
   return (
@@ -218,7 +220,7 @@ export function ProductDetails({ product }: ProductDetailsProps) {
               </div>
               <Button
                 className="min-w-36 flex-1 sm:flex-none"
-                onClick={() => announcePrototypeAction("cart")}
+                onClick={handleAddToCart}
                 variant="secondary"
               >
                 Add to cart
@@ -228,11 +230,11 @@ export function ProductDetails({ product }: ProductDetailsProps) {
                 aria-pressed={isWishlisted}
                 className="size-11 min-h-11 px-0"
                 onClick={() => {
-                  setIsWishlisted((current) => !current);
+                  toggleWishlist(product.id);
                   setNotice(
                     isWishlisted
-                      ? "Removed from your prototype wishlist."
-                      : "Added to your prototype wishlist. This is not persisted yet.",
+                      ? "Removed from your wishlist."
+                      : "Added to your wishlist.",
                   );
                 }}
                 variant="outline"
@@ -245,7 +247,7 @@ export function ProductDetails({ product }: ProductDetailsProps) {
             </div>
             <Button
               className="mt-3 w-full sm:w-auto"
-              onClick={() => announcePrototypeAction("checkout")}
+              onClick={handleBuyNow}
             >
               Buy now
             </Button>
@@ -276,9 +278,9 @@ export function ProductDetails({ product }: ProductDetailsProps) {
           </section>
         )}
 
-        <span className="sr-only" id="reviews">
+        <div className="sr-only" id="reviews">
           Reviews shown here are sample product ratings.
-        </span>
+        </div>
       </div>
     </main>
   );

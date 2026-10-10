@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/shared/Icon";
 import { Container } from "@/components/ui/Container";
+import { useStorefrontState } from "@/context/StorefrontState";
 
 const navigation = [
   { href: "/", label: "Home" },
@@ -21,16 +22,28 @@ const quickLinks = [
   { href: "/account", label: "Account", icon: "user" as const },
 ];
 
+function getQuickLinkLabel(label: string, count: number) {
+  return count > 0
+    ? `${label}, ${count} ${count === 1 ? "item" : "items"}`
+    : label;
+}
+
 export function StorefrontHeader() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { cartItems, isHydrated, wishlistIds } = useStorefrontState();
+  const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
+  const quickLinkCounts: Record<string, number> = {
+    Wishlist: wishlistIds.length,
+    Cart: cartCount,
+  };
 
   function closeMenu() {
     setMenuOpen(false);
   }
 
   return (
-    <header className="relative z-30 border-b border-border bg-white">
+    <header className="sticky top-0 z-30 border-b border-border bg-white">
       <Container wide className="flex min-h-[5rem] items-center justify-between gap-4 py-3 lg:min-h-[6.25rem]">
         <Link
           aria-label="Attractions by Vera home"
@@ -93,14 +106,25 @@ export function StorefrontHeader() {
           <div className="flex items-center gap-4">
             {quickLinks.map((item) => (
               <Link
-                aria-label={item.label}
-                className="inline-flex size-10 items-center justify-center text-foreground transition-colors hover:text-brand-copper"
+                aria-label={getQuickLinkLabel(
+                  item.label,
+                  isHydrated ? quickLinkCounts[item.label] : 0,
+                )}
+                className="relative inline-flex size-10 items-center justify-center text-foreground transition-colors hover:text-brand-copper"
                 href={item.href}
                 key={item.label}
                 prefetch={false}
                 title={item.label}
               >
                 <Icon name={item.icon} className="size-6" />
+                {isHydrated && quickLinkCounts[item.label] > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-0 top-0 inline-flex min-w-4 -translate-y-0.5 translate-x-0.5 items-center justify-center rounded-full bg-brand-copper px-1 text-[0.625rem] font-semibold leading-4 text-white"
+                  >
+                    {quickLinkCounts[item.label]}
+                  </span>
+                )}
               </Link>
             ))}
           </div>
@@ -109,14 +133,25 @@ export function StorefrontHeader() {
         <div className="flex items-center gap-1 xl:hidden">
           {quickLinks.map((item) => (
             <Link
-              aria-label={item.label}
-              className="inline-flex size-10 items-center justify-center text-foreground hover:text-brand-copper sm:size-11"
+              aria-label={getQuickLinkLabel(
+                item.label,
+                isHydrated ? quickLinkCounts[item.label] : 0,
+              )}
+              className="relative inline-flex size-10 items-center justify-center text-foreground hover:text-brand-copper sm:size-11"
               href={item.href}
               key={item.label}
               prefetch={false}
               title={item.label}
             >
               <Icon name={item.icon} />
+              {isHydrated && quickLinkCounts[item.label] > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-0 top-0 inline-flex min-w-4 -translate-y-0.5 translate-x-0.5 items-center justify-center rounded-full bg-brand-copper px-1 text-[0.625rem] font-semibold leading-4 text-white"
+                >
+                  {quickLinkCounts[item.label]}
+                </span>
+              )}
             </Link>
           ))}
           <button

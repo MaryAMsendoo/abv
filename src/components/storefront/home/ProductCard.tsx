@@ -1,6 +1,10 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
+import { Icon } from "@/components/shared/Icon";
+import { useStorefrontState } from "@/context/StorefrontState";
 import { formatNaira } from "@/lib/currency";
 import type { Product } from "@/types/product";
 
@@ -19,39 +23,54 @@ function getDiscount(product: Product) {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
+  const { wishlistIds, toggleWishlist } = useStorefrontState();
   const discount = getDiscount(product);
   const fullStars = Math.round(product.rating);
+  const isWishlisted = wishlistIds.includes(product.id);
 
   return (
     <article className="group min-w-0">
-      <Link
-        aria-label={`View ${product.name}`}
-        className="relative block aspect-[4/4.25] overflow-hidden rounded-md bg-surface"
-        href={`/products/${product.slug}`}
-        prefetch={false}
-      >
-        <Image
-          alt={product.imageAlt}
-          className="object-contain p-5 transition-transform duration-300 group-hover:scale-[1.04] sm:p-7"
-          fill
-          sizes="(max-width: 639px) 76vw, (max-width: 1023px) 42vw, (max-width: 1279px) 30vw, 22vw"
-          src={product.image}
-        />
-        {discount && (
-          <Badge
-            aria-label={`${discount}% off`}
-            className="absolute left-3 top-3 rounded-sm bg-brand-copper px-2.5 py-1.5 text-white"
-            tone="brand"
-          >
-            -{discount}%
-          </Badge>
-        )}
-        {product.isNew && (
-          <Badge className="absolute right-3 top-3 bg-white/90 text-foreground">
-            New
-          </Badge>
-        )}
-      </Link>
+      <div className="relative">
+        <Link
+          aria-label={`View ${product.name}`}
+          className="relative block aspect-[4/4.25] overflow-hidden rounded-md bg-surface"
+          href={`/products/${product.slug}`}
+          prefetch={false}
+        >
+          <Image
+            alt={product.imageAlt}
+            className="object-contain p-5 transition-transform duration-300 group-hover:scale-[1.04] sm:p-7"
+            fill
+            sizes="(max-width: 639px) 76vw, (max-width: 1023px) 42vw, (max-width: 1279px) 30vw, 22vw"
+            src={product.image}
+          />
+          {discount && (
+            <Badge
+              aria-label={`${discount}% off`}
+              className="absolute left-3 top-3 rounded-sm bg-brand-copper px-2.5 py-1.5 text-white"
+              tone="brand"
+            >
+              -{discount}%
+            </Badge>
+          )}
+        </Link>
+        <button
+          aria-label={
+            isWishlisted
+              ? `Remove ${product.name} from wishlist`
+              : `Add ${product.name} to wishlist`
+          }
+          aria-pressed={isWishlisted}
+          className="absolute right-3 top-3 inline-flex size-10 items-center justify-center rounded-full bg-white/95 text-foreground shadow-[var(--shadow-card)] transition-colors hover:text-brand-copper"
+          onClick={() => toggleWishlist(product.id)}
+          type="button"
+        >
+          <Icon
+            className={`size-5 ${isWishlisted ? "fill-brand-copper text-brand-copper" : ""}`}
+            name="heart"
+          />
+        </button>
+      </div>
       <div className="pt-3">
         <Link
           className="text-sm font-semibold text-foreground hover:text-brand-copper"

@@ -1,3 +1,4 @@
+import { StorefrontStateProvider } from "@/context/StorefrontState";
 import { StorefrontFooter } from "@/components/storefront/layout/StorefrontFooter";
 import { StorefrontHeader } from "@/components/storefront/layout/StorefrontHeader";
 
@@ -14,9 +15,11 @@ export default function StoreLayout({
       >
         Skip to content
       </a>
-      <StorefrontHeader />
-      {children}
-      <StorefrontFooter />
+      <StorefrontStateProvider>
+        <StorefrontHeader />
+        {children}
+        <StorefrontFooter />
+      </StorefrontStateProvider>
     </>
   );
 }
