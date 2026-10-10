@@ -66,7 +66,7 @@ export function ProductDetails({ product }: ProductDetailsProps) {
 
   function handleBuyNow() {
     addToCart(product.id, quantity, selectedVariants);
-    router.push("/cart");
+    router.push("/checkout");
   }
 
   return (

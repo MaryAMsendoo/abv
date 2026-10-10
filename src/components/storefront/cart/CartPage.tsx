@@ -6,12 +6,14 @@ import { useMemo } from "react";
 import { useStorefrontState } from "@/context/StorefrontState";
 import { products } from "@/data/products";
 import { formatNaira } from "@/lib/currency";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import {
+  calculateSubtotal,
+  SAMPLE_DELIVERY_FEE,
+} from "@/lib/order-pricing";
+import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
-
-const SAMPLE_DELIVERY_FEE = 2500;
 
 export function CartPage() {
   const {
@@ -28,10 +30,7 @@ export function CartPage() {
       }),
     [cartItems],
   );
-  const subtotal = lines.reduce(
-    (total, item) => total + item.product.price * item.quantity,
-    0,
-  );
+  const subtotal = calculateSubtotal(cartItems);
   const total = subtotal + (lines.length > 0 ? SAMPLE_DELIVERY_FEE : 0);
 
   return (
@@ -181,11 +180,11 @@ export function CartPage() {
                   </dd>
                 </div>
               </dl>
-              <Button className="mt-6 w-full" disabled>
-                Checkout unavailable
-              </Button>
+              <ButtonLink className="mt-6 w-full" href="/checkout" variant="secondary">
+                Continue to checkout
+              </ButtonLink>
               <p className="mt-3 text-xs leading-5 text-muted">
-                Checkout and payments are not connected in this prototype.
+                Checkout is simulated. No payment will be processed.
               </p>
               <ButtonLink
                 className="mt-3 w-full"

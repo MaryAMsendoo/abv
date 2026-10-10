@@ -9,19 +9,16 @@ import {
   useState,
 } from "react";
 import { products } from "@/data/products";
+import type { CheckoutDetails, MockOrder, OrderItem } from "@/types/order";
+import type { CartItem } from "@/types/cart";
+import { SAMPLE_DELIVERY_FEE } from "@/lib/order-pricing";
 
 const STORAGE_KEY = "abv-storefront-state";
-
-export type CartItem = {
-  key: string;
-  productId: string;
-  quantity: number;
-  variants: Record<string, string>;
-};
 
 type StorefrontState = {
   cartItems: CartItem[];
   wishlistIds: string[];
+  orders: MockOrder[];
   isHydrated: boolean;
   addToCart: (
     productId: string,
@@ -32,6 +29,8 @@ type StorefrontState = {
   removeFromCart: (key: string) => void;
   toggleWishlist: (productId: string) => void;
   removeFromWishlist: (productId: string) => void;
+  createOrder: (details: CheckoutDetails) => MockOrder;
+  findOrder: (orderId: string) => MockOrder | undefined;
 };
 
 const StorefrontStateContext = createContext<StorefrontState | null>(null);
@@ -47,10 +46,7 @@ function isVariants(value: unknown): value is Record<string, string> {
   );
 }
 
-function isCartItem(
-  value: unknown,
-  productIds: Set<string>,
-): value is CartItem {
+function hasCartItemShape(value: unknown, productIds: Set<string>) {
   return (
     isRecord(value) &&
     typeof value.key === "string" &&
@@ -62,11 +58,67 @@ function isCartItem(
   );
 }
 
-function readSavedState(): { cartItems: CartItem[]; wishlistIds: string[] } {
+function isCartItem(
+  value: unknown,
+  productIds: Set<string>,
+): value is CartItem {
+  return hasCartItemShape(value, productIds);
+}
+
+function isOrderItem(value: unknown, productIds: Set<string>): value is OrderItem {
+  return (
+    isRecord(value) &&
+    hasCartItemShape(value, productIds) &&
+    typeof value.name === "string" &&
+    typeof value.slug === "string" &&
+    typeof value.image === "string" &&
+    typeof value.imageAlt === "string" &&
+    typeof value.unitPrice === "number"
+  );
+}
+
+function isMockOrder(value: unknown, productIds: Set<string>): value is MockOrder {
+  if (!isRecord(value) || !Array.isArray(value.items)) {
+    return false;
+  }
+
+  const customer = value.customer;
+  const validCustomer =
+    customer === undefined ||
+    (isRecord(customer) &&
+      typeof customer.fullName === "string" &&
+      typeof customer.email === "string" &&
+      typeof customer.phone === "string" &&
+      typeof customer.streetAddress === "string" &&
+      (customer.apartment === undefined ||
+        typeof customer.apartment === "string") &&
+      typeof customer.city === "string");
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.orderNumber === "string" &&
+    typeof value.createdAt === "string" &&
+    validCustomer &&
+    (value.paymentMethod === "card" ||
+      value.paymentMethod === "cash-on-delivery") &&
+    value.items.every((item) => isOrderItem(item, productIds)) &&
+    typeof value.subtotal === "number" &&
+    typeof value.deliveryFee === "number" &&
+    typeof value.total === "number" &&
+    value.status === "processing" &&
+    value.paymentStatus === "not-processed"
+  );
+}
+
+function readSavedState(): {
+  cartItems: CartItem[];
+  wishlistIds: string[];
+  orders: MockOrder[];
+} {
   const savedValue = window.localStorage.getItem(STORAGE_KEY);
 
   if (!savedValue) {
-    return { cartItems: [], wishlistIds: [] };
+    return { cartItems: [], wishlistIds: [], orders: [] };
   }
 
   const parsed: unknown = JSON.parse(savedValue);
@@ -77,15 +129,18 @@ function readSavedState(): { cartItems: CartItem[]; wishlistIds: string[] } {
 
   const cartItems = parsed.cartItems;
   const wishlistIds = parsed.wishlistIds;
+  const orders = parsed.orders ?? [];
   const productIds = new Set(products.map((product) => product.id));
 
   if (
     !Array.isArray(cartItems) ||
     !Array.isArray(wishlistIds) ||
+    !Array.isArray(orders) ||
     cartItems.some((item) => !isCartItem(item, productIds)) ||
     wishlistIds.some(
       (id) => typeof id !== "string" || !productIds.has(id),
-    )
+    ) ||
+    orders.some((order) => !isMockOrder(order, productIds))
   ) {
     throw new Error("Saved storefront data has an invalid structure.");
   }
@@ -95,6 +150,9 @@ function readSavedState(): { cartItems: CartItem[]; wishlistIds: string[] } {
       isCartItem(item, productIds),
     ),
     wishlistIds: [...new Set(wishlistIds)],
+    orders: orders.filter((order): order is MockOrder =>
+      isMockOrder(order, productIds),
+    ),
   };
 }
 
@@ -103,6 +161,7 @@ export function StorefrontStateProvider({
 }: Readonly<{ children: React.ReactNode }>) {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [orders, setOrders] = useState<MockOrder[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
@@ -110,6 +169,7 @@ export function StorefrontStateProvider({
       const savedState = readSavedState();
       setCartItems(savedState.cartItems);
       setWishlistIds(savedState.wishlistIds);
+      setOrders(savedState.orders);
     } catch (error) {
       console.error("Unable to load saved ABV storefront data.", error);
     } finally {
@@ -123,14 +183,26 @@ export function StorefrontStateProvider({
     }
 
     try {
+      const safeOrders = orders.map((order) => ({
+        id: order.id,
+        orderNumber: order.orderNumber,
+        createdAt: order.createdAt,
+        paymentMethod: order.paymentMethod,
+        items: order.items,
+        subtotal: order.subtotal,
+        deliveryFee: order.deliveryFee,
+        total: order.total,
+        status: order.status,
+        paymentStatus: order.paymentStatus,
+      }));
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ cartItems, wishlistIds }),
+        JSON.stringify({ cartItems, wishlistIds, orders: safeOrders }),
       );
     } catch (error) {
       console.error("Unable to save ABV storefront data.", error);
     }
-  }, [cartItems, isHydrated, wishlistIds]);
+  }, [cartItems, isHydrated, orders, wishlistIds]);
 
   const addToCart = useCallback(
     (
@@ -205,21 +277,83 @@ export function StorefrontStateProvider({
     setWishlistIds((current) => current.filter((id) => id !== productId));
   }, []);
 
+  const createOrder = useCallback(
+    (details: CheckoutDetails) => {
+      if (cartItems.length === 0) {
+        throw new Error("Cannot create an order from an empty cart.");
+      }
+
+      const orderItems = cartItems.map((item): OrderItem => {
+        const product = products.find((entry) => entry.id === item.productId);
+
+        if (!product) {
+          throw new Error(`Cannot create an order for unknown product "${item.productId}".`);
+        }
+
+        return {
+          ...item,
+          name: product.name,
+          slug: product.slug,
+          image: product.image,
+          imageAlt: product.imageAlt,
+          unitPrice: product.price,
+        };
+      });
+      const subtotal = orderItems.reduce(
+        (total, item) => total + item.unitPrice * item.quantity,
+        0,
+      );
+      const id = `order-${Date.now().toString(36)}-${Math.random()
+        .toString(36)
+        .slice(2, 8)}`;
+      const order: MockOrder = {
+        id,
+        orderNumber: `ABV-${Date.now().toString(36).toUpperCase()}`,
+        createdAt: new Date().toISOString(),
+        customer: details,
+        paymentMethod: details.paymentMethod,
+        items: orderItems,
+        subtotal,
+        deliveryFee: SAMPLE_DELIVERY_FEE,
+        total: subtotal + SAMPLE_DELIVERY_FEE,
+        status: "processing",
+        paymentStatus: "not-processed",
+      };
+
+      setOrders((current) => [order, ...current]);
+      setCartItems([]);
+
+      return order;
+    },
+    [cartItems],
+  );
+
+  const findOrder = useCallback(
+    (orderId: string) => orders.find((order) => order.id === orderId),
+    [orders],
+  );
+
   const value = useMemo(
     () => ({
       cartItems,
       wishlistIds,
+      orders,
       isHydrated,
       addToCart,
       setCartQuantity,
       removeFromCart,
       toggleWishlist,
       removeFromWishlist,
+      createOrder,
+      findOrder,
     }),
     [
       addToCart,
       cartItems,
+      createOrder,
+      findOrder,
       isHydrated,
+      orders,
       removeFromCart,
       removeFromWishlist,
       setCartQuantity,
