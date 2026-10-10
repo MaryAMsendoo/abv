@@ -19,7 +19,7 @@ const navigation = [
 const quickLinks = [
   { href: "/wishlist", label: "Wishlist", icon: "heart" as const },
   { href: "/cart", label: "Cart", icon: "cart" as const },
-  { href: "/account/orders", label: "Account", icon: "user" as const },
+  { href: "/account", label: "Account", icon: "user" as const },
 ];
 
 function getQuickLinkLabel(label: string, count: number) {
@@ -65,7 +65,7 @@ export function StorefrontHeader() {
           {navigation.map((item) => {
             const isActive =
               pathname === item.href ||
-              (item.href === "/account/orders" &&
+              (item.href === "/account" &&
                 pathname.startsWith("/account"));
 
             return (
@@ -201,7 +201,7 @@ export function StorefrontHeader() {
             {navigation.map((item) => {
               const isActive =
                 pathname === item.href ||
-                (item.href === "/account/orders" &&
+                (item.href === "/account" &&
                   pathname.startsWith("/account"));
 
               return (

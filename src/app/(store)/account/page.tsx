@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { AccountDashboardPage } from "@/components/storefront/account/AccountDashboardPage";
 
-export default function AccountPage() {
-  redirect("/account/orders");
+export default function CustomerAccountPage() {
+  return <AccountDashboardPage />;
 }

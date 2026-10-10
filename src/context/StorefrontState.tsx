@@ -16,6 +16,7 @@ import type {
   OrderStatus,
 } from "@/types/order";
 import type { CartItem } from "@/types/cart";
+import type { AddressDetails, CustomerAddress } from "@/types/address";
 import { SAMPLE_DELIVERY_FEE } from "@/lib/order-pricing";
 
 const STORAGE_KEY = "abv-storefront-state";
@@ -24,6 +25,7 @@ type StorefrontState = {
   cartItems: CartItem[];
   wishlistIds: string[];
   orders: MockOrder[];
+  addresses: CustomerAddress[];
   isHydrated: boolean;
   addToCart: (
     productId: string,
@@ -37,6 +39,10 @@ type StorefrontState = {
   createOrder: (details: CheckoutDetails) => MockOrder;
   findOrder: (orderId: string) => MockOrder | undefined;
   updateOrderStatus: (orderId: string, status: OrderStatus) => boolean;
+  addAddress: (details: AddressDetails) => CustomerAddress;
+  updateAddress: (addressId: string, details: AddressDetails) => boolean;
+  removeAddress: (addressId: string) => boolean;
+  setDefaultAddress: (addressId: string) => boolean;
 };
 
 const StorefrontStateContext = createContext<StorefrontState | null>(null);
@@ -170,6 +176,7 @@ export function StorefrontStateProvider({
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [orders, setOrders] = useState<MockOrder[]>([]);
+  const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
@@ -363,11 +370,91 @@ export function StorefrontStateProvider({
     [orders],
   );
 
+  const addAddress = useCallback(
+    (details: AddressDetails) => {
+      const address: CustomerAddress = {
+        ...details,
+        id: `address-${Date.now().toString(36)}-${Math.random()
+          .toString(36)
+          .slice(2, 7)}`,
+        isDefault: addresses.length === 0,
+      };
+      setAddresses((current) => [
+        ...current.map((item) =>
+          address.isDefault ? { ...item, isDefault: false } : item,
+        ),
+        address,
+      ]);
+      return address;
+    },
+    [addresses.length],
+  );
+
+  const updateAddress = useCallback(
+    (addressId: string, details: AddressDetails) => {
+      if (!addresses.some((address) => address.id === addressId)) {
+        return false;
+      }
+
+      setAddresses((current) =>
+        current.map((address) =>
+          address.id === addressId ? { ...address, ...details } : address,
+        ),
+      );
+      return true;
+    },
+    [addresses],
+  );
+
+  const removeAddress = useCallback(
+    (addressId: string) => {
+      const removedAddress = addresses.find(
+        (address) => address.id === addressId,
+      );
+
+      if (!removedAddress) {
+        return false;
+      }
+
+      setAddresses((current) => {
+        const remaining = current.filter(
+          (address) => address.id !== addressId,
+        );
+
+        if (removedAddress.isDefault && remaining.length > 0) {
+          remaining[0] = { ...remaining[0], isDefault: true };
+        }
+
+        return remaining;
+      });
+      return true;
+    },
+    [addresses],
+  );
+
+  const setDefaultAddress = useCallback(
+    (addressId: string) => {
+      if (!addresses.some((address) => address.id === addressId)) {
+        return false;
+      }
+
+      setAddresses((current) =>
+        current.map((address) => ({
+          ...address,
+          isDefault: address.id === addressId,
+        })),
+      );
+      return true;
+    },
+    [addresses],
+  );
+
   const value = useMemo(
     () => ({
       cartItems,
       wishlistIds,
       orders,
+      addresses,
       isHydrated,
       addToCart,
       setCartQuantity,
@@ -377,9 +464,15 @@ export function StorefrontStateProvider({
       createOrder,
       findOrder,
       updateOrderStatus,
+      addAddress,
+      updateAddress,
+      removeAddress,
+      setDefaultAddress,
     }),
     [
       addToCart,
+      addAddress,
+      addresses,
       cartItems,
       createOrder,
       findOrder,
@@ -389,7 +482,10 @@ export function StorefrontStateProvider({
       removeFromWishlist,
       setCartQuantity,
       toggleWishlist,
+      updateAddress,
       updateOrderStatus,
+      removeAddress,
+      setDefaultAddress,
       wishlistIds,
     ],
   );

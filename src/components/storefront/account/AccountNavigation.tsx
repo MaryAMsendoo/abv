@@ -1,9 +1,11 @@
 import Link from "next/link";
 
 const accountLinks = [
+  { href: "/account", label: "Overview" },
+  { href: "/account/profile", label: "Profile" },
+  { href: "/account/addresses", label: "Address book" },
   { href: "/account/orders", label: "Order history" },
   { href: "/account/cancellations", label: "Cancellations" },
-  { href: "/wishlist", label: "Wishlist" },
 ];
 
 type AccountNavigationProps = {
