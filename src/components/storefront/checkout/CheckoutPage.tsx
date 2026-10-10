@@ -53,9 +53,9 @@ export function CheckoutPage() {
       const order = createOrder(details);
       router.push(`/order-confirmation/${order.id}`);
     } catch (error) {
-      console.error("Unable to create the prototype order.", error);
+      console.error("Unable to create the order.", error);
       setErrorMessage(
-        "We could not create this demo order. Your cart has not been cleared; please try again.",
+        "We could not place your order. Your cart has not been cleared; please try again.",
       );
       setIsSubmitting(false);
     }
@@ -98,12 +98,12 @@ export function CheckoutPage() {
     <main className="flex-1 bg-surface-subtle py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="Enter your delivery details and review your sample order."
+          description="Enter your delivery details and review your order."
           eyebrow="Your selection"
           title="Checkout"
         />
         <p className="mt-4 text-xs leading-5 text-muted">
-          Demo only: checkout creates a local sample order. No payment is taken and no delivery is arranged.
+          Orders are saved in this browser. Online payment and delivery scheduling are not available yet.
         </p>
 
         <form
@@ -173,13 +173,13 @@ export function CheckoutPage() {
                 Payment method
               </legend>
               <p className="mt-1 text-sm text-muted">
-                This selection is for demonstration only; no payment is processed.
+                Payment is not processed online. Your selection is included in the order details.
               </p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {(
                   [
-                    ["cash-on-delivery", "Cash on delivery (demo)"],
-                    ["card", "Card payment (demo)"],
+                    ["cash-on-delivery", "Cash on delivery"],
+                    ["card", "Card"],
                   ] as const
                 ).map(([value, label]) => (
                   <label
@@ -269,7 +269,7 @@ export function CheckoutPage() {
                 </dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-muted">Sample delivery fee</dt>
+                <dt className="text-muted">Delivery fee</dt>
                 <dd className="font-medium text-foreground">
                   {formatNaira(SAMPLE_DELIVERY_FEE)}
                 </dd>
@@ -291,10 +291,10 @@ export function CheckoutPage() {
               disabled={isSubmitting}
               type="submit"
             >
-              {isSubmitting ? "Creating demo order…" : "Place demo order"}
+              {isSubmitting ? "Placing order…" : "Place order"}
             </Button>
             <p className="mt-3 text-center text-xs leading-5 text-muted">
-              This does not submit a real order or payment.
+              No payment will be charged and delivery will not be scheduled.
             </p>
           </aside>
         </form>

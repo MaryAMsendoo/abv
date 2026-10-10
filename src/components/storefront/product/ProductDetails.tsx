@@ -61,7 +61,7 @@ export function ProductDetails({ product }: ProductDetailsProps) {
 
   function handleAddToCart() {
     addToCart(product.id, quantity, selectedVariants);
-    setNotice(`${quantity} × ${product.name} added to your prototype cart.`);
+    setNotice(`${quantity} × ${product.name} added to your cart.`);
   }
 
   function handleBuyNow() {
@@ -156,10 +156,6 @@ export function ProductDetails({ product }: ProductDetailsProps) {
               )}
             </div>
             <p className="mt-4 text-sm leading-6 text-muted">{product.description}</p>
-            <p className="mt-4 text-xs leading-5 text-muted">
-              Prototype preview: product information, prices, and ratings are sample data.
-            </p>
-
             {product.variants?.map((variant) => (
               <fieldset className="mt-6" key={variant.name}>
                 <legend className="mb-3 text-sm font-medium text-foreground">
@@ -279,7 +275,7 @@ export function ProductDetails({ product }: ProductDetailsProps) {
         )}
 
         <div className="sr-only" id="reviews">
-          Reviews shown here are sample product ratings.
+          Product ratings and review counts.
         </div>
       </div>
     </main>

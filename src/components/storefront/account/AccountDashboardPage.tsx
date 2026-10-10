@@ -11,22 +11,22 @@ const dashboardCards = [
   {
     href: "/account/profile",
     label: "Profile",
-    description: "Preview customer details in a temporary demo form.",
+    description: "View and update your profile details.",
   },
   {
     href: "/account/orders",
     label: "Order history",
-    description: "Review your prototype orders and status.",
+    description: "Review your orders and their status.",
   },
   {
     href: "/account/addresses",
     label: "Address book",
-    description: "Manage temporary addresses for this visit.",
+    description: "Manage your delivery addresses.",
   },
   {
     href: "/account/cancellations",
     label: "Cancellations",
-    description: "See orders cancelled in the prototype.",
+    description: "Review cancelled orders.",
   },
   {
     href: "/wishlist",
@@ -45,12 +45,13 @@ export function AccountDashboardPage() {
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="A local preview of the customer account area."
+          description="View your orders, saved products, profile and addresses."
           eyebrow="Customer account"
           title="My account"
         />
         <p className="mt-4 rounded-md border border-brand-copper/25 bg-brand-copper/5 p-3 text-sm leading-5 text-foreground">
-          Demo dashboard only. There is no signed-in customer, and account data is not linked to an identity.
+          Sign-in is not available yet. Account information is stored in this
+          browser and is not linked to a customer profile.
         </p>
         <div className="mt-6">
           <AccountNavigation currentPath="/account" />
@@ -58,13 +59,13 @@ export function AccountDashboardPage() {
 
         {!isHydrated ? (
           <p aria-busy="true" className="text-sm text-muted">
-            Loading account preview…
+            Loading your account…
           </p>
         ) : (
           <>
             <section aria-label="Account summary" className="grid gap-4 sm:grid-cols-3">
               {[
-                ["Prototype orders", orders.length],
+                ["Orders", orders.length],
                 ["Processing", processingOrders],
                 ["Saved products", wishlistIds.length],
               ].map(([label, value]) => (
@@ -115,7 +116,7 @@ export function AccountDashboardPage() {
                   className="text-lg font-semibold text-foreground"
                   id="account-latest-orders"
                 >
-                  Recent prototype orders
+                  Recent orders
                 </h2>
                 <ButtonLink href="/account/orders" variant="outline">
                   View order history
@@ -123,7 +124,7 @@ export function AccountDashboardPage() {
               </div>
               {orders.length === 0 ? (
                 <p className="mt-4 text-sm text-muted">
-                  Demo orders created at checkout will appear here.
+                  Orders placed from this browser will appear here.
                 </p>
               ) : (
                 <ul className="mt-4 divide-y divide-border">
@@ -145,7 +146,7 @@ export function AccountDashboardPage() {
                         className="text-sm font-medium text-brand-copper hover:underline"
                         href={`/account/orders/${order.id}`}
                       >
-                        Track demo order
+                        Track order
                       </Link>
                     </li>
                   ))}
@@ -155,8 +156,8 @@ export function AccountDashboardPage() {
 
             <p className="mt-6 text-sm text-muted">
               {addresses.length} address{addresses.length === 1 ? "" : "es"}{" "}
-              currently held in temporary browser memory. Address details are
-              not saved to localStorage or sent to a server.
+              currently available for this browsing session. Address details
+              are cleared when the site is refreshed or closed.
             </p>
           </>
         )}

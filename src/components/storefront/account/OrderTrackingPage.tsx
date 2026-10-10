@@ -38,7 +38,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
       <main className="flex-1 py-8 sm:py-12" id="main-content">
         <Container>
           <p aria-busy="true" className="text-sm text-muted">
-            Loading prototype tracking…
+            Loading order details…
           </p>
         </Container>
       </main>
@@ -57,8 +57,8 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
                   View order history
                 </ButtonLink>
               }
-              description="This order is not saved in the current browser. Order history is a local prototype feature."
-              title="No saved prototype order"
+              description="Orders are available on the browser where they were placed."
+              title="Order not found"
             />
           </div>
         </Container>
@@ -70,12 +70,12 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description={`Demo order ${order.orderNumber}`}
+          description={`Order ${order.orderNumber}`}
           eyebrow="Customer account"
           title="Track order"
         />
         <p className="mt-4 text-xs leading-5 text-muted">
-          Prototype only: this status is simulated and does not reflect a real shipment.
+          Order status is saved in this browser and is not connected to a delivery carrier.
         </p>
 
         <section
@@ -95,11 +95,11 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
           </div>
           <p className="mt-2 text-sm leading-6 text-muted">
             {order.status === "processing" &&
-              "Your sample order is in the simulated processing state."}
+              "This order is marked as processing."}
             {order.status === "delivered" &&
-              "This sample order has been marked delivered for demonstration."}
+              "This order is marked as delivered."}
             {order.status === "cancelled" &&
-              "This sample order was cancelled in the local prototype."}
+              "This order is marked as cancelled."}
           </p>
           <p className="mt-4 text-sm text-muted">
             Placed{" "}
@@ -116,7 +116,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
               aria-label={`Cancel order ${order.orderNumber}`}
             >
               <p className="text-sm font-medium text-foreground">
-                Cancel this prototype order?
+                Cancel this order?
               </p>
               <p className="mt-1 text-xs text-muted">
                 Only processing orders can be cancelled.
@@ -153,12 +153,12 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
                 onClick={() => updateOrderStatus(order.id, "delivered")}
                 variant="outline"
               >
-                Simulate delivered status
+                Mark as delivered
               </Button>
             </div>
           )}
           <p className="mt-3 text-xs text-muted">
-            “Simulate delivered status” only updates this local demo order so both supported status views can be previewed.
+            Updating the status here does not notify a delivery carrier.
           </p>
         </section>
 
@@ -211,13 +211,13 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
               </dd>
             </div>
             <div className="flex justify-between gap-4">
-              <dt className="text-muted">Sample delivery fee</dt>
+              <dt className="text-muted">Delivery fee</dt>
               <dd className="font-medium text-foreground">
                 {formatNaira(order.deliveryFee)}
               </dd>
             </div>
             <div className="mt-2 flex justify-between gap-4 border-t border-border pt-4 text-base">
-              <dt className="font-semibold text-foreground">Sample total</dt>
+              <dt className="font-semibold text-foreground">Total</dt>
               <dd className="font-semibold text-foreground">
                 {formatNaira(order.total)}
               </dd>

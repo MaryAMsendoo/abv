@@ -95,7 +95,7 @@ export function OrderCard({ order }: OrderCardProps) {
           aria-label={`Cancel order ${order.orderNumber}`}
         >
           <p className="text-sm font-medium text-foreground">
-            Cancel this prototype order?
+            Cancel this order?
           </p>
           <p className="mt-1 text-xs text-muted">
             Delivered and already-cancelled orders cannot be cancelled.

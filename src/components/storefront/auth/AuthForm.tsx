@@ -33,8 +33,8 @@ export function AuthForm({ mode }: AuthFormProps) {
     form.reset();
     setMessage(
       isRegistration
-        ? "The form passed local validation. No account was created and no details were saved or sent."
-        : "This is a demo sign-in form. No sign-in was performed; your credentials were not saved or sent.",
+        ? "Account creation is not available yet. Your details were not saved or sent."
+        : "Sign-in is not available yet. Your credentials were not saved or sent.",
     );
   }
 
@@ -62,7 +62,7 @@ export function AuthForm({ mode }: AuthFormProps) {
               {isRegistration ? "Create an account" : "Welcome back"}
             </h1>
             <p className="mt-3 max-w-md text-sm leading-6 text-white/75">
-              Sign-in and registration are interface demonstrations only.
+              Discover the latest from Attraction by Vera.
             </p>
           </div>
         </section>
@@ -70,16 +70,16 @@ export function AuthForm({ mode }: AuthFormProps) {
         <section className="flex min-h-[32rem] items-center">
           <div className="mx-auto w-full max-w-lg">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-copper">
-              Prototype account
+              Your account
             </p>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
               {isRegistration ? "Create an account" : "Log in"}
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted">
               {isRegistration
-                ? "Enter details to preview registration form validation."
-                : "Enter details to preview the sign-in form."}{" "}
-              No real account is created or authenticated.
+                ? "Enter your details to create an account."
+                : "Enter your email and password to sign in."}{" "}
+              Account access is not available yet.
             </p>
 
             <form className="mt-7 grid gap-5" onSubmit={handleSubmit}>
@@ -139,7 +139,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                 </p>
               )}
               <Button className="w-full" type="submit">
-                {isRegistration ? "Create demo account" : "Continue"}
+                {isRegistration ? "Create account" : "Log in"}
               </Button>
             </form>
 
@@ -157,7 +157,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                 className="underline underline-offset-4 hover:text-brand-copper"
                 href="/account"
               >
-                View the demo account dashboard
+                View your account
               </Link>
             </p>
           </div>

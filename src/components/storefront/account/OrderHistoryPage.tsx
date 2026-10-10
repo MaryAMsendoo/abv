@@ -25,12 +25,13 @@ export function OrderHistoryPage() {
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="Review your locally saved prototype orders and their simulated status."
+          description="Review your orders and their current status."
           eyebrow="Customer account"
           title="Order history"
         />
         <p className="mt-4 text-xs text-muted">
-          Demo only: these orders are stored in this browser and are not connected to a customer account.
+          Orders placed from this browser are saved here. Sign-in and account
+          syncing are not available yet.
         </p>
         <div className="mt-6">
           <AccountNavigation currentPath="/account/orders" />
@@ -38,7 +39,7 @@ export function OrderHistoryPage() {
 
         {!isHydrated ? (
           <p aria-busy="true" className="text-sm text-muted">
-            Loading prototype orders…
+            Loading your orders…
           </p>
         ) : sortedOrders.length > 0 ? (
           <ul className="grid gap-4">
@@ -53,8 +54,8 @@ export function OrderHistoryPage() {
                 Explore products
               </ButtonLink>
             }
-            description="Orders placed in the checkout prototype will appear here in this browser."
-            title="No prototype orders yet"
+            description="Orders placed from this browser will appear here."
+            title="No orders yet"
           />
         )}
       </Container>

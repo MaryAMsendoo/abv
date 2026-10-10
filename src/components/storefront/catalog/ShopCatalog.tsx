@@ -74,10 +74,6 @@ export function ShopCatalog({
           eyebrow="Attractions by Vera"
           title="Shop all products"
         />
-        <p className="mt-4 text-xs text-muted">
-          Prototype preview: products, prices, ratings, and availability are sample data.
-        </p>
-
         <section
           aria-label="Product filters"
           className="sticky z-20 -mx-4 mt-5 grid gap-4 border-y border-border bg-surface-subtle p-4 shadow-[var(--shadow-popover)] sm:-mx-6 sm:grid-cols-2 sm:p-5 lg:-mx-8 lg:grid-cols-[minmax(14rem,1.5fr)_minmax(12rem,1fr)_minmax(12rem,1fr)_auto] lg:items-end"

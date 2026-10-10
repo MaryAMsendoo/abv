@@ -26,19 +26,20 @@ export function CancellationsPage() {
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="Orders cancelled in this browser prototype."
+          description="Review orders you have cancelled."
           eyebrow="Customer account"
           title="My cancellations"
         />
         <p className="mt-4 text-xs text-muted">
-          Demo only: cancellation changes a local order status; it does not contact a store or payment provider.
+          Cancellation updates the order status saved in this browser. It does
+          not notify the store or payment provider.
         </p>
         <div className="mt-6">
           <AccountNavigation currentPath="/account/cancellations" />
         </div>
         {!isHydrated ? (
           <p aria-busy="true" className="text-sm text-muted">
-            Loading prototype orders…
+            Loading your orders…
           </p>
         ) : cancelledOrders.length > 0 ? (
           <ul className="grid gap-4">
@@ -48,7 +49,7 @@ export function CancellationsPage() {
           </ul>
         ) : (
           <EmptyState
-            description="Cancelled prototype orders will appear here."
+            description="Orders you cancel will appear here."
             title="No cancelled orders"
           />
         )}

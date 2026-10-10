@@ -34,27 +34,27 @@ export function AccountProfilePage() {
       phone: String(form.get("phone") ?? "").trim(),
     });
     setIsEditing(false);
-    setMessage("Profile details updated in this page only; nothing was saved or sent.");
+    setMessage("Profile updated. Changes are not saved after you leave this page.");
   }
 
   return (
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="Preview the customer profile interface without creating or signing in to an account."
+          description="View and update your contact details."
           eyebrow="Customer account"
           title="Profile"
           action={
             !isEditing ? (
               <Button onClick={() => setIsEditing(true)} variant="secondary">
-                {profile.fullName ? "Edit profile" : "Add demo details"}
+                {profile.fullName ? "Edit profile" : "Add details"}
               </Button>
             ) : undefined
           }
         />
         <p className="mt-4 rounded-md border border-brand-copper/25 bg-brand-copper/5 p-3 text-sm leading-5 text-foreground">
-          Demo profile only. Details stay in this page&apos;s temporary memory
-          and clear when you leave or refresh.
+          Profile details are kept on this page and clear when you leave or
+          refresh. Sign-in is not available yet.
         </p>
         <div className="mt-6">
           <AccountNavigation currentPath="/account/profile" />
@@ -104,7 +104,7 @@ export function AccountProfilePage() {
             </div>
             <div className="mt-5 flex flex-wrap gap-3">
               <Button type="submit" variant="secondary">
-                Update demo profile
+                Update profile
               </Button>
               <Button
                 onClick={() => setIsEditing(false)}
@@ -117,7 +117,7 @@ export function AccountProfilePage() {
           </form>
         ) : (
           <section
-            aria-label="Demo profile details"
+            aria-label="Profile details"
             className="mt-6 max-w-2xl rounded-lg border border-border bg-white p-5 sm:p-6"
           >
             {profile.fullName ? (
@@ -137,8 +137,8 @@ export function AccountProfilePage() {
               </dl>
             ) : (
               <p className="text-sm leading-6 text-muted">
-                No profile details have been entered. Add demo details to
-                preview how profile editing works.
+                No profile details have been entered. Add your details to get
+                started.
               </p>
             )}
           </section>

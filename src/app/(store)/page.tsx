@@ -17,9 +17,6 @@ export default function StorefrontHomePage() {
     <main className="flex-1" id="main-content">
       <Container wide>
         <HeroSection />
-        <p className="pb-1 text-xs text-muted">
-          Prototype preview: product prices, ratings, and offers are sample data.
-        </p>
         <ProductCollection
           eyebrow="Today's selection"
           id="featured-products"

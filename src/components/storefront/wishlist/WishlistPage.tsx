@@ -28,10 +28,6 @@ export function WishlistPage() {
           eyebrow="Saved for later"
           title="Your wishlist"
         />
-        <p className="mt-4 text-xs text-muted">
-          Prototype preview: wishlist data is saved only in this browser.
-        </p>
-
         {!isHydrated ? (
           <p aria-busy="true" className="mt-8 text-sm text-muted">
             Loading your saved wishlist…

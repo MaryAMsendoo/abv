@@ -74,13 +74,13 @@ export function AddressBookPage() {
 
     if (editingAddressId) {
       if (!updateAddress(editingAddressId, details)) {
-        setMessage("That temporary address is no longer available to edit.");
+        setMessage("That address is no longer available to edit.");
         return;
       }
-      setMessage("Address updated for this visit.");
+      setMessage("Address updated.");
     } else {
       addAddress(details);
-      setMessage("Address added for this visit.");
+      setMessage("Address added.");
     }
 
     setIsEditing(false);
@@ -92,7 +92,7 @@ export function AddressBookPage() {
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="Add and manage delivery addresses in this temporary prototype session."
+          description="Add and manage your delivery addresses."
           eyebrow="Customer account"
           title="Address book"
           action={
@@ -104,9 +104,8 @@ export function AddressBookPage() {
           }
         />
         <p className="mt-4 rounded-md border border-brand-copper/25 bg-brand-copper/5 p-3 text-sm leading-5 text-foreground">
-          Privacy note: addresses are held only in temporary browser memory,
-          not saved to localStorage or sent to a server. They clear when you
-          refresh or close the app.
+          Addresses are available during this browsing session and are cleared
+          when you refresh or close the site.
         </p>
         <div className="mt-6">
           <AccountNavigation currentPath="/account/addresses" />
@@ -290,7 +289,7 @@ export function AddressBookPage() {
                         onClick={() => {
                           removeAddress(address.id);
                           setConfirmDeleteId(null);
-                          setMessage("Address removed from this visit.");
+                          setMessage("Address removed.");
                         }}
                         type="button"
                       >
@@ -324,8 +323,8 @@ export function AddressBookPage() {
                 Add address
               </Button>
             }
-            description="Add a temporary address to preview the address-book interactions."
-            title="No addresses in this session"
+            description="Add an address to make checkout easier."
+            title="No addresses saved"
           />
         ) : null}
         <div className="mt-6">

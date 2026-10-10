@@ -41,10 +41,6 @@ export function CartPage() {
           eyebrow="Your selection"
           title="Shopping cart"
         />
-        <p className="mt-4 text-xs text-muted">
-          Prototype preview: cart data is saved only in this browser. No order or payment is submitted.
-        </p>
-
         {!isHydrated ? (
           <p aria-busy="true" className="mt-8 text-sm text-muted">
             Loading your saved cart…
@@ -168,7 +164,7 @@ export function CartPage() {
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-muted">Sample delivery fee</dt>
+                  <dt className="text-muted">Delivery fee</dt>
                   <dd className="font-medium text-foreground">
                     {formatNaira(SAMPLE_DELIVERY_FEE)}
                   </dd>
@@ -184,7 +180,7 @@ export function CartPage() {
                 Continue to checkout
               </ButtonLink>
               <p className="mt-3 text-xs leading-5 text-muted">
-                Checkout is simulated. No payment will be processed.
+                Online payment is not available. Orders are saved in this browser.
               </p>
               <ButtonLink
                 className="mt-3 w-full"

@@ -21,7 +21,7 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
       <main className="flex-1 py-8 sm:py-12" id="main-content">
         <Container>
           <p aria-busy="true" className="text-sm text-muted">
-            Loading your demo order…
+            Loading your order…
           </p>
         </Container>
       </main>
@@ -44,7 +44,7 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
                 Continue shopping
               </ButtonLink>
             }
-            description="This demo order is not saved in this browser. Complete checkout to create a prototype order."
+            description="Orders are available on the browser where they were placed."
             title="No saved order"
           />
         </Container>
@@ -58,26 +58,26 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
         <div className="mx-auto max-w-3xl">
           <div className="rounded-lg border border-brand-copper/25 bg-brand-copper/5 p-5 sm:p-7">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-copper">
-              Prototype order recorded
+              Order placed
             </p>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
               {order.customer
                 ? `Thank you, ${order.customer.fullName}`
-                : "Your demo order is ready"}
+                : "Your order is ready"}
             </h1>
             <p className="mt-3 text-sm leading-6 text-muted">
-              This is a simulated confirmation for this browser prototype. No
-              payment was processed and no delivery has been arranged.
+              Your order is saved in this browser. Payment has not been
+              processed and delivery has not been arranged.
             </p>
             <dl className="mt-5 grid gap-3 border-t border-brand-copper/20 pt-4 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-muted">Demo order number</dt>
+                <dt className="text-muted">Order number</dt>
                 <dd className="mt-1 font-semibold text-foreground">
                   {order.orderNumber}
                 </dd>
               </div>
               <div>
-                <dt className="text-muted">Simulated status</dt>
+                <dt className="text-muted">Order status</dt>
                 <dd className="mt-1 font-semibold text-foreground">
                   Processing
                 </dd>
@@ -86,8 +86,8 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
                 <dt className="text-muted">Payment selection</dt>
                 <dd className="mt-1 font-semibold text-foreground">
                   {order.paymentMethod === "card"
-                    ? "Card (demo only)"
-                    : "Cash on delivery (demo only)"}
+                    ? "Card"
+                    : "Cash on delivery"}
                 </dd>
               </div>
               <div>
@@ -163,13 +163,13 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
                 </dd>
               </div>
               <div className="flex justify-between gap-4">
-                <dt className="text-muted">Sample delivery fee</dt>
+                <dt className="text-muted">Delivery fee</dt>
                 <dd className="font-medium text-foreground">
                   {formatNaira(order.deliveryFee)}
                 </dd>
               </div>
               <div className="mt-2 flex justify-between gap-4 border-t border-border pt-4 text-base">
-                <dt className="font-semibold text-foreground">Sample total</dt>
+                <dt className="font-semibold text-foreground">Total</dt>
                 <dd className="font-semibold text-foreground">
                   {formatNaira(order.total)}
                 </dd>
@@ -185,7 +185,7 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
               href={`/account/orders/${order.id}`}
               variant="outline"
             >
-              Track this demo order
+              Track order
             </ButtonLink>
           </div>
         </div>

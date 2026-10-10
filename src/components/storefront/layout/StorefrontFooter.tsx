@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
+import { storeContact } from "@/data/store-contact";
 
 const accountLinks = [
   { href: "/account", label: "My Account" },
@@ -56,12 +57,12 @@ export function StorefrontFooter() {
         <div>
           <h2 className="text-lg font-semibold">Support</h2>
           <address className="mt-4 space-y-2 text-sm not-italic leading-6 text-white/80">
-            <p>No 83, George Akume Way, King’s Plaza, Makurdi</p>
-            <a className="block hover:text-brand-gold" href="mailto:attractionsbyvera@gmail.com">
-              attractionsbyvera@gmail.com
+            <p>{storeContact.address}</p>
+            <a className="block hover:text-brand-gold" href={`mailto:${storeContact.email}`}>
+              {storeContact.email}
             </a>
-            <a className="block hover:text-brand-gold" href="tel:+2348037858334">
-              +234 803 785 8334
+            <a className="block hover:text-brand-gold" href={`tel:${storeContact.phoneLink}`}>
+              {storeContact.phone}
             </a>
           </address>
         </div>
