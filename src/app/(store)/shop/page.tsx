@@ -1,0 +1,16 @@
+import { ShopCatalog } from "@/components/storefront/catalog/ShopCatalog";
+import { categories } from "@/data/categories";
+
+type ShopPageProps = {
+  searchParams: Promise<{
+    category?: string;
+  }>;
+};
+
+export default async function ShopPage({ searchParams }: ShopPageProps) {
+  const { category: categorySlug } = await searchParams;
+  const initialCategory =
+    categories.find((category) => category.slug === categorySlug)?.id ?? "all";
+
+  return <ShopCatalog initialCategory={initialCategory} />;
+}

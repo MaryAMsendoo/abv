@@ -1,0 +1,129 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #29292b;
+  --brand-copper: #b85c28;
+  --brand-gold: #d6b45b;
+  --surface: #f4f5f6;
+  --surface-subtle: #faf9f7;
+  --surface-dark: #080808;
+  --border: #dedede;
+  --muted: #747474;
+  --danger: #c80808;
+  --success: #328445;
+  --ui-font-size-xs: 0.75rem;
+  --ui-font-size-sm: 0.875rem;
+  --ui-font-size-base: 1rem;
+  --ui-font-size-lg: 1.125rem;
+  --ui-font-size-xl: 1.25rem;
+  --ui-font-size-2xl: 1.5rem;
+  --ui-font-size-3xl: 1.875rem;
+  --ui-font-size-4xl: 2.25rem;
+  --ui-font-weight-normal: 400;
+  --ui-font-weight-medium: 500;
+  --ui-font-weight-semibold: 600;
+  --ui-font-weight-bold: 700;
+  --content-width: 80rem;
+  --content-width-wide: 90rem;
+  --ui-radius-sm: 0.25rem;
+  --ui-radius-md: 0.5rem;
+  --ui-radius-lg: 0.75rem;
+  --ui-radius-full: 9999px;
+  --ui-spacing-section: 4rem;
+  --ui-spacing-page-gutter: 1rem;
+  --ui-content-width: 80rem;
+  --ui-content-width-wide: 90rem;
+  --shadow-card: 0 1px 3px rgb(0 0 0 / 0.06);
+  --shadow-popover: 0 12px 32px rgb(0 0 0 / 0.12);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-brand-copper: var(--brand-copper);
+  --color-brand-gold: var(--brand-gold);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-subtle);
+  --color-surface-dark: var(--surface-dark);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --font-sans: var(--font-geist-sans);
+  --text-xs: var(--ui-font-size-xs);
+  --text-sm: var(--ui-font-size-sm);
+  --text-base: var(--ui-font-size-base);
+  --text-lg: var(--ui-font-size-lg);
+  --text-xl: var(--ui-font-size-xl);
+  --text-2xl: var(--ui-font-size-2xl);
+  --text-3xl: var(--ui-font-size-3xl);
+  --text-4xl: var(--ui-font-size-4xl);
+  --font-weight-normal: var(--ui-font-weight-normal);
+  --font-weight-medium: var(--ui-font-weight-medium);
+  --font-weight-semibold: var(--ui-font-weight-semibold);
+  --font-weight-bold: var(--ui-font-weight-bold);
+  --radius-sm: var(--ui-radius-sm);
+  --radius-md: var(--ui-radius-md);
+  --radius-lg: var(--ui-radius-lg);
+  --radius-full: var(--ui-radius-full);
+  --spacing-section: var(--ui-spacing-section);
+  --spacing-page-gutter: var(--ui-spacing-page-gutter);
+  --width-content: var(--ui-content-width);
+  --width-content-wide: var(--ui-content-width-wide);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-size: var(--ui-font-size-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid var(--brand-gold);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: rgb(184 92 40 / 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

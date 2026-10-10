@@ -1,0 +1,22 @@
+import { StorefrontFooter } from "@/components/storefront/layout/StorefrontFooter";
+import { StorefrontHeader } from "@/components/storefront/layout/StorefrontHeader";
+
+export default function StoreLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <>
+      <a
+        className="sr-only z-50 rounded-md bg-white px-4 py-2 text-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        href="#main-content"
+      >
+        Skip to content
+      </a>
+      <StorefrontHeader />
+      {children}
+      <StorefrontFooter />
+    </>
+  );
+}
