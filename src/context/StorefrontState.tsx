@@ -9,7 +9,12 @@ import {
   useState,
 } from "react";
 import { products } from "@/data/products";
-import type { CheckoutDetails, MockOrder, OrderItem } from "@/types/order";
+import type {
+  CheckoutDetails,
+  MockOrder,
+  OrderItem,
+  OrderStatus,
+} from "@/types/order";
 import type { CartItem } from "@/types/cart";
 import { SAMPLE_DELIVERY_FEE } from "@/lib/order-pricing";
 
@@ -31,6 +36,7 @@ type StorefrontState = {
   removeFromWishlist: (productId: string) => void;
   createOrder: (details: CheckoutDetails) => MockOrder;
   findOrder: (orderId: string) => MockOrder | undefined;
+  updateOrderStatus: (orderId: string, status: OrderStatus) => boolean;
 };
 
 const StorefrontStateContext = createContext<StorefrontState | null>(null);
@@ -105,7 +111,9 @@ function isMockOrder(value: unknown, productIds: Set<string>): value is MockOrde
     typeof value.subtotal === "number" &&
     typeof value.deliveryFee === "number" &&
     typeof value.total === "number" &&
-    value.status === "processing" &&
+    (value.status === "processing" ||
+      value.status === "delivered" ||
+      value.status === "cancelled") &&
     value.paymentStatus === "not-processed"
   );
 }
@@ -333,6 +341,28 @@ export function StorefrontStateProvider({
     [orders],
   );
 
+  const updateOrderStatus = useCallback(
+    (orderId: string, status: OrderStatus) => {
+      const order = orders.find((item) => item.id === orderId);
+
+      if (!order || order.status !== "processing") {
+        return false;
+      }
+
+      if (status !== "delivered" && status !== "cancelled") {
+        throw new Error(`Unsupported order status transition to "${status}".`);
+      }
+
+      setOrders((current) =>
+        current.map((item) =>
+          item.id === orderId ? { ...item, status } : item,
+        ),
+      );
+      return true;
+    },
+    [orders],
+  );
+
   const value = useMemo(
     () => ({
       cartItems,
@@ -346,6 +376,7 @@ export function StorefrontStateProvider({
       removeFromWishlist,
       createOrder,
       findOrder,
+      updateOrderStatus,
     }),
     [
       addToCart,
@@ -358,6 +389,7 @@ export function StorefrontStateProvider({
       removeFromWishlist,
       setCartQuantity,
       toggleWishlist,
+      updateOrderStatus,
       wishlistIds,
     ],
   );

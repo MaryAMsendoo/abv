@@ -181,6 +181,12 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
             <ButtonLink href="/shop" variant="secondary">
               Continue shopping
             </ButtonLink>
+            <ButtonLink
+              href={`/account/orders/${order.id}`}
+              variant="outline"
+            >
+              Track this demo order
+            </ButtonLink>
           </div>
         </div>
       </Container>

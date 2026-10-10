@@ -18,6 +18,8 @@ export type OrderItem = CartItem & {
   unitPrice: number;
 };
 
+export type OrderStatus = "processing" | "delivered" | "cancelled";
+
 export type MockOrder = {
   id: string;
   orderNumber: string;
@@ -28,6 +30,6 @@ export type MockOrder = {
   subtotal: number;
   deliveryFee: number;
   total: number;
-  status: "processing";
+  status: OrderStatus;
   paymentStatus: "not-processed";
 };

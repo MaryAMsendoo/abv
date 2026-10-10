@@ -19,7 +19,7 @@ const navigation = [
 const quickLinks = [
   { href: "/wishlist", label: "Wishlist", icon: "heart" as const },
   { href: "/cart", label: "Cart", icon: "cart" as const },
-  { href: "/account", label: "Account", icon: "user" as const },
+  { href: "/account/orders", label: "Account", icon: "user" as const },
 ];
 
 function getQuickLinkLabel(label: string, count: number) {
@@ -63,7 +63,10 @@ export function StorefrontHeader() {
 
         <nav aria-label="Main navigation" className="hidden items-center gap-7 lg:flex xl:gap-10">
           {navigation.map((item) => {
-            const isActive = pathname === item.href;
+            const isActive =
+              pathname === item.href ||
+              (item.href === "/account/orders" &&
+                pathname.startsWith("/account"));
 
             return (
               <Link
@@ -196,7 +199,10 @@ export function StorefrontHeader() {
           </form>
           <nav aria-label="Mobile navigation" className="grid">
             {navigation.map((item) => {
-              const isActive = pathname === item.href;
+              const isActive =
+                pathname === item.href ||
+                (item.href === "/account/orders" &&
+                  pathname.startsWith("/account"));
 
               return (
                 <Link
