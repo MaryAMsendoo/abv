@@ -12,12 +12,15 @@ export function TrendChart({ points, valueLabel, summary }: TrendChartProps) {
   return (
     <div>
       <p className="sr-only">{summary}</p>
-      <div aria-hidden className="flex h-48 items-end gap-2 sm:gap-3">
+      <div aria-hidden className="flex h-48 gap-2 sm:gap-3">
         {points.map((point) => {
           const share = point.revenue / peak;
 
           return (
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-2" key={point.weekStart}>
+            <div
+              className="flex h-full min-w-0 flex-1 flex-col items-center gap-2"
+              key={point.weekStart}
+            >
               <span className="text-xs font-semibold text-foreground tabular-nums">
                 {point.revenue > 0 ? valueLabel(point.revenue) : "—"}
               </span>
