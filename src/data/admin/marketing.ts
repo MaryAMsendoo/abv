@@ -1,0 +1,136 @@
+import type {
+  AdminCouponRecord,
+  AdminPromotionRecord,
+  AdminRoleRecord,
+  AdminSettingsRecord,
+} from "@/data/admin/types";
+
+// Management views only: nothing here changes storefront checkout pricing.
+export const initialAdminCoupons: AdminCouponRecord[] = [
+  {
+    id: "cpn-01",
+    code: "VERA10",
+    description: "Ten percent across the current edit.",
+    discountType: "percent",
+    value: 10,
+    minimumSpend: 30000,
+    scope: "all-products",
+    startsAt: "2026-09-01T00:00:00.000Z",
+    endsAt: "2026-10-31T23:59:00.000Z",
+    redemptions: 24,
+    usageLimit: 200,
+    active: true,
+  },
+  {
+    id: "cpn-02",
+    code: "LIFESTYLE5K",
+    description: "Flat NGN 5 000 off lifestyle pieces.",
+    discountType: "fixed",
+    value: 5000,
+    minimumSpend: 40000,
+    scope: "category",
+    scopeTarget: "lifestyle",
+    startsAt: "2026-09-15T00:00:00.000Z",
+    endsAt: "2026-11-15T23:59:00.000Z",
+    redemptions: 9,
+    usageLimit: 100,
+    active: true,
+  },
+  {
+    id: "cpn-03",
+    code: "SHOEFIRST",
+    description: "Intro offer on the running shoe.",
+    discountType: "percent",
+    value: 15,
+    minimumSpend: 0,
+    scope: "single-product",
+    scopeTarget: "blue-running-shoe",
+    startsAt: "2026-08-25T00:00:00.000Z",
+    endsAt: "2026-09-30T23:59:00.000Z",
+    redemptions: 41,
+    usageLimit: 60,
+    active: false,
+  },
+  {
+    id: "cpn-04",
+    code: "WEEKEND20",
+    description: "Draft weekend campaign, not started yet.",
+    discountType: "percent",
+    value: 20,
+    minimumSpend: 60000,
+    scope: "all-products",
+    startsAt: "2026-11-06T00:00:00.000Z",
+    endsAt: "2026-11-09T23:59:00.000Z",
+    redemptions: 0,
+    usageLimit: 50,
+    active: false,
+  },
+];
+
+export const initialAdminPromotions: AdminPromotionRecord[] = [
+  {
+    id: "pro-01",
+    title: "Autumn edit hero banner",
+    channel: "banner",
+    couponCode: "VERA10",
+    startsAt: "2026-09-01T00:00:00.000Z",
+    endsAt: "2026-10-31T23:59:00.000Z",
+    active: true,
+    note: "Runs against the existing storefront hero slot. Creative is not editable here.",
+  },
+  {
+    id: "pro-02",
+    title: "New-in badge on sunglasses",
+    channel: "product-badge",
+    startsAt: "2026-10-01T00:00:00.000Z",
+    endsAt: "2026-10-31T23:59:00.000Z",
+    active: true,
+    note: "Mirrors the static new-arrival flag already carried on the product record.",
+  },
+  {
+    id: "pro-03",
+    title: "Lifestyle bundle push",
+    channel: "newsletter",
+    couponCode: "LIFESTYLE5K",
+    startsAt: "2026-11-01T00:00:00.000Z",
+    endsAt: "2026-11-15T23:59:00.000Z",
+    active: false,
+    note: "Scheduled only. No send is wired up in this prototype.",
+  },
+];
+
+// The permissions matrix is unresolved upstream: this stays a presentation.
+export const initialAdminRoles: AdminRoleRecord[] = [
+  {
+    id: "role-customer",
+    name: "CUSTOMER",
+    summary: "Shops the storefront and manages their own account.",
+    memberCount: 8,
+    areas: ["Storefront", "Own orders", "Own addresses"],
+  },
+  {
+    id: "role-manager",
+    name: "MANAGER",
+    summary: "Runs day-to-day catalogue and order management.",
+    memberCount: 2,
+    areas: ["Products", "Categories", "Inventory", "Orders"],
+  },
+  {
+    id: "role-admin",
+    name: "ADMIN",
+    summary: "Everything a manager can do, plus store setup.",
+    memberCount: 1,
+    areas: ["All management areas", "Settings"],
+  },
+];
+
+export const initialAdminSettings: AdminSettingsRecord = {
+  storeName: "Attractions by Vera",
+  supportEmail: "attractionsbyvera@gmail.com",
+  supportPhone: "+234 803 785 8334",
+  streetAddress: "Seven Hills Complex, George Akume Way Makurdi, Benue state.",
+  currency: "NGN",
+  deliveryFee: 2500,
+  orderNotifications: true,
+  lowStockAlerts: true,
+};
