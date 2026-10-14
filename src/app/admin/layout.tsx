@@ -1,4 +1,5 @@
 import { AdminShell } from "@/components/admin/layout/AdminShell";
+import { AdminGate } from "@/components/admin/ui/AdminGate";
 import { AdminStateProvider } from "@/context/AdminState";
 
 export default function AdminLayout({
@@ -8,7 +9,9 @@ export default function AdminLayout({
 }>) {
   return (
     <AdminStateProvider>
-      <AdminShell>{children}</AdminShell>
+      <AdminShell>
+        <AdminGate>{children}</AdminGate>
+      </AdminShell>
     </AdminStateProvider>
   );
 }

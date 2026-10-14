@@ -140,6 +140,7 @@ export function InventoryPage() {
             render: ({ record }) => record.onHand,
           },
           {
+            hideBelow: "sm",
             id: "reserved",
             header: "Reserved",
             cellClass: "tabular-nums",
@@ -152,6 +153,7 @@ export function InventoryPage() {
             render: ({ record }) => availableStock(record),
           },
           {
+            hideBelow: "md",
             id: "reorder",
             header: "Reorder point",
             cellClass: "tabular-nums",
@@ -159,7 +161,7 @@ export function InventoryPage() {
           },
           {
             id: "level",
-            header: "Level",
+            header: "Stock level",
             render: ({ record }) => <StockLevelBadge level={stockLevel(record)} />,
           },
           {
@@ -223,7 +225,7 @@ export function InventoryPage() {
         emptyState={
           <EmptyState
             description="No tracked product matches this search and stock level together."
-            title="Nothing to show"
+            title="No stock matches those filters"
           />
         }
         rowKey={({ record }) => record.productId}

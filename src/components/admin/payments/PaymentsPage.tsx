@@ -14,6 +14,7 @@ import {
   OrderStatusBadge,
   PaymentStatusBadge,
 } from "@/components/admin/ui/StatusBadges";
+import { OrderPreviewSheet } from "@/components/admin/orders/OrderPreviewSheet";
 import { useAdminState } from "@/context/AdminState";
 import { formatDateTime } from "@/data/admin/format";
 import { ORDER_STATUS_LABEL } from "@/data/admin/selectors";
@@ -39,6 +40,7 @@ export function PaymentsPage() {
   const [method, setMethod] = useState<string>(ALL);
   const [status, setStatus] = useState<string>(ALL);
   const [page, setPage] = useState(1);
+  const [previewId, setPreviewId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const needle = term.trim().toLowerCase();
@@ -56,6 +58,7 @@ export function PaymentsPage() {
   }, [method, orders, status, term]);
 
   const visible = paginate(filtered, page, PAGE_SIZE);
+  const preview = orders.find((order) => order.id === previewId) ?? null;
 
   const shownValue = filtered.reduce((sum, order) => sum + order.total, 0);
 
@@ -211,6 +214,21 @@ export function PaymentsPage() {
             header: "Payment",
             render: () => <PaymentStatusBadge />,
           },
+          {
+            id: "preview",
+            header: "Details",
+            headerClass: "text-right",
+            cellClass: "text-right",
+            render: (order) => (
+              <button
+                className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface"
+                onClick={() => setPreviewId(order.id)}
+                type="button"
+              >
+                Preview
+              </button>
+            ),
+          },
         ]}
         emptyState={
           <EmptyState
@@ -234,6 +252,8 @@ export function PaymentsPage() {
         pageSize={PAGE_SIZE}
         total={filtered.length}
       />
+
+      <OrderPreviewSheet onClose={() => setPreviewId(null)} order={preview} />
     </div>
   );
 }
