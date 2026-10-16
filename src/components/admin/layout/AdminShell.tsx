@@ -211,19 +211,23 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       <div
         aria-hidden={!navigationOpen}
-        className={`fixed inset-0 z-50 lg:hidden ${
-          navigationOpen ? "block" : "hidden"
+        className={`fixed inset-0 z-50 transition-[visibility] duration-300 ease-out motion-reduce:transition-none lg:hidden ${
+          navigationOpen ? "visible" : "invisible pointer-events-none"
         }`}
       >
           <button
             aria-label="Dismiss admin navigation"
-            className="absolute inset-0 bg-black/55"
+            className={`absolute inset-0 bg-black/55 transition-opacity duration-300 ease-out motion-reduce:transition-none ${
+              navigationOpen ? "opacity-100" : "opacity-0"
+            }`}
             onClick={closeNavigation}
             type="button"
           />
           <aside
             aria-label="Admin dashboard navigation"
-            className="relative z-10 h-full w-[min(19rem,85vw)] bg-[#171719] text-white shadow-[var(--shadow-popover)]"
+            className={`relative z-10 h-full w-[min(19rem,85vw)] bg-[#171719] text-white shadow-[var(--shadow-popover)] transition-transform duration-300 ease-out motion-reduce:transition-none ${
+              navigationOpen ? "translate-x-0" : "-translate-x-full"
+            }`}
             id="admin-mobile-navigation"
             ref={mobileNavigationRef}
           >
