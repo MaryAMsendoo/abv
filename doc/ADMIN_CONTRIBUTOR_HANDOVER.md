@@ -36,9 +36,14 @@ doc/
 ```
 
 The production PDF describes a prototype-first frontend and distinguishes it
-from future production services. The approved work for this repository remains
-frontend-only: use local data and simulated interactions; do not add a
-database, payment provider, authentication provider, or separate backend.
+from future production services. The current storefront and admin remain
+frontend prototypes that use local data and simulated interactions. Backend
+planning is now documented separately in
+[BACKEND_REQUIREMENTS.md](./BACKEND_REQUIREMENTS.md): the planned backend is a
+separate Express API with PostgreSQL, not a full-stack replacement for this
+Next.js application. This handover describes the existing frontend; backend
+implementation and frontend integration should follow the requirements
+document and be coordinated rather than inferred from the prototype state.
 The checked-in reference images under `doc/asset-abv/` are customer-facing
 screens; no admin-specific screenshot was present in the inspected reference
 directory. Use the existing admin shell as the current admin visual baseline
