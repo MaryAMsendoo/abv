@@ -10,6 +10,7 @@ import { DataNotice } from "@/components/admin/ui/DataNotice";
 import { FilterBar } from "@/components/admin/ui/FilterBar";
 import { Pagination, paginate } from "@/components/admin/ui/Pagination";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/admin/ui/StatusBadges";
+import { OrderPreviewSheet } from "@/components/admin/orders/OrderPreviewSheet";
 import { useAdminState } from "@/context/AdminState";
 import { formatDateTime } from "@/data/admin/format";
 import { formatNaira } from "@/lib/currency";
@@ -24,6 +25,7 @@ export function OrdersPage() {
   const [status, setStatus] = useState<AdminOrderStatus | typeof ALL>(ALL);
   const [method, setMethod] = useState(ALL);
   const [page, setPage] = useState(1);
+  const [previewId, setPreviewId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const needle = term.trim().toLowerCase();
@@ -42,6 +44,7 @@ export function OrdersPage() {
   }, [method, orders, status, term]);
 
   const visible = paginate(filtered, page, PAGE_SIZE);
+  const preview = orders.find((order) => order.id === previewId) ?? null;
 
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
@@ -133,20 +136,23 @@ export function OrdersPage() {
             ),
           },
           {
+            hideBelow: "md",
             id: "placed",
-            header: "Placed",
+            header: "Placed at",
             render: (order) => (
               <span className="text-muted">{formatDateTime(order.createdAt)}</span>
             ),
           },
           {
+            hideBelow: "sm",
             id: "items",
-            header: "Items",
+            header: "Units",
             cellClass: "tabular-nums",
             render: (order) =>
               order.lines.reduce((sum, line) => sum + line.quantity, 0),
           },
           {
+            hideBelow: "lg",
             id: "method",
             header: "Payment",
             render: (order) => (
@@ -166,14 +172,29 @@ export function OrdersPage() {
           {
             id: "total",
             header: "Total",
-            cellClass: "text-right font-semibold tabular-nums",
+            cellClass: "font-semibold tabular-nums",
             render: (order) => formatNaira(order.total),
+          },
+          {
+            id: "preview",
+            header: "Details",
+            headerClass: "text-right",
+            cellClass: "text-right",
+            render: (order) => (
+              <button
+                className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface"
+                onClick={() => setPreviewId(order.id)}
+                type="button"
+              >
+                Preview
+              </button>
+            ),
           },
         ]}
         emptyState={
           <EmptyState
             description="No order matches this search and filter combination."
-            title="Nothing to show"
+            title="No orders match those filters"
           />
         }
         rowKey={(order) => order.id}
@@ -187,6 +208,8 @@ export function OrdersPage() {
         pageSize={PAGE_SIZE}
         total={filtered.length}
       />
+
+      <OrderPreviewSheet onClose={() => setPreviewId(null)} order={preview} />
     </div>
   );
 }

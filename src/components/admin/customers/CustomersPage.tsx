@@ -172,7 +172,7 @@ export function CustomersPage() {
         emptyState={
           <EmptyState
             description="No directory entry matches that search."
-            title="Nothing to show"
+            title="No matching customers"
           />
         }
         rowKey={(summary) => summary.id}

@@ -120,7 +120,7 @@ export function CustomerDetailPage() {
               },
               {
                 id: "placed",
-                header: "Placed",
+                header: "Placed at",
                 render: (order) => (
                   <span className="text-muted">{formatDateTime(order.createdAt)}</span>
                 ),

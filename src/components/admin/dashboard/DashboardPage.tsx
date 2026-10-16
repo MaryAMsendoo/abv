@@ -138,7 +138,7 @@ export function DashboardPage() {
               },
               {
                 id: "placed",
-                header: "Placed",
+                header: "Placed at",
                 render: (order) => (
                   <span className="text-muted">{formatDateTime(order.createdAt)}</span>
                 ),
@@ -150,7 +150,7 @@ export function DashboardPage() {
               },
               {
                 id: "total",
-                header: "Value",
+                header: "Order value",
                 cellClass: "text-right font-semibold tabular-nums",
                 render: (order) => formatNaira(order.total),
               },
@@ -244,7 +244,7 @@ export function DashboardPage() {
             },
             {
               id: "level",
-              header: "Level",
+              header: "Stock level",
               render: (record) => <StockLevelBadge level={stockLevel(record)} />,
             },
           ]}

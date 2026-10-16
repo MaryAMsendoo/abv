@@ -1,5 +1,9 @@
-import { ProductDetailPage } from "@/components/admin/products/ProductDetailPage";
+import { ProductsPage } from "@/components/admin/products/ProductsPage";
 
-export default function AdminProductDetailRoute() {
-  return <ProductDetailPage />;
+export default async function AdminProductDetailRoute({
+  params,
+}: Readonly<{ params: Promise<{ id: string }> }>) {
+  const { id } = await params;
+
+  return <ProductsPage openOnLoad={{ mode: "edit", productId: id }} />;
 }

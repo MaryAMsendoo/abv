@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { Select } from "@/components/ui/Input";
@@ -10,6 +11,7 @@ import { DataTable } from "@/components/admin/ui/DataTable";
 import { DataNotice } from "@/components/admin/ui/DataNotice";
 import { FilterBar } from "@/components/admin/ui/FilterBar";
 import { Pagination, paginate } from "@/components/admin/ui/Pagination";
+import { ProductEditorModal } from "@/components/admin/products/ProductEditorModal";
 import { PublishStateBadge, StockLevelBadge } from "@/components/admin/ui/StatusBadges";
 import { useAdminState } from "@/context/AdminState";
 import { formatDate } from "@/data/admin/format";
@@ -21,13 +23,36 @@ const PAGE_SIZE = 6;
 
 const ALL = "all";
 
-export function ProductsPage() {
+export type ProductEditorTarget =
+  | { mode: "create" }
+  | { mode: "edit"; productId: string };
+
+export function ProductsPage({
+  openOnLoad,
+}: {
+  openOnLoad?: ProductEditorTarget;
+} = {}) {
+  const router = useRouter();
   const { products, categories, stockFor, setProductPublishState } = useAdminState();
   const [term, setTerm] = useState("");
   const [categoryId, setCategoryId] = useState(ALL);
   const [publishState, setPublishState] = useState(ALL);
   const [page, setPage] = useState(1);
   const [pendingArchive, setPendingArchive] = useState<AdminProductRecord | null>(null);
+  const [editor, setEditor] = useState<ProductEditorTarget | null>(openOnLoad ?? null);
+
+  const editingProduct =
+    editor?.mode === "edit"
+      ? products.find((product) => product.id === editor.productId) ?? null
+      : null;
+
+  function closeEditor() {
+    setEditor(null);
+
+    if (openOnLoad) {
+      router.push("/admin/products");
+    }
+  }
 
   const filtered = useMemo(() => {
     const needle = term.trim().toLowerCase();
@@ -66,9 +91,7 @@ export function ProductsPage() {
         title="Products"
         description="Search the catalogue, change what is published, and open a product to edit its details."
         action={
-          <ButtonLink href="/admin/products/new">
-            New product
-          </ButtonLink>
+          <Button onClick={() => setEditor({ mode: "create" })}>New product</Button>
         }
       />
 
@@ -134,18 +157,20 @@ export function ProductsPage() {
                   src={product.image}
                 />
                 <div className="min-w-0">
-                  <a
-                    className="font-semibold text-foreground underline-offset-4 hover:text-brand-copper hover:underline"
-                    href={`/admin/products/${product.id}`}
+                  <button
+                    className="rounded-sm font-semibold text-foreground underline-offset-4 hover:text-brand-copper hover:underline"
+                    onClick={() => setEditor({ mode: "edit", productId: product.id })}
+                    type="button"
                   >
                     {product.name}
-                  </a>
+                  </button>
                   <p className="truncate text-xs text-muted">/{product.slug}</p>
                 </div>
               </div>
             ),
           },
           {
+            hideBelow: "sm",
             id: "category",
             header: "Category",
             render: (product) =>
@@ -176,12 +201,13 @@ export function ProductsPage() {
           },
           {
             id: "publish",
-            header: "Publishing",
+            header: "Publication status",
             render: (product) => <PublishStateBadge state={product.publishState} />,
           },
           {
+            hideBelow: "md",
             id: "updated",
-            header: "Updated",
+            header: "Last updated",
             render: (product) => (
               <span className="text-muted">{formatDate(product.updatedAt)}</span>
             ),
@@ -216,12 +242,13 @@ export function ProductsPage() {
                     Archive
                   </button>
                 )}
-                <a
+                <button
                   className="inline-flex min-h-9 items-center rounded-md border border-foreground px-3 text-xs font-semibold text-foreground hover:bg-surface"
-                  href={`/admin/products/${product.id}`}
+                  onClick={() => setEditor({ mode: "edit", productId: product.id })}
+                  type="button"
                 >
-                  Open
-                </a>
+                  Edit
+                </button>
               </div>
             ),
           },
@@ -255,6 +282,13 @@ export function ProductsPage() {
         page={page}
         pageSize={PAGE_SIZE}
         total={filtered.length}
+      />
+
+      <ProductEditorModal
+        onClose={closeEditor}
+        onCreated={(created) => setEditor({ mode: "edit", productId: created.id })}
+        open={editor !== null}
+        product={editor?.mode === "edit" ? editingProduct : null}
       />
 
       <ConfirmDialog

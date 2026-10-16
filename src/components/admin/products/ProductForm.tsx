@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea } from "@/components/ui/Input";
-import { Card } from "@/components/ui/Card";
 import { ADMIN_STOREFRONT_ASSETS } from "@/data/admin/catalog";
 import type { AdminProductRecord } from "@/data/admin/types";
 
@@ -107,6 +106,14 @@ export function parseVariantGroups(values: ProductFormValues) {
     .filter((group) => group.name && group.options.length > 0);
 }
 
+function FormSection({ children }: { children: React.ReactNode }) {
+  return (
+    <section className="border-t border-border pt-6 first:border-t-0 first:pt-0">
+      {children}
+    </section>
+  );
+}
+
 export function ProductForm({
   values,
   errors,
@@ -120,8 +127,8 @@ export function ProductForm({
 
   return (
     <div className="grid gap-6">
-      <Card>
-        <h2 className="text-lg font-semibold text-foreground">Details</h2>
+      <FormSection>
+        <h3 className="text-base font-semibold text-foreground">Details</h3>
         <div className="mt-5 grid gap-5">
           <Input
             error={errors.name}
@@ -159,10 +166,10 @@ export function ProductForm({
             <p className="-mt-3 text-sm text-danger">{errors.categoryId}</p>
           )}
         </div>
-      </Card>
+      </FormSection>
 
-      <Card>
-        <h2 className="text-lg font-semibold text-foreground">Pricing</h2>
+      <FormSection>
+        <h3 className="text-base font-semibold text-foreground">Pricing</h3>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <Input
             error={errors.price}
@@ -186,10 +193,10 @@ export function ProductForm({
             value={values.compareAtPrice}
           />
         </div>
-      </Card>
+      </FormSection>
 
-      <Card>
-        <h2 className="text-lg font-semibold text-foreground">Imagery</h2>
+      <FormSection>
+        <h3 className="text-base font-semibold text-foreground">Imagery</h3>
         <div className="mt-5 grid gap-5">
           <Select
             id="product-image"
@@ -223,11 +230,11 @@ export function ProductForm({
             </p>
           </div>
         </div>
-      </Card>
+      </FormSection>
 
-      <Card>
+      <FormSection>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-foreground">Variants</h2>
+          <h3 className="text-base font-semibold text-foreground">Variants</h3>
           <Button onClick={onAddGroup} variant="outline">
             Add option group
           </Button>
@@ -294,11 +301,11 @@ export function ProductForm({
             </div>
           ))}
         </div>
-      </Card>
+      </FormSection>
 
       {includeStock && (
-        <Card>
-          <h2 className="text-lg font-semibold text-foreground">Opening stock</h2>
+        <FormSection>
+          <h3 className="text-base font-semibold text-foreground">Opening stock</h3>
           <p className="mt-2 text-sm leading-6 text-muted">
             Stock is tracked in the admin records only. The storefront does not read these
             numbers yet, so this will not block a customer from ordering.
@@ -323,7 +330,7 @@ export function ProductForm({
               value={values.reorderPoint}
             />
           </div>
-        </Card>
+        </FormSection>
       )}
     </div>
   );
