@@ -9,6 +9,14 @@ const SIZES = {
   xl: "max-w-4xl",
 };
 
+// Strong ease-out for the centred dialog; the iOS drawer curve for the sheet.
+const EASE = {
+  center: "ease-[cubic-bezier(0.23,1,0.32,1)]",
+  sheet: "ease-[cubic-bezier(0.32,0.72,0,1)]",
+};
+
+const EXIT_MS = 200;
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -17,6 +25,7 @@ type ModalProps = {
   onClose: () => void;
   title: string;
   description?: string;
+  eyebrow?: string;
   size?: keyof typeof SIZES;
   variant?: "center" | "sheet";
   footer?: React.ReactNode;
@@ -46,16 +55,49 @@ function acquireScrollLock() {
   };
 }
 
-function useDialogBehaviour(open: boolean, onClose: () => void) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const restoreFocusTo = useRef<HTMLElement | null>(null);
+/**
+ * Stays mounted through the exit so the panel can animate out, and lets a
+ * reopen retarget from the current value instead of restarting.
+ */
+function useDialogPresence(open: boolean) {
+  const [mounted, setMounted] = useState(open);
   const [entered, setEntered] = useState(false);
 
   useEffect(() => {
-    if (!open) {
+    if (open) {
+      setMounted(true);
+      return;
+    }
+
+    if (!mounted) return;
+
+    const timer = setTimeout(() => setMounted(false), EXIT_MS);
+
+    return () => clearTimeout(timer);
+  }, [mounted, open]);
+
+  useEffect(() => {
+    if (!mounted) {
       setEntered(false);
       return;
     }
+
+    const frame = requestAnimationFrame(() => setEntered(open));
+
+    return () => cancelAnimationFrame(frame);
+  }, [mounted, open]);
+
+  return { entered, mounted };
+}
+
+function useDialogBehaviour(mounted: boolean, open: boolean, onClose: () => void) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const restoreFocusTo = useRef<HTMLElement | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  useEffect(() => {
+    if (!mounted) return;
 
     const panel = panelRef.current;
     if (panel) dialogStack.push(panel);
@@ -65,23 +107,19 @@ function useDialogBehaviour(open: boolean, onClose: () => void) {
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
     const frame = requestAnimationFrame(() => {
-      setEntered(true);
       panel?.querySelector<HTMLElement>("[data-modal-autofocus], .modal-autofocus")?.focus();
     });
 
-    function isTopmost() {
-      return !panel || dialogStack[dialogStack.length - 1] === panel;
-    }
-
     function handleKeyDown(event: KeyboardEvent) {
-      if (!isTopmost()) return;
+      if (!open || !panel) return;
+      if (dialogStack[dialogStack.length - 1] !== panel) return;
 
       if (event.key === "Escape") {
-        onClose();
+        closeRef.current();
         return;
       }
 
-      if (event.key !== "Tab" || !panel) return;
+      if (event.key !== "Tab") return;
 
       const focusable = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)];
       const first = focusable[0];
@@ -110,9 +148,9 @@ function useDialogBehaviour(open: boolean, onClose: () => void) {
       releaseScrollLock();
       restoreFocusTo.current?.focus();
     };
-  }, [onClose, open]);
+  }, [mounted, open]);
 
-  return { entered, panelRef };
+  return panelRef;
 }
 
 export function Modal({
@@ -120,18 +158,33 @@ export function Modal({
   onClose,
   title,
   description,
+  eyebrow,
   size = "lg",
   variant = "center",
   footer,
   children,
 }: ModalProps) {
-  const { entered, panelRef } = useDialogBehaviour(open, onClose);
+  const { entered, mounted } = useDialogPresence(open);
+  const panelRef = useDialogBehaviour(mounted, open, onClose);
   const titleId = useId();
   const descriptionId = useId();
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const isSheet = variant === "sheet";
+  const shown = entered && open;
+
+  const panelClasses = isSheet
+    ? `h-full w-[min(34rem,100vw)] border-l border-border ${EASE.sheet} ${
+        shown
+          ? "translate-x-0 opacity-100 duration-[250ms]"
+          : "translate-x-full opacity-0 duration-200"
+      } motion-reduce:translate-x-0`
+    : `w-full ${SIZES[size]} rounded-t-lg border border-border/60 sm:rounded-lg ${EASE.center} ${
+        shown
+          ? "translate-y-0 scale-100 opacity-100 delay-[40ms] duration-[250ms]"
+          : "translate-y-6 scale-[0.96] opacity-0 duration-200"
+      } motion-reduce:translate-y-0 motion-reduce:scale-100`;
 
   return (
     <div
@@ -141,8 +194,8 @@ export function Modal({
     >
       <button
         aria-label="Close dialog"
-        className={`absolute inset-0 bg-[#171719]/55 transition-opacity duration-200 ${
-          entered ? "opacity-100" : "opacity-0"
+        className={`absolute inset-0 bg-[#171719]/60 backdrop-blur-[3px] transition-opacity duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+          shown ? "opacity-100" : "opacity-0"
         }`}
         onClick={onClose}
         type="button"
@@ -151,19 +204,27 @@ export function Modal({
         aria-describedby={description ? descriptionId : undefined}
         aria-labelledby={titleId}
         aria-modal="true"
-        className={`relative z-10 flex max-h-full flex-col border-border bg-white shadow-[var(--shadow-popover)] transition-transform duration-300 ease-out ${
-          isSheet
-            ? `h-full w-[min(34rem,100vw)] border-l ${entered ? "translate-x-0" : "translate-x-full"}`
-            : `w-full ${SIZES[size]} rounded-t-lg border sm:rounded-lg ${
-                entered ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0 sm:translate-y-0"
-              }`
-        }`}
+        className={`relative z-10 flex max-h-full flex-col overflow-hidden bg-white shadow-[0_24px_60px_-12px_rgb(23_23_25/0.28),0_2px_8px_rgb(23_23_25/0.08)] transition-[translate,scale,opacity] motion-reduce:transition-[opacity] ${panelClasses}`}
         ref={panelRef}
         role="dialog"
       >
+        <span
+          aria-hidden
+          className={`h-px shrink-0 bg-gradient-to-r from-transparent via-brand-copper to-transparent transition-opacity duration-200 ${
+            shown ? "opacity-70" : "opacity-0"
+          }`}
+        />
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-5 py-4">
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold tracking-tight text-foreground" id={titleId}>
+            {eyebrow && (
+              <p className="mb-1 text-[0.6875rem] font-semibold uppercase tracking-[0.16em] text-brand-copper">
+                {eyebrow}
+              </p>
+            )}
+            <h2
+              className="truncate text-lg font-semibold tracking-tight text-foreground"
+              id={titleId}
+            >
               {title}
             </h2>
             {description && (
@@ -174,7 +235,7 @@ export function Modal({
           </div>
           <button
             aria-label="Close"
-            className="-mr-1 inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-transparent text-muted hover:bg-surface hover:text-foreground focus-visible:border-brand-copper"
+            className="-mr-1 inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-transparent text-muted transition-[background-color,color,border-color,scale] duration-150 hover:border-border hover:bg-surface hover:text-foreground focus-visible:border-brand-copper active:scale-95 motion-reduce:transition-[background-color,color,border-color] motion-reduce:active:scale-100"
             onClick={onClose}
             type="button"
           >

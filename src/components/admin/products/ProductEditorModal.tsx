@@ -170,6 +170,7 @@ export function ProductEditorModal({
 
   return (
     <Modal
+      eyebrow="Store management"
       description={
         isCreate
           ? "Saved as a draft in the admin catalogue. Publishing is a separate step."

@@ -35,6 +35,7 @@ export function OrderPreviewSheet({
   return (
     <>
       <Modal
+        eyebrow="Order"
         description={order ? `Placed ${formatDateTime(order.createdAt)}` : undefined}
         onClose={onClose}
         open={order !== null}
