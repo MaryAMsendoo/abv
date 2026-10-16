@@ -126,7 +126,7 @@ function AdminSidebar({
           Store administration
         </p>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <AdminNavigation pathname={pathname} onNavigate={onNavigate} />
       </div>
       <div className="border-t border-white/10 p-4">

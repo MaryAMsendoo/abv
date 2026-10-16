@@ -26,6 +26,26 @@ type ModalProps = {
 // Only the topmost open dialog answers to Escape or Tab.
 const dialogStack: HTMLElement[] = [];
 
+// Counted so a nested dialog releasing its lock cannot re-lock the page
+// after the dialog underneath it has already restored scrolling.
+let scrollLocks = 0;
+
+function acquireScrollLock() {
+  if (scrollLocks === 0) {
+    document.body.style.overflow = "hidden";
+  }
+
+  scrollLocks += 1;
+
+  return () => {
+    scrollLocks = Math.max(scrollLocks - 1, 0);
+
+    if (scrollLocks === 0) {
+      document.body.style.overflow = "";
+    }
+  };
+}
+
 function useDialogBehaviour(open: boolean, onClose: () => void) {
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreFocusTo = useRef<HTMLElement | null>(null);
@@ -40,8 +60,7 @@ function useDialogBehaviour(open: boolean, onClose: () => void) {
     const panel = panelRef.current;
     if (panel) dialogStack.push(panel);
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const releaseScrollLock = acquireScrollLock();
     restoreFocusTo.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
@@ -88,7 +107,7 @@ function useDialogBehaviour(open: boolean, onClose: () => void) {
         if (position >= 0) dialogStack.splice(position, 1);
       }
 
-      document.body.style.overflow = previousOverflow;
+      releaseScrollLock();
       restoreFocusTo.current?.focus();
     };
   }, [onClose, open]);
