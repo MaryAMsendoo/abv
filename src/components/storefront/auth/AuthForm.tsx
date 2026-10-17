@@ -2,9 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { api } from "@/lib/api";
+import { useAuth, type Account } from "@/context/auth-context";
 
 type AuthFormProps = {
   mode: "login" | "register";
@@ -12,16 +15,17 @@ type AuthFormProps = {
 
 export function AuthForm({ mode }: AuthFormProps) {
   const isRegistration = mode === "register";
-  const [message, setMessage] = useState("");
+  const router = useRouter();
+  const { setAccount } = useAuth();
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage("");
     setError("");
 
-    const form = event.currentTarget;
-    const formData = new FormData(form);
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
     const confirmPassword = String(formData.get("confirmPassword") ?? "");
 
@@ -30,12 +34,33 @@ export function AuthForm({ mode }: AuthFormProps) {
       return;
     }
 
-    form.reset();
-    setMessage(
-      isRegistration
-        ? "Account creation is not available yet. Your details were not saved or sent."
-        : "Sign-in is not available yet. Your credentials were not saved or sent.",
-    );
+    setSubmitting(true);
+    try {
+      const body = isRegistration
+        ? {
+          email,
+          password,
+          first_name: String(formData.get("firstName") ?? "").trim(),
+          last_name: String(formData.get("lastName") ?? "").trim(),
+          phone: String(formData.get("phone") ?? "").trim(),
+        }
+        : { email, password };
+
+      const { account } = await api<{ account: Account }>(
+        isRegistration ? "/auth/register" : "/auth/login",
+        { method: "POST", body: JSON.stringify(body) },
+      );
+
+      setAccount(account);
+      router.push("/account");
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Something went wrong. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -78,20 +103,37 @@ export function AuthForm({ mode }: AuthFormProps) {
             <p className="mt-2 text-sm leading-6 text-muted">
               {isRegistration
                 ? "Enter your details to create an account."
-                : "Enter your email and password to sign in."}{" "}
-              Account access is not available yet.
+                : "Enter your email and password to sign in."}
             </p>
 
             <form className="mt-7 grid gap-5" onSubmit={handleSubmit}>
               {isRegistration && (
-                <Input
-                  autoComplete="name"
-                  id="auth-name"
-                  label="Full name"
-                  name="name"
-                  placeholder="Your name"
-                  required
-                />
+                <>
+                  <Input
+                    autoComplete="given-name"
+                    id="auth-first-name"
+                    label="First name"
+                    name="firstName"
+                    required
+                  />
+                  <Input
+                    autoComplete="family-name"
+                    id="auth-last-name"
+                    label="Last name"
+                    name="lastName"
+                    required
+                  />
+                  <Input
+                    autoComplete="tel"
+                    id="auth-phone"
+                    label="Phone number"
+                    name="phone"
+                    pattern="[+0-9().\-\s]{7,32}"
+                    required
+                    title="7 to 32 characters: digits, spaces, and + ( ) . -"
+                    type="tel"
+                  />
+                </>
               )}
               <Input
                 autoComplete="email"
@@ -106,9 +148,10 @@ export function AuthForm({ mode }: AuthFormProps) {
                 autoComplete={isRegistration ? "new-password" : "current-password"}
                 id="auth-password"
                 label="Password"
-                minLength={8}
+                maxLength={128}
+                minLength={isRegistration ? 8 : undefined}
                 name="password"
-                placeholder="At least 8 characters"
+                placeholder={isRegistration ? "At least 8 characters" : "Your password"}
                 required
                 type="password"
               />
@@ -129,17 +172,8 @@ export function AuthForm({ mode }: AuthFormProps) {
                   {error}
                 </p>
               )}
-              {message && (
-                <p
-                  aria-live="polite"
-                  className="rounded-md border border-brand-copper/25 bg-brand-copper/5 p-3 text-sm leading-5 text-foreground"
-                  role="status"
-                >
-                  {message}
-                </p>
-              )}
-              <Button className="w-full" type="submit">
-                {isRegistration ? "Create account" : "Log in"}
+              <Button className="w-full" disabled={submitting} type="submit">
+                {submitting ? "Please wait..." : isRegistration ? "Create account" : "Log in"}
               </Button>
             </form>
 
