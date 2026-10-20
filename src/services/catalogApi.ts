@@ -1,0 +1,95 @@
+import { api } from "@/lib/api";
+
+export type RealCategory = { id: string; name: string };
+
+export async function listRealCategories(): Promise<RealCategory[]> {
+  const { categories } = await api<{ categories: RealCategory[] }>("/admin/categories");
+  return categories;
+}
+
+export async function uploadProductImage(file: File): Promise<string> {
+  const body = new FormData();
+  body.append("image", file);
+  const { image } = await api<{ image: { key: string; url: string } }>(
+    "/admin/uploads/product-image",
+    { method: "POST", body },
+  );
+  return image.url;
+}
+
+export type CreateProductInput = {
+  name: string;
+  description: string;
+  categoryId: string;
+  price: string; // naira, as typed in the form
+  image: string; // uploaded URL, or ""
+  imageAlt: string;
+  groups: { name: string; options: string[] }[];
+  onHand: string;
+  publicationState: "draft" | "published";
+};
+
+function slugify(text: string): string {
+  const slug = text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120);
+  return slug || `product-${Date.now()}`;
+}
+
+function combinations(groups: { name: string; options: string[] }[]) {
+  return groups.reduce<Record<string, string>[]>(
+    (all, group) =>
+      all.flatMap((combo) =>
+        [...new Set(group.options)].map((option) => ({ ...combo, [group.name]: option })),
+      ),
+    [{}],
+  );
+}
+
+export function buildCreateProductPayload(input: CreateProductInput) {
+  const slug = slugify(input.name);
+  const stock = Math.max(0, Math.floor(Number(input.onHand) || 0));
+
+  return {
+    categoryId: input.categoryId,
+    name: input.name.trim(),
+    slug,
+    description: input.description.trim(),
+    basePriceKobo: String(Math.round(Number(input.price) * 100)),
+    publicationState: input.publicationState,
+    images: input.image
+      ? [{ url: input.image, altText: input.imageAlt.trim(), isPrimary: true }]
+      : [],
+    optionGroups: input.groups.map((group) => ({
+      name: group.name,
+      values: [...new Set(group.options)],
+    })),
+    variants: combinations(input.groups).map((options, index) => ({
+      sku: `${slug.slice(0, 60).toUpperCase()}-${String(index + 1).padStart(2, "0")}`,
+      isDefault: index === 0,
+      initialStock: stock,
+      options,
+    })),
+  };
+}
+
+export type CreatedProductResponse = {
+  product: {
+    id: string;
+    name: string;
+    slug: string;
+    publicationState: string;
+    images: { url: string }[];
+  };
+};
+
+export function createRealProduct(input: CreateProductInput) {
+  return api<CreatedProductResponse>("/admin/products", {
+    method: "POST",
+    body: JSON.stringify(buildCreateProductPayload(input)),
+  });
+}
