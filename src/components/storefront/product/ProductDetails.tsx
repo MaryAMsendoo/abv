@@ -6,72 +6,122 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/shared/Icon";
 import { useStorefrontState } from "@/context/StorefrontState";
-import { ProductCard } from "@/components/storefront/home/ProductCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { categories } from "@/data/categories";
-import { products } from "@/data/products";
 import { formatNaira } from "@/lib/currency";
+import type { PublicProductDetail } from "@/services/storefrontApi";
 import type { Product } from "@/types/product";
 
-type ProductDetailsProps = {
-  product: Product;
-};
+// Accept either a rich backend detail or a legacy flat Product
+type ProductDetailsProps =
+  | { detail: PublicProductDetail; product?: never }
+  | { product: Product; detail?: never };
 
-function getDiscount(product: Product) {
-  if (!product.compareAtPrice || product.compareAtPrice <= product.price) {
-    return undefined;
-  }
-
-  return Math.round(
-    ((product.compareAtPrice - product.price) / product.compareAtPrice) * 100,
+function resolveSelectedVariant(
+  detail: PublicProductDetail,
+  selectedOptions: Record<string, string>,
+) {
+  return detail.variants.find((v) =>
+    Object.entries(selectedOptions).every(
+      ([groupName, val]) => v.options[groupName] === val,
+    ),
   );
 }
 
-export function ProductDetails({ product }: ProductDetailsProps) {
+export function ProductDetails({ product, detail }: ProductDetailsProps) {
   const router = useRouter();
-  const category = categories.find((item) => item.id === product.categoryId);
-  const {
-    addToCart,
-    toggleWishlist,
-    wishlistIds,
-  } = useStorefrontState();
+  const { addToCart, toggleWishlist, wishlistIds } = useStorefrontState();
+
+  // Resolved display values
+  const name = detail?.name ?? product!.name;
+  const slug = detail?.slug ?? product!.slug;
+  const description = detail?.description ?? product!.description;
+  const categoryName = detail?.category.name;
+  const categorySlug = detail?.category.slug;
+  const productId = detail?.id ?? product!.id;
+  const isNew = detail?.isNew ?? product?.isNew ?? false;
+  const optionGroups = detail?.optionGroups ?? [];
+  const legacyVariants = product?.variants ?? [];
+  const gallery = detail?.images ?? [];
+  const basePriceNaira = detail
+    ? Math.round(Number(detail.basePriceKobo) / 100)
+    : product!.price;
+  const compareAtNaira = product?.compareAtPrice;
+
+  // Primary image
+  const primaryImg = gallery.find((i) => i.isPrimary) ?? gallery[0];
+  const mainImageUrl = primaryImg?.url ?? product?.image ?? "/assets/abv-logo.png";
+  const mainImageAlt = primaryImg?.altText ?? product?.imageAlt ?? name;
+
+  // State
   const [quantity, setQuantity] = useState(1);
-  const [selectedVariants, setSelectedVariants] = useState<Record<string, string>>(
-    () =>
-      Object.fromEntries(
-        (product.variants ?? []).map((variant) => [
-          variant.name,
-          variant.options[0] ?? "",
-        ]),
-      ),
+  const [activeGalleryIndex, setActiveGalleryIndex] = useState(0);
+  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(
+    () => {
+      if (detail) {
+        return Object.fromEntries(
+          detail.optionGroups.map((g) => [g.name, g.values[0] ?? ""]),
+        );
+      }
+      return Object.fromEntries(
+        (product?.variants ?? []).map((v) => [v.name, v.options[0] ?? ""]),
+      );
+    },
   );
   const [notice, setNotice] = useState("");
-  const isWishlisted = wishlistIds.includes(product.id);
-  const discount = getDiscount(product);
-  const relatedProducts = products.filter(
-    (item) => item.id !== product.id && item.categoryId === product.categoryId,
-  );
-  const stars = Math.round(product.rating);
 
-  function updateVariant(name: string, value: string) {
-    setSelectedVariants((current) => ({ ...current, [name]: value }));
+  const isWishlisted = wishlistIds.includes(productId);
+
+  // Resolve variant stock + price override from backend data
+  const selectedVariant = detail
+    ? resolveSelectedVariant(detail, selectedOptions)
+    : null;
+  const displayPriceNaira = selectedVariant?.priceOverrideKobo
+    ? Math.round(Number(selectedVariant.priceOverrideKobo) / 100)
+    : basePriceNaira;
+  const availableStock = selectedVariant?.availableStock ?? 9999;
+  const outOfStock = availableStock === 0;
+
+  // Discount badge
+  const discount =
+    compareAtNaira && compareAtNaira > displayPriceNaira
+      ? Math.round(((compareAtNaira - displayPriceNaira) / compareAtNaira) * 100)
+      : undefined;
+
+  // Active gallery image
+  const activeImage = gallery[activeGalleryIndex] ?? { url: mainImageUrl, altText: mainImageAlt };
+
+  function updateOption(groupName: string, value: string) {
+    setSelectedOptions((prev) => ({ ...prev, [groupName]: value }));
     setNotice("");
   }
 
   function handleAddToCart() {
-    addToCart(product.id, quantity, selectedVariants);
-    setNotice(`${quantity} × ${product.name} added to your cart.`);
+    if (outOfStock) {
+      setNotice("This variant is out of stock.");
+      return;
+    }
+    // When we have a backend variant, use the variantId as the cart key so
+    // checkout can look it up server-side. Fall back to productId for legacy.
+    const cartKey = selectedVariant?.id ?? productId;
+    addToCart(cartKey, quantity, selectedOptions);
+    setNotice(`${quantity} × ${name} added to your cart.`);
   }
 
   function handleBuyNow() {
-    addToCart(product.id, quantity, selectedVariants);
+    if (outOfStock) {
+      setNotice("This variant is out of stock.");
+      return;
+    }
+    const cartKey = selectedVariant?.id ?? productId;
+    addToCart(cartKey, quantity, selectedOptions);
     router.push("/checkout");
   }
 
   return (
     <main className="flex-1" id="main-content">
       <div className="mx-auto w-full max-w-[var(--content-width)] px-4 pb-12 pt-6 sm:px-6 sm:pb-16 sm:pt-10 lg:px-8">
+        {/* Breadcrumb */}
         <nav aria-label="Breadcrumb" className="mb-6 text-sm">
           <ol className="flex flex-wrap items-center gap-2 text-muted">
             <li>
@@ -83,104 +133,134 @@ export function ProductDetails({ product }: ProductDetailsProps) {
             <li>
               <Link
                 className="hover:text-brand-copper"
-                href={category ? `/shop?category=${category.slug}` : "/shop"}
+                href={categorySlug ? `/shop?category=${categorySlug}` : "/shop"}
                 prefetch={false}
               >
-                {category?.name ?? "Shop"}
+                {categoryName ?? "Shop"}
               </Link>
             </li>
             <li aria-hidden="true">/</li>
             <li aria-current="page" className="font-medium text-foreground">
-              {product.name}
+              {name}
             </li>
           </ol>
         </nav>
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(20rem,0.8fr)] lg:gap-12">
-          <div className="relative aspect-square overflow-hidden rounded-lg bg-surface">
-            {discount && (
-              <Badge
-                className="absolute left-4 top-4 z-10 rounded-sm px-3 py-1.5 text-white"
-                tone="brand"
-              >
-                -{discount}%
-              </Badge>
+          {/* Image gallery */}
+          <div>
+            <div className="relative aspect-square overflow-hidden rounded-lg bg-surface">
+              {discount && (
+                <Badge
+                  className="absolute left-4 top-4 z-10 rounded-sm px-3 py-1.5 text-white"
+                  tone="brand"
+                >
+                  -{discount}%
+                </Badge>
+              )}
+              <Image
+                alt={activeImage.altText}
+                className="object-contain p-8 sm:p-12"
+                fill
+                priority
+                sizes="(max-width: 1023px) 100vw, 60vw"
+                src={activeImage.url}
+              />
+            </div>
+            {gallery.length > 1 && (
+              <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                {gallery.map((img, idx) => (
+                  <button
+                    aria-label={img.altText || `Image ${idx + 1}`}
+                    className={`relative size-16 shrink-0 overflow-hidden rounded-md border-2 transition-colors ${
+                      activeGalleryIndex === idx
+                        ? "border-brand-copper"
+                        : "border-border hover:border-brand-copper/50"
+                    }`}
+                    key={img.id}
+                    onClick={() => setActiveGalleryIndex(idx)}
+                    type="button"
+                  >
+                    <Image
+                      alt={img.altText}
+                      className="object-contain p-1"
+                      fill
+                      sizes="64px"
+                      src={img.url}
+                    />
+                  </button>
+                ))}
+              </div>
             )}
-            <Image
-              alt={product.imageAlt}
-              className="object-contain p-8 sm:p-12"
-              fill
-              priority
-              sizes="(max-width: 1023px) 100vw, 60vw"
-              src={product.image}
-            />
           </div>
 
+          {/* Product info */}
           <section aria-labelledby="product-title" className="lg:pt-2">
-            {product.isNew && (
+            {isNew && (
               <Badge className="mb-3 bg-surface text-foreground">New arrival</Badge>
             )}
             <h1
               className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
               id="product-title"
             >
-              {product.name}
+              {name}
             </h1>
-            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <p
-                aria-label={`${product.rating} out of 5 stars`}
-                className="flex items-center gap-1 text-sm"
-              >
-                <span aria-hidden="true" className="tracking-[0.12em] text-[#f49a24]">
-                  {"★".repeat(stars)}
-                  <span className="text-border">{"★".repeat(5 - stars)}</span>
-                </span>
-                <span className="sr-only">{product.rating} out of 5 stars</span>
-              </p>
-              <a
-                className="text-sm text-muted underline-offset-4 hover:text-brand-copper hover:underline"
-                href="#reviews"
-              >
-                {product.reviewCount} reviews
-              </a>
-            </div>
 
             <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-lg font-semibold text-brand-copper">
-                {formatNaira(product.price)}
+                {formatNaira(displayPriceNaira)}
               </span>
-              {product.compareAtPrice && product.compareAtPrice > product.price && (
+              {compareAtNaira && compareAtNaira > displayPriceNaira && (
                 <span className="text-sm text-muted line-through">
-                  {formatNaira(product.compareAtPrice)}
+                  {formatNaira(compareAtNaira)}
                 </span>
               )}
             </div>
-            <p className="mt-4 text-sm leading-6 text-muted">{product.description}</p>
-            {product.variants?.map((variant) => (
-              <fieldset className="mt-6" key={variant.name}>
+            <p className="mt-4 text-sm leading-6 text-muted">{description}</p>
+
+            {/* Option groups from backend */}
+            {optionGroups.map((group) => (
+              <fieldset className="mt-6" key={group.id ?? group.name}>
                 <legend className="mb-3 text-sm font-medium text-foreground">
-                  {variant.name}:{" "}
+                  {group.name}:{" "}
                   <span className="font-normal text-muted">
-                    {selectedVariants[variant.name]}
+                    {selectedOptions[group.name]}
                   </span>
                 </legend>
                 <div className="flex flex-wrap gap-2">
-                  {variant.options.map((option) => {
-                    const selected = selectedVariants[variant.name] === option;
+                  {(group.values ?? []).map((value) => {
+                    const selected = selectedOptions[group.name] === value;
+                    // Check stock for this option if variants are available
+                    const matchingVariant = detail?.variants.find(
+                      (v) =>
+                        v.options[group.name] === value &&
+                        Object.entries(selectedOptions)
+                          .filter(([k]) => k !== group.name)
+                          .every(([k, val]) => v.options[k] === val),
+                    );
+                    const optionOutOfStock =
+                      detail && matchingVariant
+                        ? matchingVariant.availableStock === 0
+                        : false;
 
                     return (
                       <button
+                        aria-disabled={optionOutOfStock}
                         aria-pressed={selected}
                         className={`min-h-10 min-w-10 rounded-md border px-3 text-sm transition-colors ${
-                          selected
-                            ? "border-brand-copper bg-brand-copper text-white"
-                            : "border-border bg-white text-foreground hover:border-brand-copper"
+                          optionOutOfStock
+                            ? "cursor-not-allowed border-border bg-surface text-muted/50 line-through"
+                            : selected
+                              ? "border-brand-copper bg-brand-copper text-white"
+                              : "border-border bg-white text-foreground hover:border-brand-copper"
                         }`}
-                        key={option}
-                        onClick={() => updateVariant(variant.name, option)}
+                        key={value}
+                        onClick={() => {
+                          if (!optionOutOfStock) updateOption(group.name, value);
+                        }}
                         type="button"
                       >
-                        {option}
+                        {value}
                       </button>
                     );
                   })}
@@ -188,6 +268,55 @@ export function ProductDetails({ product }: ProductDetailsProps) {
               </fieldset>
             ))}
 
+            {/* Legacy variant groups (static products only) */}
+            {optionGroups.length === 0 &&
+              legacyVariants.map((variant) => (
+                <fieldset className="mt-6" key={variant.name}>
+                  <legend className="mb-3 text-sm font-medium text-foreground">
+                    {variant.name}:{" "}
+                    <span className="font-normal text-muted">
+                      {selectedOptions[variant.name]}
+                    </span>
+                  </legend>
+                  <div className="flex flex-wrap gap-2">
+                    {variant.options.map((option) => {
+                      const selected = selectedOptions[variant.name] === option;
+                      return (
+                        <button
+                          aria-pressed={selected}
+                          className={`min-h-10 min-w-10 rounded-md border px-3 text-sm transition-colors ${
+                            selected
+                              ? "border-brand-copper bg-brand-copper text-white"
+                              : "border-border bg-white text-foreground hover:border-brand-copper"
+                          }`}
+                          key={option}
+                          onClick={() => updateOption(variant.name, option)}
+                          type="button"
+                        >
+                          {option}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              ))}
+
+            {/* Stock indicator */}
+            {detail && (
+              <p
+                className={`mt-4 text-sm font-medium ${
+                  outOfStock ? "text-danger" : availableStock <= 5 ? "text-amber-600" : "text-success"
+                }`}
+              >
+                {outOfStock
+                  ? "Out of stock"
+                  : availableStock <= 5
+                    ? `Only ${availableStock} left in stock`
+                    : "In stock"}
+              </p>
+            )}
+
+            {/* Quantity + Add to cart */}
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <div
                 aria-label="Quantity"
@@ -197,7 +326,7 @@ export function ProductDetails({ product }: ProductDetailsProps) {
                   aria-label="Decrease quantity"
                   className="inline-flex size-11 items-center justify-center hover:bg-surface disabled:cursor-not-allowed disabled:text-muted/50"
                   disabled={quantity <= 1}
-                  onClick={() => setQuantity((current) => Math.max(1, current - 1))}
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                   type="button"
                 >
                   −
@@ -207,8 +336,9 @@ export function ProductDetails({ product }: ProductDetailsProps) {
                 </span>
                 <button
                   aria-label="Increase quantity"
-                  className="inline-flex size-11 items-center justify-center hover:bg-surface"
-                  onClick={() => setQuantity((current) => current + 1)}
+                  className="inline-flex size-11 items-center justify-center hover:bg-surface disabled:cursor-not-allowed disabled:text-muted/50"
+                  disabled={detail ? quantity >= availableStock : false}
+                  onClick={() => setQuantity((q) => q + 1)}
                   type="button"
                 >
                   +
@@ -216,17 +346,18 @@ export function ProductDetails({ product }: ProductDetailsProps) {
               </div>
               <Button
                 className="min-w-36 flex-1 sm:flex-none"
+                disabled={outOfStock}
                 onClick={handleAddToCart}
                 variant="secondary"
               >
-                Add to cart
+                {outOfStock ? "Out of stock" : "Add to cart"}
               </Button>
               <Button
                 aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
                 aria-pressed={isWishlisted}
                 className="size-11 min-h-11 px-0"
                 onClick={() => {
-                  toggleWishlist(product.id);
+                  toggleWishlist(productId);
                   setNotice(
                     isWishlisted
                       ? "Removed from your wishlist."
@@ -243,6 +374,7 @@ export function ProductDetails({ product }: ProductDetailsProps) {
             </div>
             <Button
               className="mt-3 w-full sm:w-auto"
+              disabled={outOfStock}
               onClick={handleBuyNow}
             >
               Buy now
@@ -252,27 +384,6 @@ export function ProductDetails({ product }: ProductDetailsProps) {
             </p>
           </section>
         </div>
-
-        {relatedProducts.length > 0 && (
-          <section aria-labelledby="related-products" className="mt-14 border-t border-border pt-10 sm:mt-16">
-            <div className="mb-5">
-              <p className="text-sm font-medium text-brand-copper">You may also like</p>
-              <h2
-                className="mt-2 text-xl font-semibold tracking-tight text-foreground sm:text-2xl"
-                id="related-products"
-              >
-                More from {category?.name ?? "our collection"}
-              </h2>
-            </div>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-3">
-              {relatedProducts.map((relatedProduct) => (
-                <li key={relatedProduct.id}>
-                  <ProductCard product={relatedProduct} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
 
         <div className="sr-only" id="reviews">
           Product ratings and review counts.

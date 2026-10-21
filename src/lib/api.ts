@@ -27,10 +27,15 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (token) headers.set("X-CSRF-Token", token);
   }
 
-  const response = await fetch(`/api/v1${path}`, {
+  const isServer = typeof window === "undefined";
+  const baseUrl = isServer
+    ? (process.env.BACKEND_URL ?? "http://localhost:3000").trim().replace(/\/+$/, "")
+    : "";
+
+  const response = await fetch(`${baseUrl}/api/v1${path}`, {
     ...init,
     headers,
-    credentials: "same-origin",
+    ...(isServer ? {} : { credentials: "same-origin" }),
   });
 
   if (response.status === 204) return undefined as T;

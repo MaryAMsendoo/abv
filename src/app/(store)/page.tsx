@@ -1,18 +1,64 @@
-import Image from "next/image";
-import Link from "next/link";
 import { Container } from "@/components/ui/Container";
-import { products } from "@/data/products";
 import { CategoryBrowser } from "@/components/storefront/home/CategoryBrowser";
 import { EyewearBanner } from "@/components/storefront/home/EyewearBanner";
 import { HeroSection } from "@/components/storefront/home/HeroSection";
 import { ProductCollection } from "@/components/storefront/home/ProductCollection";
 import { PromotionSection } from "@/components/storefront/home/PromotionSection";
 import { ServiceHighlights } from "@/components/storefront/home/ServiceHighlights";
+import { NewArrivalsSection } from "@/components/storefront/home/NewArrivalsSection";
+import { fetchStoreProducts } from "@/services/storefrontApi";
+import type { Product } from "@/types/product";
 
-const featuredProducts = products.filter((product) => product.featured);
-const newProducts = products.filter((product) => product.isNew);
+export const dynamic = "force-dynamic";
 
-export default function StorefrontHomePage() {
+function apiToProduct(p: {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  startingPriceNaira: number;
+  primaryImage: { url: string; altText: string } | null;
+  category: { id: string; name: string; slug: string };
+  isFeatured: boolean;
+  isNew: boolean;
+}): Product {
+  return {
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    description: p.description,
+    categoryId: p.category.id,
+    price: p.startingPriceNaira,
+    image: p.primaryImage?.url ?? "/assets/abv-logo.png",
+    imageAlt: p.primaryImage?.altText ?? p.name,
+    rating: 5,
+    reviewCount: 0,
+    featured: p.isFeatured,
+    isNew: p.isNew,
+  };
+}
+
+// Static fallback products so the homepage renders even with no DB products yet
+import { products as staticProducts } from "@/data/products";
+
+export default async function StorefrontHomePage() {
+  // Fetch up to 12 products for the homepage, with graceful fallback to static
+  let allProducts: Product[] = staticProducts;
+  try {
+    const result = await fetchStoreProducts({ limit: 12, sort: "newest" });
+    if (result.products.length > 0) {
+      allProducts = result.products.map(apiToProduct);
+    }
+  } catch {
+    // Backend unavailable — static products shown
+  }
+
+  const featuredProducts = allProducts.filter((p) => p.featured).slice(0, 8);
+  const newProducts = allProducts.filter((p) => p.isNew).slice(0, 6);
+  // If no featured/new products yet, show all for a non-empty homepage
+  const flashSales = featuredProducts.length > 0 ? featuredProducts : allProducts.slice(0, 8);
+  const bestSellers = allProducts.slice(0, 8);
+
   return (
     <main className="flex-1" id="main-content">
       <Container wide>
@@ -20,71 +66,25 @@ export default function StorefrontHomePage() {
         <ProductCollection
           eyebrow="Today's selection"
           id="featured-products"
-          products={featuredProducts}
+          products={flashSales}
           title="Flash sales"
         />
         <CategoryBrowser />
         <ProductCollection
           eyebrow="This month"
           id="best-sellers"
-          products={featuredProducts}
+          products={bestSellers}
           title="Best selling products"
         />
         <EyewearBanner />
         <ProductCollection
           eyebrow="Our products"
           id="our-products"
-          products={products}
+          products={allProducts}
           title="Explore our products"
         />
         <PromotionSection />
-        <section aria-label="New arrivals" className="py-10 sm:py-12">
-          <div className="mb-5">
-            <p className="flex items-center gap-2 text-sm font-medium text-brand-copper">
-              <span aria-hidden="true" className="h-6 w-1.5 rounded-full bg-brand-copper" />
-              Featured
-            </p>
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-              New arrivals
-            </h2>
-          </div>
-          <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {newProducts.map((product) => (
-              <li key={product.id}>
-                <Link
-                  className="group relative flex min-h-52 items-end overflow-hidden rounded-sm bg-surface p-5 transition-shadow hover:shadow-[var(--shadow-card)] sm:min-h-64"
-                  href={`/products/${product.slug}`}
-                  prefetch={false}
-                >
-                  <span className="relative z-10 max-w-[72%]">
-                    <span className="block text-xs font-medium uppercase tracking-[0.14em] text-brand-copper">
-                      New arrival
-                    </span>
-                    <span className="mt-2 block text-lg font-semibold text-foreground group-hover:text-brand-copper">
-                      {product.name}
-                    </span>
-                    <span className="mt-1 block text-sm text-muted">
-                      {product.description}
-                    </span>
-                  </span>
-                  <span className="absolute inset-0">
-                    <span className="absolute inset-0 bg-gradient-to-r from-white via-white/85 to-white/5" />
-                  </span>
-                  <span className="relative ml-auto block h-40 w-2/5 sm:h-48">
-                    <Image
-                      alt=""
-                      className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
-                      fill
-                      loading="lazy"
-                      sizes="(max-width: 639px) 75vw, (max-width: 1023px) 40vw, 25vw"
-                      src={product.image}
-                    />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <NewArrivalsSection products={newProducts.length > 0 ? newProducts : allProducts.slice(0, 4)} />
         <ServiceHighlights />
       </Container>
     </main>

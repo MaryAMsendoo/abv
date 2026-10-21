@@ -1,12 +1,16 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AccountNavigation } from "@/components/storefront/account/AccountNavigation";
-import { Button } from "@/components/ui/Button";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { Input } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
+import { useAuth } from "@/context/auth-context";
+import {
+  fetchCustomerProfile,
+  updateCustomerProfile,
+} from "@/services/storefrontApi";
 
 type ProfileFields = {
   fullName: string;
@@ -21,55 +25,102 @@ const blankProfile: ProfileFields = {
 };
 
 export function AccountProfilePage() {
+  const { account, setAccount } = useAuth();
   const [profile, setProfile] = useState<ProfileFields>(blankProfile);
   const [isEditing, setIsEditing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    fetchCustomerProfile()
+      .then((res) => {
+        setProfile({
+          fullName: res.account.fullName ?? "",
+          email: res.account.email ?? "",
+          phone: res.account.phone ?? "",
+        });
+      })
+      .catch(() => {
+        if (account) {
+          setProfile({
+            fullName: account.fullName ?? "",
+            email: account.email ?? "",
+            phone: account.phone ?? "",
+          });
+        }
+      })
+      .finally(() => setLoading(false));
+  }, [account]);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError("");
+    setMessage("");
     const form = new FormData(event.currentTarget);
-    setProfile({
-      fullName: String(form.get("fullName") ?? "").trim(),
-      email: String(form.get("email") ?? "").trim(),
-      phone: String(form.get("phone") ?? "").trim(),
-    });
-    setIsEditing(false);
-    setMessage("Profile updated. Changes are not saved after you leave this page.");
+    const fullName = String(form.get("fullName") ?? "").trim();
+    const phone = String(form.get("phone") ?? "").trim();
+
+    setSubmitting(true);
+    try {
+      const res = await updateCustomerProfile({ fullName, phone });
+      setProfile({
+        fullName: res.account.fullName,
+        email: res.account.email,
+        phone: res.account.phone ?? "",
+      });
+      setAccount(res.account);
+      setIsEditing(false);
+      setMessage("Your profile has been saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update profile.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="View and update your contact details."
+          description="View and update your verified contact details."
           eyebrow="Customer account"
           title="Profile"
           action={
-            !isEditing ? (
+            !isEditing && !loading ? (
               <Button onClick={() => setIsEditing(true)} variant="secondary">
                 {profile.fullName ? "Edit profile" : "Add details"}
               </Button>
             ) : undefined
           }
         />
-        <p className="mt-4 rounded-md border border-brand-copper/25 bg-brand-copper/5 p-3 text-sm leading-5 text-foreground">
-          Profile details are kept on this page and clear when you leave or
-          refresh. Sign-in is not available yet.
-        </p>
         <div className="mt-6">
           <AccountNavigation currentPath="/account/profile" />
         </div>
+
         {message && (
           <p
             aria-live="polite"
-            className="mt-5 text-sm text-brand-copper"
+            className="mt-5 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
             role="status"
           >
             {message}
           </p>
         )}
+        {error && (
+          <p
+            aria-live="assertive"
+            className="mt-5 rounded-md border border-danger/20 bg-danger/5 p-3 text-sm text-danger"
+            role="alert"
+          >
+            {error}
+          </p>
+        )}
 
-        {isEditing ? (
+        {loading ? (
+          <p className="mt-6 text-sm text-muted">Loading your profile…</p>
+        ) : isEditing ? (
           <form
             className="mt-6 max-w-2xl rounded-lg border border-border bg-white p-5 sm:p-6"
             onSubmit={handleSubmit}
@@ -77,36 +128,37 @@ export function AccountProfilePage() {
             <div className="grid gap-4">
               <Input
                 autoComplete="name"
+                defaultValue={profile.fullName}
                 id="profile-full-name"
                 label="Full name"
                 name="fullName"
                 required
-                defaultValue={profile.fullName}
               />
               <Input
                 autoComplete="email"
-                id="profile-email"
-                label="Email address"
-                name="email"
-                required
-                type="email"
                 defaultValue={profile.email}
+                disabled
+                id="profile-email"
+                label="Email address (primary login)"
+                name="email"
+                type="email"
               />
               <Input
                 autoComplete="tel"
+                defaultValue={profile.phone}
                 id="profile-phone"
                 label="Phone number"
                 name="phone"
                 required
                 type="tel"
-                defaultValue={profile.phone}
               />
             </div>
             <div className="mt-5 flex flex-wrap gap-3">
-              <Button type="submit" variant="secondary">
-                Update profile
+              <Button disabled={submitting} type="submit" variant="secondary">
+                {submitting ? "Saving…" : "Update profile"}
               </Button>
               <Button
+                disabled={submitting}
                 onClick={() => setIsEditing(false)}
                 type="button"
                 variant="outline"
@@ -120,12 +172,12 @@ export function AccountProfilePage() {
             aria-label="Profile details"
             className="mt-6 max-w-2xl rounded-lg border border-border bg-white p-5 sm:p-6"
           >
-            {profile.fullName ? (
+            {profile.fullName || profile.email ? (
               <dl className="grid gap-5 sm:grid-cols-2">
                 {[
-                  ["Full name", profile.fullName],
+                  ["Full name", profile.fullName || "Not provided"],
                   ["Email address", profile.email],
-                  ["Phone number", profile.phone],
+                  ["Phone number", profile.phone || "Not provided"],
                 ].map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-sm text-muted">{label}</dt>
@@ -136,10 +188,14 @@ export function AccountProfilePage() {
                 ))}
               </dl>
             ) : (
-              <p className="text-sm leading-6 text-muted">
-                No profile details have been entered. Add your details to get
-                started.
-              </p>
+              <div className="text-sm leading-6 text-muted">
+                <p>Sign in to your account to view and update your profile details.</p>
+                <div className="mt-4">
+                  <ButtonLink href="/login" variant="secondary">
+                    Sign in
+                  </ButtonLink>
+                </div>
+              </div>
             )}
           </section>
         )}

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -16,6 +16,7 @@ type AuthFormProps = {
 export function AuthForm({ mode }: AuthFormProps) {
   const isRegistration = mode === "register";
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { setAccount } = useAuth();
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -38,12 +39,12 @@ export function AuthForm({ mode }: AuthFormProps) {
     try {
       const body = isRegistration
         ? {
-          email,
-          password,
-          first_name: String(formData.get("firstName") ?? "").trim(),
-          last_name: String(formData.get("lastName") ?? "").trim(),
-          phone: String(formData.get("phone") ?? "").trim(),
-        }
+            email,
+            password,
+            first_name: String(formData.get("firstName") ?? "").trim(),
+            last_name: String(formData.get("lastName") ?? "").trim(),
+            phone: String(formData.get("phone") ?? "").trim(),
+          }
         : { email, password };
 
       const { account } = await api<{ account: Account }>(
@@ -52,7 +53,12 @@ export function AuthForm({ mode }: AuthFormProps) {
       );
 
       setAccount(account);
-      router.push("/account");
+
+      // Honour ?returnUrl= if present and on the same origin; fall back to /account
+      const returnUrl = searchParams.get("returnUrl");
+      const safeDest =
+        returnUrl && returnUrl.startsWith("/") ? returnUrl : "/account";
+      router.push(safeDest);
       router.refresh();
     } catch (err) {
       setError(
@@ -173,7 +179,11 @@ export function AuthForm({ mode }: AuthFormProps) {
                 </p>
               )}
               <Button className="w-full" disabled={submitting} type="submit">
-                {submitting ? "Please wait..." : isRegistration ? "Create account" : "Log in"}
+                {submitting
+                  ? "Please wait..."
+                  : isRegistration
+                    ? "Create account"
+                    : "Log in"}
               </Button>
             </form>
 

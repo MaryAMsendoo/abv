@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProductDetails } from "@/components/storefront/product/ProductDetails";
 import { products } from "@/data/products";
+import { fetchProductDetail } from "@/services/storefrontApi";
 
 type ProductPageProps = {
   params: Promise<{
@@ -9,29 +10,44 @@ type ProductPageProps = {
   }>;
 };
 
-export function generateStaticParams() {
-  return products.map((product) => ({ slug: product.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
 }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = products.find((item) => item.slug === slug);
 
+  // Try live backend first
+  const backendProduct = await fetchProductDetail(slug).catch(() => null);
+  if (backendProduct) {
+    return {
+      title: backendProduct.name,
+      description: backendProduct.description,
+    };
+  }
+
+  // Fallback to static data
+  const staticProduct = products.find((p) => p.slug === slug);
   return {
-    title: product?.name ?? "Product not found",
-    description: product?.description,
+    title: staticProduct?.name ?? "Product not found",
+    description: staticProduct?.description,
   };
 }
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const { slug } = await params;
-  const product = products.find((item) => item.slug === slug);
 
-  if (!product) {
-    notFound();
+  // 1. Try live backend detail (preferred — includes variants, stock, gallery)
+  const backendProduct = await fetchProductDetail(slug).catch(() => null);
+  if (backendProduct) {
+    return <ProductDetails detail={backendProduct} />;
   }
 
-  return <ProductDetails product={product} />;
+  // 2. Fallback to static product data (for demo products until catalog is live)
+  const staticProduct = products.find((p) => p.slug === slug);
+  if (staticProduct) {
+    return <ProductDetails product={staticProduct} />;
+  }
+
+  notFound();
 }

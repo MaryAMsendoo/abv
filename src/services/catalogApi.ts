@@ -1,10 +1,98 @@
 import { api } from "@/lib/api";
 
-export type RealCategory = { id: string; name: string };
+export type RealCategory = {
+  id: string;
+  name: string;
+  slug?: string;
+  description?: string;
+  isVisible?: boolean;
+};
+
+export type RealAdminProduct = {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  name: string;
+  slug: string;
+  description: string;
+  brand: string | null;
+  basePriceKobo: string;
+  publicationState: "draft" | "published" | "archived";
+  isFeatured: boolean;
+  isNew: boolean;
+  imageUrl: string | null;
+  imageAlt: string | null;
+  totalOnHand: number;
+  totalReserved: number;
+  variantCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
 
 export async function listRealCategories(): Promise<RealCategory[]> {
   const { categories } = await api<{ categories: RealCategory[] }>("/admin/categories");
   return categories;
+}
+
+export async function createRealCategory(input: {
+  name: string;
+  slug: string;
+  description?: string;
+  isVisible?: boolean;
+}): Promise<RealCategory> {
+  const { category } = await api<{ category: RealCategory }>("/admin/categories", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return category;
+}
+
+export async function updateRealCategory(
+  categoryId: string,
+  input: {
+    name?: string;
+    slug?: string;
+    description?: string;
+    isVisible?: boolean;
+  },
+): Promise<RealCategory> {
+  const { category } = await api<{ category: RealCategory }>(
+    `/admin/categories/${categoryId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    },
+  );
+  return category;
+}
+
+export async function listRealProducts(): Promise<RealAdminProduct[]> {
+  const { products } = await api<{ products: RealAdminProduct[] }>("/admin/products");
+  return products;
+}
+
+export async function updateRealProduct(
+  productId: string,
+  patch: {
+    name?: string;
+    slug?: string;
+    description?: string;
+    brand?: string | null;
+    basePriceKobo?: string;
+    publicationState?: "draft" | "published" | "archived";
+    isFeatured?: boolean;
+    isNew?: boolean;
+    categoryId?: string;
+  },
+): Promise<RealAdminProduct> {
+  const { product } = await api<{ product: RealAdminProduct }>(
+    `/admin/products/${productId}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    },
+  );
+  return product;
 }
 
 export async function uploadProductImage(file: File): Promise<string> {
@@ -29,7 +117,7 @@ export type CreateProductInput = {
   publicationState: "draft" | "published";
 };
 
-function slugify(text: string): string {
+export function slugify(text: string): string {
   const slug = text
     .toLowerCase()
     .normalize("NFKD")

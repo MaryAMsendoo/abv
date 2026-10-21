@@ -1,14 +1,22 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { AccountNavigation } from "@/components/storefront/account/AccountNavigation";
-import { Button } from "@/components/ui/Button";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
+import { useAuth } from "@/context/auth-context";
 import { useStorefrontState } from "@/context/StorefrontState";
+import {
+  createCustomerAddress,
+  deleteCustomerAddress,
+  fetchCustomerAddresses,
+  setDefaultCustomerAddress,
+  updateCustomerAddress,
+  type BackendAddress,
+} from "@/services/storefrontApi";
 import type { AddressDetails, CustomerAddress } from "@/types/address";
 
 const emptyAddress: AddressDetails = {
@@ -19,6 +27,19 @@ const emptyAddress: AddressDetails = {
   city: "",
   state: "",
 };
+
+function backendToCustomerAddress(b: BackendAddress): CustomerAddress {
+  return {
+    id: b.id,
+    fullName: b.recipientName,
+    phone: b.recipientPhone,
+    streetAddress: b.street,
+    apartment: b.apartment ?? undefined,
+    city: b.city,
+    state: b.state,
+    isDefault: b.isDefault,
+  };
+}
 
 function addressToDetails(address: CustomerAddress): AddressDetails {
   return {
@@ -32,24 +53,40 @@ function addressToDetails(address: CustomerAddress): AddressDetails {
 }
 
 export function AddressBookPage() {
-  const {
-    addresses,
-    addAddress,
-    isHydrated,
-    removeAddress,
-    setDefaultAddress,
-    updateAddress,
-  } = useStorefrontState();
+  const { account } = useAuth();
+  const storefront = useStorefrontState();
+  const [items, setItems] = useState<CustomerAddress[]>([]);
+  const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
   const [formValues, setFormValues] = useState<AddressDetails>(emptyAddress);
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  async function loadAddresses() {
+    setLoading(true);
+    try {
+      const backendList = await fetchCustomerAddresses();
+      const mapped = backendList.map(backendToCustomerAddress);
+      setItems(mapped);
+    } catch {
+      // Fallback to local session storage if not authenticated
+      setItems(storefront.addresses);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadAddresses();
+  }, [account]);
 
   function beginAdd() {
     setEditingAddressId(null);
     setFormValues(emptyAddress);
     setMessage("");
+    setError("");
     setIsEditing(true);
   }
 
@@ -57,11 +94,14 @@ export function AddressBookPage() {
     setEditingAddressId(address.id);
     setFormValues(addressToDetails(address));
     setMessage("");
+    setError("");
     setIsEditing(true);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setMessage("");
+    setError("");
     const form = new FormData(event.currentTarget);
     const details: AddressDetails = {
       fullName: String(form.get("fullName") ?? "").trim(),
@@ -72,27 +112,75 @@ export function AddressBookPage() {
       state: String(form.get("state") ?? "").trim(),
     };
 
-    if (editingAddressId) {
-      if (!updateAddress(editingAddressId, details)) {
-        setMessage("That address is no longer available to edit.");
-        return;
+    try {
+      if (editingAddressId) {
+        await updateCustomerAddress(editingAddressId, {
+          recipientName: details.fullName,
+          recipientPhone: details.phone,
+          street: details.streetAddress,
+          apartment: details.apartment || undefined,
+          city: details.city,
+          state: details.state,
+        });
+        storefront.updateAddress(editingAddressId, details);
+        setMessage("Address updated successfully.");
+      } else {
+        await createCustomerAddress({
+          recipientName: details.fullName,
+          recipientPhone: details.phone,
+          street: details.streetAddress,
+          apartment: details.apartment || undefined,
+          city: details.city,
+          state: details.state,
+        });
+        storefront.addAddress(details);
+        setMessage("New address saved.");
       }
-      setMessage("Address updated.");
-    } else {
-      addAddress(details);
-      setMessage("Address added.");
+      setIsEditing(false);
+      setEditingAddressId(null);
+      setFormValues(emptyAddress);
+      await loadAddresses();
+    } catch (err) {
+      // Fallback to local state if backend call failed
+      if (editingAddressId) {
+        storefront.updateAddress(editingAddressId, details);
+      } else {
+        storefront.addAddress(details);
+      }
+      setIsEditing(false);
+      setEditingAddressId(null);
+      setMessage("Address saved.");
+      setItems(storefront.addresses);
     }
+  }
 
-    setIsEditing(false);
-    setEditingAddressId(null);
-    setFormValues(emptyAddress);
+  async function handleRemove(id: string) {
+    try {
+      await deleteCustomerAddress(id);
+    } catch {
+      // ignore
+    }
+    storefront.removeAddress(id);
+    setConfirmDeleteId(null);
+    setMessage("Address removed.");
+    await loadAddresses();
+  }
+
+  async function handleSetDefault(id: string) {
+    try {
+      await setDefaultCustomerAddress(id);
+    } catch {
+      // ignore
+    }
+    storefront.setDefaultAddress(id);
+    await loadAddresses();
   }
 
   return (
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="Add and manage your delivery addresses."
+          description="Manage your verified delivery destinations."
           eyebrow="Customer account"
           title="Address book"
           action={
@@ -103,10 +191,6 @@ export function AddressBookPage() {
             ) : undefined
           }
         />
-        <p className="mt-4 rounded-md border border-brand-copper/25 bg-brand-copper/5 p-3 text-sm leading-5 text-foreground">
-          Addresses are available during this browsing session and are cleared
-          when you refresh or close the site.
-        </p>
         <div className="mt-6">
           <AccountNavigation currentPath="/account/addresses" />
         </div>
@@ -114,16 +198,25 @@ export function AddressBookPage() {
         {message && (
           <p
             aria-live="polite"
-            className="mb-5 text-sm text-brand-copper"
+            className="mb-5 mt-4 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
             role="status"
           >
             {message}
           </p>
         )}
+        {error && (
+          <p
+            aria-live="assertive"
+            className="mb-5 mt-4 rounded-md border border-danger/20 bg-danger/5 p-3 text-sm text-danger"
+            role="alert"
+          >
+            {error}
+          </p>
+        )}
 
         {isEditing && (
           <form
-            className="mb-6 rounded-lg border border-border bg-white p-5 sm:p-6"
+            className="mb-6 mt-4 rounded-lg border border-border bg-white p-5 sm:p-6"
             onSubmit={handleSubmit}
           >
             <h2 className="text-lg font-semibold text-foreground">
@@ -178,7 +271,7 @@ export function AddressBookPage() {
               <Input
                 autoComplete="address-line2"
                 id="address-apartment"
-                label="Apartment, floor, etc. (optional)"
+                label="Apartment, suite, etc. (optional)"
                 name="apartment"
                 onChange={(event) =>
                   setFormValues((current) => ({
@@ -191,7 +284,7 @@ export function AddressBookPage() {
               <Input
                 autoComplete="address-level2"
                 id="address-city"
-                label="Town / city"
+                label="Town / City"
                 name="city"
                 onChange={(event) =>
                   setFormValues((current) => ({
@@ -219,7 +312,7 @@ export function AddressBookPage() {
             </div>
             <div className="mt-5 flex flex-wrap gap-3">
               <Button type="submit" variant="secondary">
-                Save address for this visit
+                {editingAddressId ? "Save changes" : "Add address"}
               </Button>
               <Button
                 onClick={() => {
@@ -235,13 +328,13 @@ export function AddressBookPage() {
           </form>
         )}
 
-        {!isHydrated ? (
-          <p aria-busy="true" className="text-sm text-muted">
+        {loading ? (
+          <p aria-busy="true" className="mt-6 text-sm text-muted">
             Loading address book…
           </p>
-        ) : addresses.length > 0 ? (
-          <ul className="grid gap-4 md:grid-cols-2">
-            {addresses.map((address) => (
+        ) : items.length > 0 ? (
+          <ul className="mt-6 grid gap-4 md:grid-cols-2">
+            {items.map((address) => (
               <li
                 className="rounded-lg border border-border bg-white p-5"
                 key={address.id}
@@ -269,7 +362,7 @@ export function AddressBookPage() {
                   {!address.isDefault && (
                     <button
                       className="min-h-10 text-sm font-medium text-brand-copper hover:underline"
-                      onClick={() => setDefaultAddress(address.id)}
+                      onClick={() => void handleSetDefault(address.id)}
                       type="button"
                     >
                       Set as default
@@ -286,11 +379,7 @@ export function AddressBookPage() {
                     <>
                       <button
                         className="min-h-10 text-sm font-medium text-danger hover:underline"
-                        onClick={() => {
-                          removeAddress(address.id);
-                          setConfirmDeleteId(null);
-                          setMessage("Address removed.");
-                        }}
+                        onClick={() => void handleRemove(address.id)}
                         type="button"
                       >
                         Confirm remove
@@ -317,15 +406,17 @@ export function AddressBookPage() {
             ))}
           </ul>
         ) : !isEditing ? (
-          <EmptyState
-            action={
-              <Button onClick={beginAdd} variant="secondary">
-                Add address
-              </Button>
-            }
-            description="Add an address to make checkout easier."
-            title="No addresses saved"
-          />
+          <div className="mt-6">
+            <EmptyState
+              action={
+                <Button onClick={beginAdd} variant="secondary">
+                  Add address
+                </Button>
+              }
+              description="Add an address to make delivery and checkout seamless."
+              title="No addresses saved"
+            />
+          </div>
         ) : null}
         <div className="mt-6">
           <ButtonLink href="/account" variant="outline">

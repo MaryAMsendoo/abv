@@ -7,7 +7,7 @@ export type CheckoutDetails = {
   streetAddress: string;
   apartment?: string;
   city: string;
-  paymentMethod: "card" | "cash-on-delivery";
+  paymentMethod: "paystack" | "bank_transfer" | "card" | "cash-on-delivery";
 };
 
 export type OrderItem = CartItem & {
@@ -18,7 +18,14 @@ export type OrderItem = CartItem & {
   unitPrice: number;
 };
 
-export type OrderStatus = "processing" | "delivered" | "cancelled";
+export type OrderStatus =
+  | "pending"
+  | "accepted"
+  | "processing"
+  | "on_transit"
+  | "delivered"
+  | "cancelled"
+  | "rejected";
 
 export type MockOrder = {
   id: string;
@@ -31,5 +38,7 @@ export type MockOrder = {
   deliveryFee: number;
   total: number;
   status: OrderStatus;
-  paymentStatus: "not-processed";
+  paymentStatus: "unpaid" | "pending_verification" | "paid" | "not-processed";
+  paymentReceiptUrl?: string | null;
+  paystackReference?: string | null;
 };

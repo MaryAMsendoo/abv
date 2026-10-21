@@ -1,23 +1,57 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Select } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { ProductCard } from "@/components/storefront/home/ProductCard";
-import { categories } from "@/data/categories";
-import { products } from "@/data/products";
+import { categories as defaultCategories } from "@/data/categories";
+import {
+  fetchStoreCategories,
+  fetchStoreProducts,
+  type PublicCategory,
+} from "@/services/storefrontApi";
+import type { Product } from "@/types/product";
 
-type SortOption = "featured" | "price-ascending" | "price-descending" | "rating";
+type BackendSort = "newest" | "price_asc" | "price_desc";
+type SortOption = "newest" | "price-ascending" | "price-descending";
+
+function toBackendSort(s: SortOption): BackendSort {
+  if (s === "price-ascending") return "price_asc";
+  if (s === "price-descending") return "price_desc";
+  return "newest";
+}
 
 function isSortOption(value: string): value is SortOption {
-  return (
-    value === "featured" ||
-    value === "price-ascending" ||
-    value === "price-descending" ||
-    value === "rating"
-  );
+  return value === "newest" || value === "price-ascending" || value === "price-descending";
+}
+
+function apiToProduct(p: {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  startingPriceNaira: number;
+  primaryImage: { url: string; altText: string } | null;
+  category: { id: string; name: string; slug: string };
+  isFeatured: boolean;
+  isNew: boolean;
+}): Product {
+  return {
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    description: p.description,
+    categoryId: p.category.id,
+    price: p.startingPriceNaira,
+    image: p.primaryImage?.url ?? "/assets/abv-logo.png",
+    imageAlt: p.primaryImage?.altText ?? p.name,
+    rating: 5,
+    reviewCount: 0,
+    featured: p.isFeatured,
+    isNew: p.isNew,
+  };
 }
 
 type ShopCatalogProps = {
@@ -30,47 +64,79 @@ export function ShopCatalog({
   initialQuery,
 }: ShopCatalogProps) {
   const [query, setQuery] = useState(initialQuery);
-  const [categoryId, setCategoryId] = useState(initialCategory);
-  const [sort, setSort] = useState<SortOption>("featured");
+  const [categorySlug, setCategorySlug] = useState(initialCategory === "all" ? "" : initialCategory);
+  const [sort, setSort] = useState<SortOption>("newest");
 
-  const filteredProducts = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase();
-    const matchingProducts = products.filter((product) => {
-      const matchesCategory =
-        categoryId === "all" || product.categoryId === categoryId;
-      const searchableText =
-        `${product.name} ${product.description}`.toLocaleLowerCase();
+  const [catalogCategories, setCatalogCategories] = useState<PublicCategory[]>(
+    defaultCategories.map((c) => ({ ...c, description: "", isVisible: true })),
+  );
+  const [products, setProducts] = useState<Product[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
 
-      return matchesCategory && searchableText.includes(normalizedQuery);
-    });
+  // Load categories once
+  useEffect(() => {
+    fetchStoreCategories()
+      .then((cats) => {
+        if (cats.length > 0) setCatalogCategories(cats);
+      })
+      .catch(() => {})
+      .finally(() => setCategoriesLoaded(true));
+  }, []);
 
-    return [...matchingProducts].sort((first, second) => {
-      switch (sort) {
-        case "price-ascending":
-          return first.price - second.price;
-        case "price-descending":
-          return second.price - first.price;
-        case "rating":
-          return second.rating - first.rating;
-        default:
-          return Number(Boolean(second.featured)) - Number(Boolean(first.featured));
+  // Reload products whenever filters change
+  const loadProducts = useCallback(
+    async (cursor?: string) => {
+      const isInitial = !cursor;
+      if (isInitial) setLoading(true);
+      else setLoadingMore(true);
+
+      try {
+        const result = await fetchStoreProducts({
+          search: query.trim() || undefined,
+          category: categorySlug || undefined,
+          sort: toBackendSort(sort),
+          limit: 20,
+          cursor,
+        });
+
+        const mapped = result.products.map(apiToProduct);
+
+        if (isInitial) {
+          setProducts(mapped);
+        } else {
+          setProducts((prev) => [...prev, ...mapped]);
+        }
+        setNextCursor(result.nextCursor);
+      } catch {
+        if (isInitial) setProducts([]);
+      } finally {
+        if (isInitial) setLoading(false);
+        else setLoadingMore(false);
       }
-    });
-  }, [categoryId, query, sort]);
+    },
+    [query, categorySlug, sort],
+  );
 
-  const hasActiveFilters = Boolean(query.trim()) || categoryId !== "all";
+  useEffect(() => {
+    void loadProducts();
+  }, [loadProducts]);
+
+  const hasActiveFilters = Boolean(query.trim()) || Boolean(categorySlug);
 
   function resetFilters() {
     setQuery("");
-    setCategoryId("all");
-    setSort("featured");
+    setCategorySlug("");
+    setSort("newest");
   }
 
   return (
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <div className="mx-auto w-full max-w-[var(--content-width)] px-4 sm:px-6 lg:px-8">
         <PageHeading
-          description="Browse our current selection and find something you love."
+          description="Browse our verified collections and latest seasonal drops."
           eyebrow="Attractions by Vera"
           title="Shop all products"
         />
@@ -91,12 +157,12 @@ export function ShopCatalog({
           <Select
             id="product-category"
             label="Category"
-            onChange={(event) => setCategoryId(event.target.value)}
-            value={categoryId}
+            onChange={(event) => setCategorySlug(event.target.value)}
+            value={categorySlug}
           >
-            <option value="all">All categories</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
+            <option value="">All categories</option>
+            {catalogCategories.map((category) => (
+              <option key={category.id} value={category.slug}>
                 {category.name}
               </option>
             ))}
@@ -111,10 +177,9 @@ export function ShopCatalog({
             }}
             value={sort}
           >
-            <option value="featured">Featured</option>
+            <option value="newest">Newest first</option>
             <option value="price-ascending">Price: low to high</option>
             <option value="price-descending">Price: high to low</option>
-            <option value="rating">Top rated</option>
           </Select>
           {hasActiveFilters && (
             <button
@@ -132,20 +197,15 @@ export function ShopCatalog({
           className="mb-5 mt-7 flex items-center justify-between gap-4"
         >
           <p className="text-sm text-muted">
-            {filteredProducts.length}{" "}
-            {filteredProducts.length === 1 ? "product" : "products"}
+            {loading
+              ? "Loading products…"
+              : categoriesLoaded
+                ? `${products.length} ${products.length === 1 ? "product" : "products"}${nextCursor ? "+" : ""}`
+                : `${products.length} ${products.length === 1 ? "product" : "products"}`}
           </p>
         </div>
 
-        {filteredProducts.length > 0 ? (
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4">
-            {filteredProducts.map((product) => (
-              <li key={product.id}>
-                <ProductCard product={product} />
-              </li>
-            ))}
-          </ul>
-        ) : (
+        {!loading && products.length === 0 ? (
           <EmptyState
             action={
               hasActiveFilters ? (
@@ -160,6 +220,28 @@ export function ShopCatalog({
             description="Try another search or choose a different category."
             title="No products found"
           />
+        ) : (
+          <>
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4">
+              {products.map((product) => (
+                <li key={product.id}>
+                  <ProductCard product={product} />
+                </li>
+              ))}
+            </ul>
+
+            {nextCursor && (
+              <div className="mt-10 flex justify-center">
+                <Button
+                  disabled={loadingMore}
+                  onClick={() => void loadProducts(nextCursor)}
+                  variant="outline"
+                >
+                  {loadingMore ? "Loading…" : "Load more products"}
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </main>

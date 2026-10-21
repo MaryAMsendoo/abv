@@ -5,23 +5,24 @@ import { AccountNavigation } from "@/components/storefront/account/AccountNaviga
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { PageHeading } from "@/components/ui/PageHeading";
+import { useAuth } from "@/context/auth-context";
 import { useStorefrontState } from "@/context/StorefrontState";
 
 const dashboardCards = [
   {
     href: "/account/profile",
     label: "Profile",
-    description: "View and update your profile details.",
+    description: "View and update your verified profile details.",
   },
   {
     href: "/account/orders",
     label: "Order history",
-    description: "Review your orders and their status.",
+    description: "Review your orders and track their delivery status.",
   },
   {
     href: "/account/addresses",
     label: "Address book",
-    description: "Manage your delivery addresses.",
+    description: "Manage your saved delivery destinations.",
   },
   {
     href: "/account/cancellations",
@@ -31,11 +32,12 @@ const dashboardCards = [
   {
     href: "/wishlist",
     label: "Wishlist",
-    description: "Return to products you saved.",
+    description: "Return to products you saved for later.",
   },
 ];
 
 export function AccountDashboardPage() {
+  const { account } = useAuth();
   const { addresses, isHydrated, orders, wishlistIds } = useStorefrontState();
   const processingOrders = orders.filter(
     (order) => order.status === "processing",
@@ -45,35 +47,35 @@ export function AccountDashboardPage() {
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="View your orders, saved products, profile and addresses."
+          description={
+            account
+              ? `Signed in as ${account.email}. View your orders, saved products, and delivery addresses.`
+              : "View your orders, saved products, profile, and addresses."
+          }
           eyebrow="Customer account"
-          title="My account"
+          title={account?.fullName ? `Welcome back, ${account.fullName.split(" ")[0]}` : "My account"}
         />
-        <p className="mt-4 rounded-md border border-brand-copper/25 bg-brand-copper/5 p-3 text-sm leading-5 text-foreground">
-          Sign-in is not available yet. Account information is stored in this
-          browser and is not linked to a customer profile.
-        </p>
         <div className="mt-6">
           <AccountNavigation currentPath="/account" />
         </div>
 
         {!isHydrated ? (
-          <p aria-busy="true" className="text-sm text-muted">
+          <p aria-busy="true" className="mt-6 text-sm text-muted">
             Loading your account…
           </p>
         ) : (
           <>
-            <section aria-label="Account summary" className="grid gap-4 sm:grid-cols-3">
+            <section aria-label="Account summary" className="mt-6 grid gap-4 sm:grid-cols-3">
               {[
-                ["Orders", orders.length],
-                ["Processing", processingOrders],
+                ["Total orders", orders.length],
+                ["Active / Processing", processingOrders],
                 ["Saved products", wishlistIds.length],
               ].map(([label, value]) => (
                 <div
-                  className="rounded-lg border border-border bg-white p-5"
+                  className="rounded-lg border border-border bg-white p-5 shadow-xs"
                   key={label}
                 >
-                  <p className="text-sm text-muted">{label}</p>
+                  <p className="text-sm font-medium text-muted">{label}</p>
                   <p className="mt-2 text-2xl font-semibold text-foreground">
                     {value}
                   </p>
@@ -92,7 +94,7 @@ export function AccountDashboardPage() {
                 {dashboardCards.map((card) => (
                   <li key={card.href}>
                     <Link
-                      className="block h-full rounded-lg border border-border bg-white p-5 transition-colors hover:border-brand-copper"
+                      className="block h-full rounded-lg border border-border bg-white p-5 transition-colors hover:border-brand-copper hover:shadow-xs"
                       href={card.href}
                     >
                       <span className="font-semibold text-foreground">
@@ -119,12 +121,12 @@ export function AccountDashboardPage() {
                   Recent orders
                 </h2>
                 <ButtonLink href="/account/orders" variant="outline">
-                  View order history
+                  View all orders
                 </ButtonLink>
               </div>
               {orders.length === 0 ? (
                 <p className="mt-4 text-sm text-muted">
-                  Orders placed from this browser will appear here.
+                  No orders placed yet. Products you order will appear here with live tracking.
                 </p>
               ) : (
                 <ul className="mt-4 divide-y divide-border">
@@ -138,8 +140,10 @@ export function AccountDashboardPage() {
                           {order.orderNumber}
                         </p>
                         <p className="text-xs text-muted">
-                          {order.items.length} product lines ·{" "}
-                          {order.status[0].toUpperCase() + order.status.slice(1)}
+                          {order.items.length} item{order.items.length === 1 ? "" : "s"} ·{" "}
+                          <span className="font-medium text-brand-copper">
+                            {order.status[0].toUpperCase() + order.status.slice(1)}
+                          </span>
                         </p>
                       </div>
                       <Link
@@ -153,12 +157,6 @@ export function AccountDashboardPage() {
                 </ul>
               )}
             </section>
-
-            <p className="mt-6 text-sm text-muted">
-              {addresses.length} address{addresses.length === 1 ? "" : "es"}{" "}
-              currently available for this browsing session. Address details
-              are cleared when the site is refreshed or closed.
-            </p>
           </>
         )}
       </Container>

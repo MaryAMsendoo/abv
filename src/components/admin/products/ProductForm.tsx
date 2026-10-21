@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { ADMIN_STOREFRONT_ASSETS } from "@/data/admin/catalog";
+import { uploadProductImage } from "@/services/catalogApi";
 import type { AdminProductRecord } from "@/data/admin/types";
 
 export type ProductFormValues = {
@@ -37,7 +38,7 @@ export const emptyProductForm: ProductFormValues = {
   categoryId: "",
   price: "",
   compareAtPrice: "",
-  image: ADMIN_STOREFRONT_ASSETS[0].src,
+  image: ADMIN_STOREFRONT_ASSETS[0]?.src ?? "",
   imageAlt: "",
   groups: [],
   onHand: "0",
@@ -124,6 +125,33 @@ export function ProductForm({
   onRemoveGroup,
 }: ProductFormProps) {
   const [optionHelpOpen, setOptionHelpOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUploading(true);
+    setUploadError("");
+    try {
+      const url = await uploadProductImage(file);
+      onChange({ image: url });
+      if (!values.imageAlt) {
+        onChange({ image: url, imageAlt: file.name.replace(/\.[^/.]+$/, "") });
+      }
+    } catch (err) {
+      setUploadError(
+        err instanceof Error
+          ? err.message
+          : "Failed to upload image. Please check storage configuration.",
+      );
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
 
   return (
     <div className="grid gap-6">
@@ -198,37 +226,69 @@ export function ProductForm({
       <FormSection>
         <h3 className="text-base font-semibold text-foreground">Imagery</h3>
         <div className="mt-5 grid gap-5">
-          <Select
-            id="product-image"
-            label="Brand asset"
-            onChange={(event) => onChange({ image: event.target.value })}
-            value={values.image}
-          >
-            {ADMIN_STOREFRONT_ASSETS.map((asset) => (
-              <option key={asset.src} value={asset.src}>
-                {asset.label}
-              </option>
-            ))}
-          </Select>
-          <Input
-            error={errors.imageAlt}
-            id="product-image-alt"
-            label="Alt text"
-            onChange={(event) => onChange({ imageAlt: event.target.value })}
-            required
-            value={values.imageAlt}
-          />
-          <div className="flex items-center gap-4 rounded-md border border-border bg-surface-subtle p-4">
-            <img
-              alt=""
-              className="size-16 shrink-0 rounded-md border border-border bg-white object-contain"
-              src={values.image}
-            />
-            <p className="text-sm text-muted">
-              Assets come from the checked-in brand library. Uploads are not part of this
-              prototype.
-            </p>
+          <div className="flex flex-col gap-2">
+            <label className="text-sm font-medium text-foreground" htmlFor="product-image-upload">
+              Upload product photo
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                id="product-image-upload"
+                onChange={handleFileChange}
+                ref={fileInputRef}
+                type="file"
+              />
+              <Button
+                disabled={uploading}
+                onClick={() => fileInputRef.current?.click()}
+                type="button"
+                variant="outline"
+              >
+                {uploading ? "Uploading to Railway..." : "Choose Image File"}
+              </Button>
+              <span className="text-xs text-muted">Supports JPEG, PNG, or WebP up to 5 MB.</span>
+            </div>
+            {uploadError && <p className="text-sm text-danger">{uploadError}</p>}
           </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select
+              id="product-image-asset"
+              label="Or choose from brand assets"
+              onChange={(event) => onChange({ image: event.target.value })}
+              value={ADMIN_STOREFRONT_ASSETS.some((a) => a.src === values.image) ? values.image : ""}
+            >
+              <option value="">-- Choose asset or use uploaded image --</option>
+              {ADMIN_STOREFRONT_ASSETS.map((asset) => (
+                <option key={asset.src} value={asset.src}>
+                  {asset.label}
+                </option>
+              ))}
+            </Select>
+            <Input
+              error={errors.imageAlt}
+              id="product-image-alt"
+              label="Alt text (image description)"
+              onChange={(event) => onChange({ imageAlt: event.target.value })}
+              required
+              value={values.imageAlt}
+            />
+          </div>
+
+          {values.image && (
+            <div className="flex items-center gap-4 rounded-md border border-border bg-surface-subtle p-4">
+              <img
+                alt={values.imageAlt || "Product preview"}
+                className="size-20 shrink-0 rounded-md border border-border bg-white object-contain"
+                src={values.image}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-mono text-muted">{values.image}</p>
+                <p className="mt-1 text-xs text-emerald-600 font-medium">Image ready for product</p>
+              </div>
+            </div>
+          )}
         </div>
       </FormSection>
 
@@ -307,8 +367,7 @@ export function ProductForm({
         <FormSection>
           <h3 className="text-base font-semibold text-foreground">Opening stock</h3>
           <p className="mt-2 text-sm leading-6 text-muted">
-            Stock is tracked in the admin records only. The storefront does not read these
-            numbers yet, so this will not block a customer from ordering.
+            Initial on-hand inventory to record in the database for this product.
           </p>
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <Input

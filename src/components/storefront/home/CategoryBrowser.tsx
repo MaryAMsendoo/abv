@@ -1,9 +1,14 @@
-import Link from "next/link";
-import { Icon, type IconName } from "@/components/shared/Icon";
-import { categories } from "@/data/categories";
-import { SectionHeading } from "@/components/storefront/home/SectionHeading";
+"use client";
 
-const categoryIcons: Record<string, IconName> = {
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Icon, type IconName } from "@/components/shared/Icon";
+import { categories as defaultCategories } from "@/data/categories";
+import { SectionHeading } from "@/components/storefront/home/SectionHeading";
+import { fetchStoreCategories, type PublicCategory } from "@/services/storefrontApi";
+
+// Map well-known slugs to icons; unknown categories get a safe default
+const CATEGORY_ICONS: Record<string, IconName> = {
   women: "user",
   lifestyle: "layers",
   sports: "package",
@@ -12,7 +17,21 @@ const categoryIcons: Record<string, IconName> = {
   men: "user",
 };
 
+const DEFAULT_ICON: IconName = "layers";
+
 export function CategoryBrowser() {
+  const [categories, setCategories] = useState<PublicCategory[]>(
+    defaultCategories.map((c) => ({ ...c, description: "", isVisible: true })),
+  );
+
+  useEffect(() => {
+    fetchStoreCategories()
+      .then((cats) => {
+        if (cats.length > 0) setCategories(cats);
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <section aria-labelledby="category-heading" className="border-y border-border py-8 sm:py-10">
       <SectionHeading eyebrow="Categories" title="Browse by category" />
@@ -28,7 +47,10 @@ export function CategoryBrowser() {
               href={`/shop?category=${category.slug}`}
               prefetch={false}
             >
-              <Icon className="size-6" name={categoryIcons[category.id]} />
+              <Icon
+                className="size-6"
+                name={CATEGORY_ICONS[category.slug] ?? DEFAULT_ICON}
+              />
               <span className="text-xs font-medium sm:text-sm">{category.name}</span>
             </Link>
           </li>

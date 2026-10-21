@@ -3,23 +3,29 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/shared/Icon";
 import { Container } from "@/components/ui/Container";
 import { useStorefrontState } from "@/context/StorefrontState";
+import { useAuth } from "@/context/auth-context";
 
-const navigation = [
+const baseNavigation = [
   { href: "/", label: "Home" },
   { href: "/shop", label: "Shop" },
   { href: "/contact", label: "Contact" },
   { href: "/about", label: "About" },
-  { href: "/register", label: "Sign Up" },
 ];
 
 const quickLinks = [
   { href: "/wishlist", label: "Wishlist", icon: "heart" as const },
   { href: "/cart", label: "Cart", icon: "cart" as const },
-  { href: "/account", label: "Account", icon: "user" as const },
+];
+
+const accountMenuLinks = [
+  { href: "/account", label: "My Account" },
+  { href: "/account/orders", label: "My Orders" },
+  { href: "/account/profile", label: "Profile" },
+  { href: "/account/addresses", label: "Address Book" },
 ];
 
 function getQuickLinkLabel(label: string, count: number) {
@@ -28,23 +34,72 @@ function getQuickLinkLabel(label: string, count: number) {
     : label;
 }
 
+function getInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
+}
+
 export function StorefrontHeader() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const { cartItems, isHydrated, wishlistIds } = useStorefrontState();
+  const { account, loading, logout } = useAuth();
+  const isStaff = account?.roles?.some(
+    (role) => role === "admin" || role === "manager",
+  );
+
   const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
   const quickLinkCounts: Record<string, number> = {
     Wishlist: wishlistIds.length,
     Cart: cartCount,
   };
 
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    }
+    if (dropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [dropdownOpen]);
+
+  // Close dropdown on route change
+  useEffect(() => {
+    setDropdownOpen(false);
+    setMenuOpen(false);
+  }, [pathname]);
+
   function closeMenu() {
     setMenuOpen(false);
   }
 
+  const navItems = [
+    ...baseNavigation,
+    ...(account ? [] : [{ href: "/register", label: "Sign Up" }]),
+  ];
+
+  const initials = account?.fullName ? getInitials(account.fullName) : "?";
+  const firstName = account?.fullName
+    ? account.fullName.split(" ")[0]
+    : account?.email?.split("@")[0] ?? "Account";
+
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-white">
-      <Container wide className="flex min-h-[5rem] items-center justify-between gap-4 py-3 lg:min-h-[6.25rem]">
+      <Container
+        wide
+        className="flex min-h-[5rem] items-center justify-between gap-4 py-3 lg:min-h-[6.25rem]"
+      >
+        {/* Logo */}
         <Link
           aria-label="Attractions by Vera home"
           className="shrink-0"
@@ -61,12 +116,12 @@ export function StorefrontHeader() {
           />
         </Link>
 
+        {/* Desktop nav */}
         <nav aria-label="Main navigation" className="hidden items-center gap-7 lg:flex xl:gap-10">
-          {navigation.map((item) => {
+          {navItems.map((item) => {
             const isActive =
               pathname === item.href ||
-              (item.href === "/account" &&
-                pathname.startsWith("/account"));
+              (item.href === "/account" && pathname.startsWith("/account"));
 
             return (
               <Link
@@ -86,7 +141,9 @@ export function StorefrontHeader() {
           })}
         </nav>
 
+        {/* Desktop right area */}
         <div className="hidden min-w-0 items-center gap-5 xl:flex">
+          {/* Search */}
           <form action="/shop" className="relative w-64">
             <label className="sr-only" htmlFor="site-search">
               Search products
@@ -106,7 +163,9 @@ export function StorefrontHeader() {
               <Icon name="search" />
             </button>
           </form>
+
           <div className="flex items-center gap-4">
+            {/* Wishlist + Cart icons */}
             {quickLinks.map((item) => (
               <Link
                 aria-label={getQuickLinkLabel(
@@ -130,9 +189,101 @@ export function StorefrontHeader() {
                 )}
               </Link>
             ))}
+
+            {/* Admin badge */}
+            {isStaff && (
+              <Link
+                className="rounded-md border border-brand-gold bg-brand-gold/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-amber-900 transition-colors hover:bg-brand-gold/20"
+                href="/admin"
+              >
+                Admin
+              </Link>
+            )}
+
+            {/* Auth area */}
+            {loading ? (
+              <div className="h-9 w-9 animate-pulse rounded-full bg-surface" />
+            ) : account ? (
+              /* Signed-in: avatar button + dropdown */
+              <div className="relative" ref={dropdownRef}>
+                <button
+                  aria-expanded={dropdownOpen}
+                  aria-haspopup="true"
+                  aria-label={`Account menu for ${firstName}`}
+                  className="flex items-center gap-2 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-copper"
+                  onClick={() => setDropdownOpen((o) => !o)}
+                  type="button"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex size-9 items-center justify-center rounded-full bg-brand-copper text-xs font-bold text-white"
+                  >
+                    {initials}
+                  </span>
+                  <span className="hidden text-sm font-medium text-foreground xl:block">
+                    {firstName}
+                  </span>
+                  <Icon
+                    className={`hidden size-4 text-muted transition-transform xl:block ${
+                      dropdownOpen ? "rotate-180" : ""
+                    }`}
+                    name="chevron-down"
+                  />
+                </button>
+
+                {dropdownOpen && (
+                  <div
+                    className="absolute right-0 top-full z-50 mt-2 w-52 overflow-hidden rounded-lg border border-border bg-white shadow-[var(--shadow-popover)]"
+                    role="menu"
+                  >
+                    <div className="border-b border-border px-4 py-3">
+                      <p className="text-xs font-semibold text-foreground truncate">
+                        {account.fullName || firstName}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted truncate">
+                        {account.email}
+                      </p>
+                    </div>
+                    <ul className="py-1">
+                      {accountMenuLinks.map((link) => (
+                        <li key={link.href}>
+                          <Link
+                            className="flex items-center px-4 py-2.5 text-sm text-foreground hover:bg-surface hover:text-brand-copper"
+                            href={link.href}
+                            prefetch={false}
+                            role="menuitem"
+                          >
+                            {link.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="border-t border-border py-1">
+                      <button
+                        className="flex w-full items-center px-4 py-2.5 text-sm font-medium text-danger hover:bg-surface"
+                        onClick={() => void logout()}
+                        role="menuitem"
+                        type="button"
+                      >
+                        Sign Out
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Signed-out: Sign In link */
+              <Link
+                className="border-l border-border pl-4 text-xs font-semibold text-foreground hover:text-brand-copper"
+                href="/login"
+              >
+                Sign In
+              </Link>
+            )}
           </div>
         </div>
 
+        {/* Mobile icon bar */}
         <div className="flex items-center gap-1 xl:hidden">
           {quickLinks.map((item) => (
             <Link
@@ -170,6 +321,7 @@ export function StorefrontHeader() {
         </div>
       </Container>
 
+      {/* Mobile drawer */}
       <div
         aria-hidden={!menuOpen}
         className={`absolute inset-x-0 top-full border-b border-border bg-white shadow-[var(--shadow-popover)] xl:hidden ${
@@ -178,6 +330,7 @@ export function StorefrontHeader() {
         id="storefront-mobile-navigation"
       >
         <Container className="py-4">
+          {/* Mobile search */}
           <form action="/shop" className="relative mb-4">
             <label className="sr-only" htmlFor="mobile-site-search">
               Search products
@@ -197,12 +350,12 @@ export function StorefrontHeader() {
               <Icon name="search" />
             </button>
           </form>
+
           <nav aria-label="Mobile navigation" className="grid">
-            {navigation.map((item) => {
+            {navItems.map((item) => {
               const isActive =
                 pathname === item.href ||
-                (item.href === "/account" &&
-                  pathname.startsWith("/account"));
+                (item.href === "/account" && pathname.startsWith("/account"));
 
               return (
                 <Link
@@ -219,6 +372,77 @@ export function StorefrontHeader() {
                 </Link>
               );
             })}
+
+            {isStaff && (
+              <Link
+                className="border-t border-border py-3 text-sm font-semibold text-brand-copper"
+                href="/admin"
+                onClick={closeMenu}
+              >
+                Admin Dashboard
+              </Link>
+            )}
+
+            {/* Mobile auth section */}
+            {account ? (
+              <div className="border-t border-border pt-4">
+                <div className="mb-2 flex items-center gap-3">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-copper text-xs font-bold text-white"
+                  >
+                    {initials}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">
+                      {account.fullName || firstName}
+                    </p>
+                    <p className="truncate text-xs text-muted">{account.email}</p>
+                  </div>
+                </div>
+                <ul className="mt-1 grid">
+                  {accountMenuLinks.map((link) => (
+                    <li key={link.href}>
+                      <Link
+                        className="flex items-center py-2 text-sm text-foreground hover:text-brand-copper"
+                        href={link.href}
+                        onClick={closeMenu}
+                        prefetch={false}
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  className="mt-2 w-full rounded-md border border-border py-2.5 text-sm font-semibold text-danger"
+                  onClick={() => {
+                    closeMenu();
+                    void logout();
+                  }}
+                  type="button"
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-4 border-t border-border pt-4">
+                <Link
+                  className="text-sm font-semibold text-brand-copper"
+                  href="/login"
+                  onClick={closeMenu}
+                >
+                  Sign In
+                </Link>
+                <Link
+                  className="text-sm font-semibold text-foreground"
+                  href="/register"
+                  onClick={closeMenu}
+                >
+                  Sign Up
+                </Link>
+              </div>
+            )}
           </nav>
         </Container>
       </div>
