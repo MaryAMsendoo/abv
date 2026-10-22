@@ -196,14 +196,6 @@ export function AuthForm({ mode }: AuthFormProps) {
                 {isRegistration ? "Log in" : "Create an account"}
               </Link>
             </p>
-            <p className="mt-3 text-center text-sm text-muted">
-              <Link
-                className="underline underline-offset-4 hover:text-brand-copper"
-                href="/account"
-              >
-                View your account
-              </Link>
-            </p>
           </div>
         </section>
       </div>
