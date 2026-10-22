@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { products } from "@/data/products";
@@ -20,9 +21,16 @@ import type { AddressDetails, CustomerAddress } from "@/types/address";
 import { SAMPLE_DELIVERY_FEE } from "@/lib/order-pricing";
 import {
   addCustomerWishlistItem,
+  clearCustomerCart,
+  fetchCustomerCart,
   fetchCustomerWishlist,
+  removeCustomerCartItem,
   removeCustomerWishlistItem,
+  setCustomerCartItem,
+  type BackendCart,
+  type BackendWishlistItem,
 } from "@/services/storefrontApi";
+import { useAuth } from "@/context/auth-context";
 
 const STORAGE_KEY = "abv-storefront-state";
 
@@ -32,6 +40,10 @@ type StorefrontState = {
   orders: MockOrder[];
   addresses: CustomerAddress[];
   isHydrated: boolean;
+  /** Backend cart — populated when signed in, null otherwise */
+  backendCart: BackendCart | null;
+  /** Backend wishlist — populated when signed in, null otherwise */
+  backendWishlist: BackendWishlistItem[] | null;
   addToCart: (
     productId: string,
     quantity: number,
@@ -169,12 +181,19 @@ function readSavedState(): {
 export function StorefrontStateProvider({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const { account } = useAuth();
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [orders, setOrders] = useState<MockOrder[]>([]);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [backendCart, setBackendCart] = useState<BackendCart | null>(null);
+  const [backendWishlist, setBackendWishlist] = useState<BackendWishlistItem[] | null>(null);
 
+  // Track previous account id so we detect login/logout transitions
+  const prevAccountIdRef = useRef<string | null>(null);
+
+  // ─── Initial hydration from localStorage ──────────────────────────────────
   useEffect(() => {
     try {
       const savedState = readSavedState();
@@ -186,19 +205,67 @@ export function StorefrontStateProvider({
     } finally {
       setIsHydrated(true);
     }
-
-    // Attempt to merge backend wishlist if user is authenticated
-    fetchCustomerWishlist()
-      .then((items) => {
-        if (items && items.length > 0) {
-          setWishlistIds((current) => [
-            ...new Set([...current, ...items.map((i) => i.productId)]),
-          ]);
-        }
-      })
-      .catch(() => {});
   }, []);
 
+  // ─── Sync from backend on login ───────────────────────────────────────────
+  useEffect(() => {
+    const currentId = account?.id ?? null;
+    const prevId = prevAccountIdRef.current;
+
+    // User just logged in (null → id)
+    if (currentId && currentId !== prevId) {
+      prevAccountIdRef.current = currentId;
+
+      // Fetch backend cart and merge local items into it
+      fetchCustomerCart()
+        .then((cart) => {
+          if (!cart) return;
+          setBackendCart(cart);
+
+          // Merge any local (guest) cart items that have a variantId-style key
+          // into the backend cart, then replace local state with backend state.
+          const backendVariantIds = new Set(cart.items.map((i) => i.variantId));
+          const localOnlyItems = cartItems.filter(
+            (item) => !backendVariantIds.has(item.productId),
+          );
+
+          // Push local-only items to backend (fire and forget, errors silently ignored)
+          const pushLocal = localOnlyItems.map((item) =>
+            setCustomerCartItem(item.productId, item.quantity).catch(() => null),
+          );
+
+          // After pushing local items, re-fetch for canonical state
+          Promise.all(pushLocal)
+            .then(() => fetchCustomerCart())
+            .then((merged) => {
+              if (merged) setBackendCart(merged);
+            })
+            .catch(() => {});
+        })
+        .catch(() => {});
+
+      // Fetch backend wishlist and merge with local
+      fetchCustomerWishlist()
+        .then((items) => {
+          setBackendWishlist(items);
+          if (items.length > 0) {
+            setWishlistIds((current) => [
+              ...new Set([...current, ...items.map((i) => i.productId)]),
+            ]);
+          }
+        })
+        .catch(() => {});
+    }
+
+    // User just logged out (id → null)
+    if (!currentId && prevId) {
+      prevAccountIdRef.current = null;
+      setBackendCart(null);
+      setBackendWishlist(null);
+    }
+  }, [account, cartItems]);
+
+  // ─── Persist to localStorage ──────────────────────────────────────────────
   useEffect(() => {
     if (!isHydrated) {
       return;
@@ -226,6 +293,7 @@ export function StorefrontStateProvider({
     }
   }, [cartItems, isHydrated, orders, wishlistIds]);
 
+  // ─── Cart actions ─────────────────────────────────────────────────────────
   const addToCart = useCallback(
     (
       productId: string,
@@ -251,6 +319,16 @@ export function StorefrontStateProvider({
 
       setCartItems((current) => {
         const matchingItem = current.find((item) => item.key === key);
+        const newQuantity = matchingItem
+          ? matchingItem.quantity + quantity
+          : quantity;
+
+        // Mirror to backend if signed in (productId is the variantId for backend items)
+        if (account) {
+          void setCustomerCartItem(productId, newQuantity)
+            .then((cart) => setBackendCart(cart))
+            .catch(() => {});
+        }
 
         if (matchingItem) {
           return current.map((item) =>
@@ -266,55 +344,107 @@ export function StorefrontStateProvider({
         ];
       });
     },
-    [],
+    [account],
   );
 
-  const setCartQuantity = useCallback((key: string, quantity: number) => {
-    if (!Number.isInteger(quantity) || quantity < 1) {
-      throw new Error("Cart quantity must be a positive whole number.");
-    }
+  const setCartQuantity = useCallback(
+    (key: string, quantity: number) => {
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        throw new Error("Cart quantity must be a positive whole number.");
+      }
 
-    setCartItems((current) =>
-      current.map((item) => (item.key === key ? { ...item, quantity } : item)),
-    );
-  }, []);
+      setCartItems((current) => {
+        const item = current.find((i) => i.key === key);
+        // Mirror to backend
+        if (account && item) {
+          void setCustomerCartItem(item.productId, quantity)
+            .then((cart) => setBackendCart(cart))
+            .catch(() => {});
+        }
+        return current.map((i) => (i.key === key ? { ...i, quantity } : i));
+      });
+    },
+    [account],
+  );
 
-  const removeFromCart = useCallback((key: string) => {
-    setCartItems((current) => current.filter((item) => item.key !== key));
-  }, []);
+  const removeFromCart = useCallback(
+    (key: string) => {
+      setCartItems((current) => {
+        const item = current.find((i) => i.key === key);
+        if (account && item) {
+          void removeCustomerCartItem(item.productId)
+            .then((cart) => setBackendCart(cart))
+            .catch(() => {});
+        }
+        return current.filter((i) => i.key !== key);
+      });
+    },
+    [account],
+  );
 
   const clearCart = useCallback(() => {
     setCartItems([]);
-  }, []);
-
-  const toggleWishlist = useCallback((productId: string) => {
-    if (!productId || typeof productId !== "string") {
-      throw new Error("Invalid product ID.");
+    setBackendCart(null);
+    if (account) {
+      void clearCustomerCart().catch(() => {});
     }
+  }, [account]);
 
-    setWishlistIds((current) => {
-      const exists = current.includes(productId);
-      const next = exists
-        ? current.filter((id) => id !== productId)
-        : [...current, productId];
-
-      if (exists) {
-        void removeCustomerWishlistItem(productId).catch(() => {});
-      } else {
-        void addCustomerWishlistItem(productId).catch(() => {});
+  // ─── Wishlist actions ─────────────────────────────────────────────────────
+  const toggleWishlist = useCallback(
+    (productId: string) => {
+      if (!productId || typeof productId !== "string") {
+        throw new Error("Invalid product ID.");
       }
-      return next;
-    });
-  }, []);
 
-  const removeFromWishlist = useCallback((productId: string) => {
-    setWishlistIds((current) => {
-      const next = current.filter((id) => id !== productId);
-      void removeCustomerWishlistItem(productId).catch(() => {});
-      return next;
-    });
-  }, []);
+      setWishlistIds((current) => {
+        const exists = current.includes(productId);
+        const next = exists
+          ? current.filter((id) => id !== productId)
+          : [...current, productId];
 
+        if (exists) {
+          void removeCustomerWishlistItem(productId)
+            .then(() => {
+              if (backendWishlist) {
+                setBackendWishlist((w) =>
+                  w ? w.filter((i) => i.productId !== productId) : w,
+                );
+              }
+            })
+            .catch(() => {});
+        } else {
+          void addCustomerWishlistItem(productId)
+            .then(() => fetchCustomerWishlist())
+            .then((items) => setBackendWishlist(items))
+            .catch(() => {});
+        }
+        return next;
+      });
+    },
+    [backendWishlist],
+  );
+
+  const removeFromWishlist = useCallback(
+    (productId: string) => {
+      setWishlistIds((current) => {
+        const next = current.filter((id) => id !== productId);
+        void removeCustomerWishlistItem(productId)
+          .then(() => {
+            if (backendWishlist) {
+              setBackendWishlist((w) =>
+                w ? w.filter((i) => i.productId !== productId) : w,
+              );
+            }
+          })
+          .catch(() => {});
+        return next;
+      });
+    },
+    [backendWishlist],
+  );
+
+  // ─── Orders ───────────────────────────────────────────────────────────────
   const createOrder = useCallback(
     (details: CheckoutDetails) => {
       if (cartItems.length === 0) {
@@ -389,6 +519,7 @@ export function StorefrontStateProvider({
     [orders],
   );
 
+  // ─── Addresses ────────────────────────────────────────────────────────────
   const addAddress = useCallback(
     (details: AddressDetails) => {
       const address: CustomerAddress = {
@@ -468,6 +599,7 @@ export function StorefrontStateProvider({
     [addresses],
   );
 
+  // ─── Context value ────────────────────────────────────────────────────────
   const value = useMemo(
     () => ({
       cartItems,
@@ -475,6 +607,8 @@ export function StorefrontStateProvider({
       orders,
       addresses,
       isHydrated,
+      backendCart,
+      backendWishlist,
       addToCart,
       setCartQuantity,
       removeFromCart,
@@ -493,6 +627,8 @@ export function StorefrontStateProvider({
       addToCart,
       addAddress,
       addresses,
+      backendCart,
+      backendWishlist,
       cartItems,
       createOrder,
       findOrder,

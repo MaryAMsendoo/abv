@@ -21,16 +21,52 @@ export function CartPage() {
     isHydrated,
     removeFromCart,
     setCartQuantity,
+    backendCart,
   } = useStorefrontState();
-  const lines = useMemo(
-    () =>
-      cartItems.flatMap((item) => {
-        const product = products.find((entry) => entry.id === item.productId);
-        return product ? [{ ...item, product }] : [];
-      }),
-    [cartItems],
-  );
-  const subtotal = calculateSubtotal(cartItems);
+
+  // When the backend cart is available (user is signed in), use it as the
+  // source of truth for display. Otherwise fall back to local state matched
+  // against the static product catalogue.
+  const lines = useMemo(() => {
+    if (backendCart) {
+      return backendCart.items.map((item) => ({
+        key: `${item.variantId}:[]`,
+        productId: item.variantId,
+        quantity: item.quantity,
+        variants: item.options,
+        // Display fields from backend
+        name: item.productName,
+        slug: item.productSlug,
+        image: item.imageUrl ?? "/assets/abv-logo.png",
+        imageAlt: item.imageAlt ?? item.productName,
+        unitPriceKobo: Number(item.unitPriceKobo),
+        availableStock: item.availableStock,
+      }));
+    }
+
+    return cartItems.flatMap((item) => {
+      const product = products.find((entry) => entry.id === item.productId);
+      if (!product) return [];
+      return [
+        {
+          key: item.key,
+          productId: item.productId,
+          quantity: item.quantity,
+          variants: item.variants,
+          name: product.name,
+          slug: product.slug,
+          image: product.image,
+          imageAlt: product.imageAlt,
+          unitPriceKobo: product.price * 100,
+          availableStock: Infinity,
+        },
+      ];
+    });
+  }, [backendCart, cartItems]);
+
+  const subtotal = backendCart
+    ? Number(backendCart.subtotalKobo) / 100
+    : calculateSubtotal(cartItems);
   const total = subtotal + (lines.length > 0 ? SAMPLE_DELIVERY_FEE : 0);
 
   return (
@@ -66,26 +102,26 @@ export function CartPage() {
                   key={item.key}
                 >
                   <Link
-                    aria-label={`View ${item.product.name}`}
+                    aria-label={`View ${item.name}`}
                     className="relative aspect-square overflow-hidden rounded-md bg-surface"
-                    href={`/products/${item.product.slug}`}
+                    href={`/products/${item.slug}`}
                     prefetch={false}
                   >
                     <Image
-                      alt={item.product.imageAlt}
+                      alt={item.imageAlt}
                       className="object-contain p-2"
                       fill
                       sizes="(max-width: 639px) 88px, 112px"
-                      src={item.product.image}
+                      src={item.image}
                     />
                   </Link>
                   <div className="min-w-0">
                     <Link
                       className="font-semibold text-foreground hover:text-brand-copper"
-                      href={`/products/${item.product.slug}`}
+                      href={`/products/${item.slug}`}
                       prefetch={false}
                     >
-                      {item.product.name}
+                      {item.name}
                     </Link>
                     {Object.entries(item.variants).length > 0 && (
                       <p className="mt-1 text-sm text-muted">
@@ -95,15 +131,15 @@ export function CartPage() {
                       </p>
                     )}
                     <p className="mt-2 text-sm font-semibold text-brand-copper">
-                      {formatNaira(item.product.price)}
+                      {formatNaira(item.unitPriceKobo / 100)}
                     </p>
                     <div className="mt-3 flex flex-wrap items-center gap-3">
                       <div
-                        aria-label={`Quantity for ${item.product.name}`}
+                        aria-label={`Quantity for ${item.name}`}
                         className="inline-flex h-9 items-center overflow-hidden rounded-md border border-border"
                       >
                         <button
-                          aria-label={`Decrease ${item.product.name} quantity`}
+                          aria-label={`Decrease ${item.name} quantity`}
                           className="inline-flex size-9 items-center justify-center hover:bg-surface disabled:text-muted/50"
                           disabled={item.quantity <= 1}
                           onClick={() =>
@@ -120,8 +156,9 @@ export function CartPage() {
                           {item.quantity}
                         </span>
                         <button
-                          aria-label={`Increase ${item.product.name} quantity`}
-                          className="inline-flex size-9 items-center justify-center hover:bg-surface"
+                          aria-label={`Increase ${item.name} quantity`}
+                          className="inline-flex size-9 items-center justify-center hover:bg-surface disabled:text-muted/50"
+                          disabled={item.quantity >= item.availableStock}
                           onClick={() =>
                             setCartQuantity(item.key, item.quantity + 1)
                           }
@@ -140,7 +177,7 @@ export function CartPage() {
                     </div>
                   </div>
                   <p className="col-start-2 text-right text-sm font-semibold text-foreground sm:col-start-auto sm:pt-1">
-                    {formatNaira(item.product.price * item.quantity)}
+                    {formatNaira((item.unitPriceKobo / 100) * item.quantity)}
                   </p>
                 </li>
               ))}
@@ -166,22 +203,19 @@ export function CartPage() {
                 <div className="flex justify-between gap-4">
                   <dt className="text-muted">Delivery fee</dt>
                   <dd className="font-medium text-foreground">
-                    {formatNaira(SAMPLE_DELIVERY_FEE)}
+                    Calculated at checkout
                   </dd>
                 </div>
                 <div className="mt-2 flex justify-between gap-4 border-t border-border pt-4 text-base">
-                  <dt className="font-semibold text-foreground">Total</dt>
+                  <dt className="font-semibold text-foreground">Subtotal</dt>
                   <dd className="font-semibold text-foreground">
-                    {formatNaira(total)}
+                    {formatNaira(subtotal)}
                   </dd>
                 </div>
               </dl>
               <ButtonLink className="mt-6 w-full" href="/checkout" variant="secondary">
                 Continue to checkout
               </ButtonLink>
-              <p className="mt-3 text-xs leading-5 text-muted">
-                Online payment is not available. Orders are saved in this browser.
-              </p>
               <ButtonLink
                 className="mt-3 w-full"
                 href="/shop"
