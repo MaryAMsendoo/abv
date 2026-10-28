@@ -54,7 +54,7 @@ export function AuthForm({ mode }: AuthFormProps) {
 
       setAccount(account);
 
-      // Honour ?returnUrl= if present and on the same origin; fall back to /account
+      // fall back to /account
       const returnUrl = searchParams.get("returnUrl");
       const safeDest =
         returnUrl && returnUrl.startsWith("/") ? returnUrl : "/account";
