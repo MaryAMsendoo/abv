@@ -70,7 +70,13 @@ export function AccountProfilePage() {
         email: res.account.email,
         phone: res.account.phone ?? "",
       });
-      setAccount(res.account);
+      if (account) {
+        setAccount({
+          ...res.account,
+          roles: account.roles,
+          permissions: account.permissions,
+        });
+      }
       setIsEditing(false);
       setMessage("Your profile has been saved.");
     } catch (err) {

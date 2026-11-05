@@ -1,49 +1,101 @@
 "use client";
 
-import { Button } from "@/components/ui/Button";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { useAdminState } from "@/context/AdminState";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ButtonLink } from "@/components/ui/Button";
+import { useAuth } from "@/context/auth-context";
 
-function SkeletonBlock({ className }: { className: string }) {
-  return <div className={`animate-pulse rounded-md bg-border/60 ${className}`} />;
+const dashboardPermissions = [
+  "orders.read",
+  "catalog.manage",
+  "inventory.read",
+  "customers.read",
+];
+
+function requiredPermissions(pathname: string): string[] {
+  if (pathname === "/admin") return dashboardPermissions;
+  if (pathname.startsWith("/admin/products") || pathname.startsWith("/admin/categories")) {
+    return ["catalog.manage"];
+  }
+  if (pathname.startsWith("/admin/inventory")) return ["inventory.read"];
+  if (pathname.startsWith("/admin/orders") || pathname.startsWith("/admin/payments")) {
+    return ["orders.read"];
+  }
+  if (pathname.startsWith("/admin/customers")) return ["customers.read"];
+  if (pathname.startsWith("/admin/roles")) return ["staff.manage"];
+  if (pathname.startsWith("/admin/settings")) return ["delivery_zones.manage"];
+  if (pathname.startsWith("/admin/reports")) return ["orders.read"];
+  return [];
 }
 
-function LoadingState() {
+function AdminMessage({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}) {
   return (
-    <div aria-busy className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
-      <div className="grid gap-3">
-        <SkeletonBlock className="h-3 w-32" />
-        <SkeletonBlock className="h-8 w-56" />
-        <SkeletonBlock className="h-4 w-full max-w-xl" />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((index) => (
-          <SkeletonBlock className="h-28" key={index} />
-        ))}
-      </div>
-      <SkeletonBlock className="h-[22rem] w-full" />
-    </div>
+    <section className="mx-auto grid min-h-64 w-full max-w-2xl content-center justify-items-start gap-4 rounded-lg border border-border bg-white p-6 shadow-sm">
+      <h1 className="text-xl font-semibold text-foreground">{title}</h1>
+      <p className="max-w-prose text-sm leading-6 text-muted">{description}</p>
+      {action}
+    </section>
   );
 }
 
 export function AdminGate({ children }: { children: React.ReactNode }) {
-  const { status } = useAdminState();
+  const pathname = usePathname();
+  const { account, loading } = useAuth();
 
-  if (status === "loading") return <LoadingState />;
-
-  if (status === "error") {
+  if (loading) {
     return (
-      <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-6">
-        <EmptyState
-          action={
-            <Button onClick={() => window.location.reload()} variant="outline">
-              Try again
-            </Button>
-          }
-          description="The management records could not be loaded, so the pages below are unavailable. Reload to fetch them again."
-          title="Store data unavailable"
-        />
+      <div aria-busy className="mx-auto grid w-full max-w-[var(--content-width)] gap-4">
+        <div className="h-8 w-56 animate-pulse rounded-md bg-border/60" />
+        <div className="h-64 animate-pulse rounded-md bg-border/60" />
       </div>
+    );
+  }
+
+  if (!account) {
+    return (
+      <AdminMessage
+        action={<ButtonLink href="/login">Sign in</ButtonLink>}
+        description="Sign in with an authorized staff account to access store administration."
+        title="Staff sign-in required"
+      />
+    );
+  }
+
+  const required = requiredPermissions(pathname);
+  if (
+    required.length === 0 ||
+    !required.some((permission) => account.permissions.includes(permission))
+  ) {
+    return (
+      <AdminMessage
+        description="Your staff account does not have permission to access this section."
+        title="Access restricted"
+      />
+    );
+  }
+
+  if (
+    !pathname.startsWith("/admin/settings") &&
+    !pathname.startsWith("/admin/customers")
+  ) {
+    return (
+      <AdminMessage
+        description="Demo data is disabled. This section will become available when its production API integration is complete."
+        title="Production data is not connected yet"
+        action={
+          <Link className="text-sm font-semibold text-brand-copper underline" href="/admin/settings">
+            Manage live delivery rates
+          </Link>
+        }
+      />
     );
   }
 

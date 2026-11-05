@@ -16,6 +16,7 @@ export type Account = {
   fullName: string;
   phone: string | null;
   roles: string[];
+  permissions: string[];
 };
 
 type AuthContextValue = {

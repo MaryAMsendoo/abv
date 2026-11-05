@@ -5,11 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/shared/Icon";
+import { useAuth } from "@/context/auth-context";
 
 type AdminNavigationItem = {
   href: string;
   label: string;
   icon: IconName;
+  permission: string;
 };
 
 type AdminNavigationGroup = {
@@ -20,89 +22,98 @@ type AdminNavigationGroup = {
 const navigationGroups: AdminNavigationGroup[] = [
   {
     label: "Overview",
-    items: [{ href: "/admin", label: "Dashboard", icon: "grid" }],
+    items: [{ href: "/admin", label: "Dashboard", icon: "grid", permission: "orders.read" }],
   },
   {
     label: "Store management",
     items: [
-      { href: "/admin/products", label: "Products", icon: "package" },
-      { href: "/admin/categories", label: "Categories", icon: "layers" },
-      { href: "/admin/inventory", label: "Inventory", icon: "chart" },
-      { href: "/admin/orders", label: "Orders", icon: "cart" },
-      { href: "/admin/customers", label: "Customers", icon: "users" },
-      { href: "/admin/payments", label: "Payments", icon: "shield" },
+      { href: "/admin/products", label: "Products", icon: "package", permission: "catalog.manage" },
+      { href: "/admin/categories", label: "Categories", icon: "layers", permission: "catalog.manage" },
+      { href: "/admin/inventory", label: "Inventory", icon: "chart", permission: "inventory.read" },
+      { href: "/admin/orders", label: "Orders", icon: "cart", permission: "orders.read" },
+      { href: "/admin/customers", label: "Customers", icon: "users", permission: "customers.read" },
+      { href: "/admin/payments", label: "Payments", icon: "shield", permission: "orders.read" },
     ],
   },
   {
     label: "Marketing",
     items: [
-      { href: "/admin/coupons", label: "Coupons", icon: "tag" },
-      { href: "/admin/promotions", label: "Promotions", icon: "megaphone" },
-      { href: "/admin/reviews", label: "Reviews", icon: "star" },
+      { href: "/admin/coupons", label: "Coupons", icon: "tag", permission: "promotions.manage" },
+      { href: "/admin/promotions", label: "Promotions", icon: "megaphone", permission: "promotions.manage" },
+      { href: "/admin/reviews", label: "Reviews", icon: "star", permission: "reviews.moderate" },
     ],
   },
   {
     label: "Insights & setup",
     items: [
-      { href: "/admin/reports", label: "Reports", icon: "chart" },
-      { href: "/admin/roles", label: "Roles", icon: "users" },
-      { href: "/admin/settings", label: "Settings", icon: "settings" },
+      { href: "/admin/reports", label: "Reports", icon: "chart", permission: "orders.read" },
+      { href: "/admin/roles", label: "Roles", icon: "users", permission: "staff.manage" },
+      { href: "/admin/settings", label: "Settings", icon: "settings", permission: "delivery_zones.manage" },
     ],
   },
 ];
 
 function AdminNavigation({
   pathname,
+  permissions,
   onNavigate,
 }: {
   pathname: string;
+  permissions: string[];
   onNavigate?: () => void;
 }) {
   return (
     <nav aria-label="Admin navigation" className="space-y-6 px-3 py-5">
-      {navigationGroups.map((group) => (
-        <div key={group.label}>
-          <h2 className="mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-white/45">
-            {group.label}
-          </h2>
-          <ul className="grid gap-1">
-            {group.items.map((item) => {
-              const isActive =
-                item.href === "/admin"
-                  ? pathname === item.href
-                  : pathname === item.href || pathname.startsWith(`${item.href}/`);
+      {navigationGroups.map((group) => {
+        const items = group.items.filter((item) => permissions.includes(item.permission));
+        if (items.length === 0) return null;
 
-              return (
-                <li key={item.href}>
-                  <Link
-                    aria-current={isActive ? "page" : undefined}
-                    className={`flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
-                      isActive
-                        ? "bg-white/12 text-white shadow-[inset_3px_0_0_var(--brand-gold)]"
-                        : "text-white/70 hover:bg-white/8 hover:text-white"
-                    }`}
-                    href={item.href}
-                    prefetch={item.href === "/admin" ? undefined : false}
-                    onClick={onNavigate}
-                  >
-                    <Icon className="size-[1.125rem] shrink-0" name={item.icon} />
-                    <span>{item.label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+        return (
+          <div key={group.label}>
+            <h2 className="mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-white/45">
+              {group.label}
+            </h2>
+            <ul className="grid gap-1">
+              {items.map((item) => {
+                const isActive =
+                  item.href === "/admin"
+                    ? pathname === item.href
+                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+
+                return (
+                  <li key={item.href}>
+                    <Link
+                      aria-current={isActive ? "page" : undefined}
+                      className={`flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
+                        isActive
+                          ? "bg-white/12 text-white shadow-[inset_3px_0_0_var(--brand-gold)]"
+                          : "text-white/70 hover:bg-white/8 hover:text-white"
+                      }`}
+                      href={item.href}
+                      prefetch={item.href === "/admin" ? undefined : false}
+                      onClick={onNavigate}
+                    >
+                      <Icon className="size-[1.125rem] shrink-0" name={item.icon} />
+                      <span>{item.label}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
     </nav>
   );
 }
 
 function AdminSidebar({
   pathname,
+  permissions,
   onNavigate,
 }: {
   pathname: string;
+  permissions: string[];
   onNavigate?: () => void;
 }) {
   return (
@@ -127,7 +138,11 @@ function AdminSidebar({
         </p>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <AdminNavigation pathname={pathname} onNavigate={onNavigate} />
+        <AdminNavigation
+          pathname={pathname}
+          permissions={permissions}
+          onNavigate={onNavigate}
+        />
       </div>
       <div className="border-t border-white/10 p-4">
         <Link
@@ -157,7 +172,9 @@ function getCurrentSection(pathname: string) {
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { account, logout } = useAuth();
   const [navigationOpen, setNavigationOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
   const navigationToggleRef = useRef<HTMLButtonElement>(null);
   const mobileNavigationRef = useRef<HTMLElement>(null);
   const wasNavigationOpen = useRef(false);
@@ -206,7 +223,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       </a>
 
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col bg-[#171719] text-white lg:flex">
-        <AdminSidebar pathname={pathname} />
+        <AdminSidebar pathname={pathname} permissions={account?.permissions ?? []} />
       </aside>
 
       <div
@@ -231,7 +248,11 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             id="admin-mobile-navigation"
             ref={mobileNavigationRef}
           >
-            <AdminSidebar pathname={pathname} onNavigate={closeNavigation} />
+            <AdminSidebar
+              pathname={pathname}
+              permissions={account?.permissions ?? []}
+              onNavigate={closeNavigation}
+            />
           </aside>
       </div>
 
@@ -257,18 +278,32 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <span className="hidden rounded-full border border-brand-copper/20 bg-brand-copper/5 px-3 py-1.5 text-xs font-semibold text-brand-copper sm:inline-flex">
-              Prototype · Mock data
-            </span>
-            <span
-              aria-label="Admin demo profile"
-              className="inline-flex size-9 items-center justify-center rounded-full bg-surface text-foreground"
-            >
-              <Icon className="size-[1.125rem]" name="user" />
-            </span>
+            {account && (
+              <>
+                <span className="hidden max-w-48 truncate text-sm font-medium text-foreground sm:inline">
+                  {account.fullName}
+                </span>
+                <button
+                  className="min-h-10 rounded-full border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface"
+                  onClick={async () => {
+                    setLogoutError("");
+                    try {
+                      await logout();
+                      window.location.assign("/login");
+                    } catch {
+                      setLogoutError("Could not sign out. Please try again.");
+                    }
+                  }}
+                  type="button"
+                >
+                  Sign out
+                </button>
+              </>
+            )}
           </div>
         </header>
         <main className="w-full flex-1 p-4 sm:p-6 lg:p-8" id="admin-main-content">
+          {logoutError && <p className="mb-4 text-sm text-danger" role="alert">{logoutError}</p>}
           {children}
         </main>
       </div>

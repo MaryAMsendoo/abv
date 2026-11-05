@@ -1,54 +1,86 @@
 "use client";
 
-import { useParams } from "next/navigation";
-import { ButtonLink } from "@/components/ui/Button";
+import { useEffect, useState } from "react";
+import { Badge } from "@/components/ui/Badge";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { DataTable } from "@/components/admin/ui/DataTable";
-import { DataNotice } from "@/components/admin/ui/DataNotice";
-import { OrderStatusBadge } from "@/components/admin/ui/StatusBadges";
 import { StatCard, StatGrid } from "@/components/admin/ui/StatCard";
-import { useAdminState } from "@/context/AdminState";
-import { formatDate, formatDateTime, formatOrderCount } from "@/data/admin/format";
-import { isRevenueBearing } from "@/data/admin/selectors";
+import { formatDate, formatDateTime } from "@/data/admin/format";
 import { formatNaira } from "@/lib/currency";
+import {
+  fetchAdminCustomer,
+  type AdminCustomerDetail as CustomerRecord,
+} from "@/services/adminCustomersApi";
 
-export function CustomerDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const { customers, orders } = useAdminState();
+export function CustomerDetailPage({ customerId }: { customerId: string }) {
+  const [customer, setCustomer] = useState<CustomerRecord | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
 
-  const customer = customers.find((entry) => entry.id === id);
-  const theirs = orders.filter((order) => order.customerId === id);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    fetchAdminCustomer(customerId)
+      .then((response) => {
+        if (active) setCustomer(response);
+      })
+      .catch((requestError: unknown) => {
+        if (!active) return;
+        setCustomer(null);
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Could not load this customer.",
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-  if (!customer) {
+    return () => {
+      active = false;
+    };
+  }, [customerId, retry]);
+
+  if (loading) {
+    return <p className="py-12 text-center text-sm text-muted" role="status">Loading customer record...</p>;
+  }
+
+  if (error || !customer) {
+    const notFound = error.toLowerCase().includes("customer not found");
     return (
       <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
         <PageHeading eyebrow="Store management" title="Customer" />
         <EmptyState
           action={
-            <ButtonLink href="/admin/customers" variant="outline">
-              Back to customers
-            </ButtonLink>
+            notFound ? (
+              <ButtonLink href="/admin/customers" variant="outline">
+                Back to customers
+              </ButtonLink>
+            ) : (
+              <Button onClick={() => setRetry((current) => current + 1)} variant="outline">
+                Try again
+              </Button>
+            )
           }
-          description="No sample directory entry carries this identifier."
-          title="Customer not found"
+          description={error || "No customer record is available."}
+          title={notFound ? "Customer not found" : "Customer record unavailable"}
         />
       </div>
     );
   }
 
-  const value = theirs
-    .filter((order) => isRevenueBearing(order.status))
-    .reduce((sum, order) => sum + order.total, 0);
-  const delivered = theirs.filter((order) => order.status === "delivered").length;
-
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
-        description={`Sample entry added ${formatDate(customer.joinedAt)}`}
+        description={`Registered ${formatDate(customer.createdAt)}`}
         eyebrow="Store management"
-        title={customer.name}
+        title={customer.fullName}
         action={
           <ButtonLink href="/admin/customers" variant="outline">
             Back to customers
@@ -56,97 +88,132 @@ export function CustomerDetailPage() {
         }
       />
 
-      <DataNotice tone="warning">
-        Every value on this page belongs to an invented sample record used for layout testing. It
-        is not a real person, and nothing is written to storage.
-      </DataNotice>
-
       <StatGrid>
-        <StatCard label="Orders" value={String(theirs.length)} hint={formatOrderCount(theirs.length)} />
-        <StatCard label="Delivered" value={String(delivered)} hint="Completed in the sample records." />
-        <StatCard label="Recorded value" value={formatNaira(value)} hint="Cancelled orders excluded." />
+        <StatCard label="Orders" value={String(customer.orderCount)} hint="All recorded orders." />
         <StatCard
-          label="Average order"
-          value={formatNaira(theirs.length ? Math.round(value / theirs.length) : 0)}
-          hint="Across non-cancelled orders."
+          label="Delivered"
+          value={String(customer.deliveredOrderCount)}
+          hint="Orders marked delivered."
+        />
+        <StatCard
+          label="Collected payments"
+          value={formatNaira(Number(customer.paidTotalKobo) / 100)}
+          hint="Only orders recorded as paid."
+        />
+        <StatCard
+          label="Last order"
+          value={customer.lastOrderAt ? formatDate(customer.lastOrderAt) : "None"}
+          hint="Most recent recorded order date."
         />
       </StatGrid>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <Card>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
-            Contact details
-          </h2>
-          <dl className="mt-4 grid gap-4 text-sm">
-            <div>
-              <dt className="text-muted">Email</dt>
-              <dd className="break-all text-foreground">{customer.email}</dd>
+        <div className="grid content-start gap-6">
+          <Card>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
+                Contact details
+              </h2>
+              <Badge tone={customer.status === "active" ? "success" : "warning"}>
+                {customer.status}
+              </Badge>
             </div>
-            <div>
-              <dt className="text-muted">Phone</dt>
-              <dd className="text-foreground">{customer.phone}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">City</dt>
-              <dd className="text-foreground">{customer.city}</dd>
-            </div>
-            <div>
-              <dt className="text-muted">Account created</dt>
-              <dd className="text-foreground">{formatDateTime(customer.joinedAt)}</dd>
-            </div>
-          </dl>
-          <p className="mt-5 text-xs leading-5 text-muted">
-            The storefront keeps no account records: the profile form and address book are
-            page-local state, so there is nothing to sync this view against.
-          </p>
-        </Card>
+            <dl className="mt-4 grid gap-4 text-sm">
+              <div>
+                <dt className="text-muted">Email</dt>
+                <dd className="break-all text-foreground">{customer.email}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Phone</dt>
+                <dd className="text-foreground">{customer.phone}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Account created</dt>
+                <dd className="text-foreground">{formatDateTime(customer.createdAt)}</dd>
+              </div>
+            </dl>
+          </Card>
 
-        <div>
-          <h2 className="mb-3 text-lg font-semibold text-foreground">Order history</h2>
+          <Card>
+            <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
+              Saved addresses
+            </h2>
+            {customer.addresses.length === 0 ? (
+              <p className="mt-4 text-sm text-muted">No saved addresses.</p>
+            ) : (
+              <ul className="mt-4 grid gap-4">
+                {customer.addresses.map((address) => (
+                  <li className="rounded-md border border-border p-3 text-sm" key={address.id}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-medium text-foreground">{address.recipientName}</p>
+                      {address.isDefault && <Badge tone="brand">Default</Badge>}
+                    </div>
+                    <p className="mt-1 text-muted">{address.recipientPhone}</p>
+                    <p className="mt-2 text-foreground">
+                      {address.street}
+                      {address.apartment ? `, ${address.apartment}` : ""}
+                      {`, ${address.city}, ${address.state}`}
+                      {address.postalCode ? ` ${address.postalCode}` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        <section>
+          <h2 className="mb-3 text-lg font-semibold text-foreground">Recent orders</h2>
           <DataTable
-            caption={`Orders recorded for ${customer.name}`}
+            caption={`Recent orders for ${customer.fullName}`}
             columns={[
               {
                 id: "order",
                 header: "Order",
                 render: (order) => (
-                  <a
-                    className="font-semibold text-foreground underline-offset-4 hover:text-brand-copper hover:underline"
-                    href={`/admin/orders/${order.id}`}
-                  >
-                    {order.orderNumber}
-                  </a>
+                  <span className="font-semibold text-foreground">{order.orderNumber}</span>
                 ),
               },
               {
                 id: "placed",
-                header: "Placed at",
-                render: (order) => (
-                  <span className="text-muted">{formatDateTime(order.createdAt)}</span>
-                ),
+                header: "Placed",
+                hideBelow: "md",
+                render: (order) => formatDateTime(order.createdAt),
               },
               {
                 id: "status",
                 header: "Status",
-                render: (order) => <OrderStatusBadge status={order.status} />,
+                render: (order) => (
+                  <span className="capitalize text-muted">{order.status.replaceAll("_", " ")}</span>
+                ),
+              },
+              {
+                id: "payment",
+                header: "Payment",
+                hideBelow: "lg",
+                render: (order) => (
+                  <span className="capitalize text-muted">
+                    {order.paymentStatus.replaceAll("_", " ")}
+                  </span>
+                ),
               },
               {
                 id: "total",
                 header: "Total",
                 cellClass: "text-right font-semibold tabular-nums",
-                render: (order) => formatNaira(order.total),
+                render: (order) => formatNaira(Number(order.totalKobo) / 100),
               },
             ]}
             emptyState={
               <EmptyState
-                description="This sample entry is not referenced by any order record."
+                description="This account does not have any orders."
                 title="No orders yet"
               />
             }
             rowKey={(order) => order.id}
-            rows={theirs}
+            rows={customer.recentOrders}
           />
-        </div>
+        </section>
       </div>
     </div>
   );
