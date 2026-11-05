@@ -329,9 +329,7 @@ export type CheckoutOrderInput = {
   city: string;
   state: string;
   postalCode?: string;
-  paymentMethod: "paystack" | "bank_transfer" | "cash_on_delivery";
-  paymentReceiptUrl?: string;
-  bankTransferNote?: string;
+  paymentMethod: "paystack" | "cash_on_delivery";
   idempotencyKey?: string;
   items?: Array<{
     productId?: string;
@@ -403,25 +401,6 @@ export async function createCheckoutOrder(
     method: "POST",
     body: JSON.stringify(input),
   });
-  return data;
-}
-
-export async function uploadPaymentReceipt(file: File): Promise<{ url: string; key: string }> {
-  const formData = new FormData();
-  formData.append("receipt", file);
-
-  const response = await fetch("/api/v1/checkout/upload-receipt", {
-    method: "POST",
-    body: formData,
-    credentials: "include",
-  });
-
-  if (!response.ok) {
-    const errorBody = await response.json().catch(() => ({}));
-    throw new Error(errorBody?.error?.message || "Failed to upload payment receipt.");
-  }
-
-  const { data } = (await response.json()) as { data: { url: string; key: string } };
   return data;
 }
 

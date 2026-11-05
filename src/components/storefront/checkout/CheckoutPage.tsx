@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -18,7 +18,6 @@ import {
   createCheckoutOrder,
   fetchDeliveryQuote,
   initializePaystackPayment,
-  uploadPaymentReceipt,
 } from "@/services/storefrontApi";
 
 const NIGERIAN_STATES = [
@@ -66,16 +65,13 @@ export function CheckoutPage() {
   const { account } = useAuth();
   const { cartItems, clearCart, isHydrated } = useStorefrontState();
 
-  const [paymentMethod, setPaymentMethod] = useState<"paystack" | "bank_transfer">("paystack");
+  const [paymentMethod, setPaymentMethod] = useState<
+    "paystack" | "cash_on_delivery"
+  >("paystack");
   const [selectedState, setSelectedState] = useState("Lagos");
   const [city, setCity] = useState("Ikeja");
   const [deliveryFee, setDeliveryFee] = useState(2500);
   const [isQuoting, setIsQuoting] = useState(false);
-
-  // Bank transfer receipt state
-  const [receiptFile, setReceiptFile] = useState<File | null>(null);
-  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
-  const [bankNote, setBankNote] = useState("");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -110,19 +106,6 @@ export function CheckoutPage() {
     };
   }, [selectedState, city]);
 
-  function handleReceiptChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (file.size > 10 * 1024 * 1024) {
-        setErrorMessage("Receipt screenshot must be 10MB or smaller.");
-        return;
-      }
-      setReceiptFile(file);
-      setReceiptPreview(URL.createObjectURL(file));
-      setErrorMessage("");
-    }
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage("");
@@ -150,29 +133,14 @@ export function CheckoutPage() {
       return;
     }
 
-    if (paymentMethod === "bank_transfer" && !receiptFile) {
-      setErrorMessage("Please select and upload a screenshot of your bank transfer receipt.");
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
-      let receiptUrl: string | undefined = undefined;
-
-      // 1. If bank transfer, upload receipt image
-      if (paymentMethod === "bank_transfer" && receiptFile) {
-        const uploadRes = await uploadPaymentReceipt(receiptFile);
-        receiptUrl = uploadRes.url;
-      }
-
-      // 2. Prepare order items
       const items = cartItems.map((item) => ({
         productId: item.productId,
         quantity: item.quantity,
       }));
 
-      // 3. Create order on backend
       const order = await createCheckoutOrder({
         recipientName: fullName,
         recipientEmail: email,
@@ -182,22 +150,16 @@ export function CheckoutPage() {
         city: cityName,
         state: selectedState,
         paymentMethod,
-        paymentReceiptUrl: receiptUrl,
-        bankTransferNote: bankNote || undefined,
         items,
       });
 
-      // Clear local cart
       clearCart();
 
-      // 4. Handle Payment Flow
       if (paymentMethod === "paystack") {
         const callbackUrl = `${window.location.origin}/checkout/verify`;
         const paystackInit = await initializePaystackPayment(order.id, callbackUrl);
-        // Redirect to Paystack secure checkout
         window.location.href = paystackInit.authorizationUrl;
       } else {
-        // Direct bank transfer with receipt
         router.push(`/order-confirmation/${order.id}`);
       }
     } catch (error: any) {
@@ -394,108 +356,37 @@ export function CheckoutPage() {
                   </div>
                 </label>
 
-                {/* Direct Bank Transfer Option */}
+                {/* Cash on delivery option */}
                 <label
                   className={`flex cursor-pointer items-start gap-4 rounded-lg border p-4 transition-all ${
-                    paymentMethod === "bank_transfer"
+                    paymentMethod === "cash_on_delivery"
                       ? "border-brand-copper bg-brand-copper/5 shadow-sm"
                       : "border-border hover:border-brand-copper/50"
                   }`}
                 >
                   <input
-                    checked={paymentMethod === "bank_transfer"}
+                    checked={paymentMethod === "cash_on_delivery"}
                     className="mt-1 size-4 accent-[var(--brand-copper)]"
                     name="paymentMethod"
-                    onChange={() => setPaymentMethod("bank_transfer")}
+                    onChange={() => setPaymentMethod("cash_on_delivery")}
                     type="radio"
-                    value="bank_transfer"
+                    value="cash_on_delivery"
                   />
                   <div className="flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-foreground">
-                        Manual Bank Transfer
+                        Cash on delivery
                       </span>
                       <span className="rounded bg-surface px-2 py-0.5 text-xs font-medium text-foreground">
-                        Upload Receipt
+                        Pay when delivered
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-muted leading-relaxed">
-                      Make a direct transfer to our company bank account and upload a screenshot or photo of your receipt.
+                      Pay the delivery agent in cash when your order arrives.
                     </p>
                   </div>
                 </label>
               </div>
-
-              {/* Bank Transfer Details & Receipt Uploader */}
-              {paymentMethod === "bank_transfer" && (
-                <div className="mt-6 rounded-lg border border-border bg-surface-subtle p-5">
-                  <h3 className="text-sm font-semibold uppercase tracking-wider text-foreground">
-                    Bank Account Details
-                  </h3>
-                  <div className="mt-3 grid gap-2 rounded-md border border-border bg-white p-4 text-sm sm:grid-cols-3">
-                    <div>
-                      <span className="text-xs text-muted block">Bank Name</span>
-                      <span className="font-semibold text-foreground">Guaranty Trust Bank</span>
-                    </div>
-                    <div>
-                      <span className="text-xs text-muted block">Account Number</span>
-                      <span className="font-mono font-bold text-brand-copper text-base">0123456789</span>
-                    </div>
-                    <div>
-                      <span className="text-xs text-muted block">Account Name</span>
-                      <span className="font-semibold text-foreground">Attractions by Vera Ltd</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-5">
-                    <label className="block text-sm font-semibold text-foreground">
-                      Upload Payment Receipt Screenshot <span className="text-danger">*</span>
-                    </label>
-                    <p className="mt-0.5 text-xs text-muted">
-                      Upload the screenshot or receipt confirming your transfer of {formatNaira(total)} (PNG, JPEG, WebP up to 10MB).
-                    </p>
-
-                    <div className="mt-3 flex items-center gap-4">
-                      <label className="cursor-pointer inline-flex items-center justify-center rounded-md border border-border bg-white px-4 py-2.5 text-sm font-medium text-foreground hover:bg-surface shadow-sm transition-colors">
-                        <span>Choose Receipt Image</span>
-                        <input
-                          accept="image/png,image/jpeg,image/webp"
-                          className="hidden"
-                          onChange={handleReceiptChange}
-                          type="file"
-                        />
-                      </label>
-                      {receiptFile && (
-                        <span className="text-xs text-muted truncate max-w-xs">
-                          {receiptFile.name}
-                        </span>
-                      )}
-                    </div>
-
-                    {receiptPreview && (
-                      <div className="mt-4 relative size-32 overflow-hidden rounded-md border border-border bg-white">
-                        <Image
-                          alt="Receipt preview"
-                          className="object-cover"
-                          fill
-                          src={receiptPreview}
-                        />
-                      </div>
-                    )}
-
-                    <div className="mt-4">
-                      <Input
-                        id="checkout-bank-note"
-                        label="Transfer note or sender name (optional)"
-                        name="bankTransferNote"
-                        onChange={(e) => setBankNote(e.target.value)}
-                        placeholder="e.g. Sent from Jane Doe GTB mobile app"
-                        value={bankNote}
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
             </section>
           </div>
 
@@ -596,13 +487,13 @@ export function CheckoutPage() {
                 ? "Processing order..."
                 : paymentMethod === "paystack"
                   ? `Pay ${formatNaira(total)} with Paystack`
-                  : `Submit Order & Receipt (${formatNaira(total)})`}
+                  : `Place order (${formatNaira(total)} due on delivery)`}
             </Button>
 
             <p className="mt-3 text-center text-xs leading-5 text-muted">
               {paymentMethod === "paystack"
                 ? "You will be redirected to Paystack to complete your secure payment."
-                : "Your receipt will be verified by staff before shipping."}
+                : "Pay the order total in cash when your delivery arrives."}
             </p>
           </aside>
         </form>

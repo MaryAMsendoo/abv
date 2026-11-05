@@ -113,9 +113,13 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
             <p className="mt-2 text-sm leading-relaxed text-muted">
               {paymentMethod === "bank_transfer"
                 ? "Your order and transfer receipt have been received. Our team will verify your payment and prepare your items for delivery."
-                : paymentStatus === "paid"
-                  ? "Your Paystack online payment was received and verified. We are preparing your order for shipping."
-                  : "Your order has been placed. We look forward to delivering to you soon."}
+                : paymentMethod === "cash_on_delivery"
+                  ? paymentStatus === "paid"
+                    ? "Your cash payment has been recorded. We are preparing your order for delivery."
+                    : "Your order is confirmed. Please pay the delivery agent in cash when your order arrives."
+                  : paymentStatus === "paid"
+                    ? "Your Paystack online payment was received and verified. We are preparing your order for shipping."
+                    : "Your order has been placed. We look forward to delivering to you soon."}
             </p>
 
             <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-brand-copper/20 pt-5 text-sm sm:grid-cols-4">
