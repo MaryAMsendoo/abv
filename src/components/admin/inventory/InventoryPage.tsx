@@ -1,236 +1,389 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { PageHeading } from "@/components/ui/PageHeading";
-import { Select } from "@/components/ui/Input";
+import { useEffect, useState } from "react";
 import { DataTable } from "@/components/admin/ui/DataTable";
-import { DataNotice } from "@/components/admin/ui/DataNotice";
 import { FilterBar } from "@/components/admin/ui/FilterBar";
 import { StatCard, StatGrid } from "@/components/admin/ui/StatCard";
 import { StockLevelBadge } from "@/components/admin/ui/StatusBadges";
-import { useAdminState } from "@/context/AdminState";
-import { availableStock, stockLevel } from "@/data/admin/selectors";
-import type { AdminStockRecord } from "@/data/admin/types";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Input, Select } from "@/components/ui/Input";
+import { PageHeading } from "@/components/ui/PageHeading";
+import { formatDateTime } from "@/data/admin/format";
+import { useAuth } from "@/context/auth-context";
+import {
+  adjustAdminInventory,
+  fetchAdminInventory,
+  fetchAdminInventoryMovements,
+  type AdminInventoryMovement,
+  type AdminInventoryRecord,
+  type Pagination,
+} from "@/services/adminInventoryApi";
 
-const LEVEL_FILTERS = { all: "All levels", low: "Low stock", out: "Out of stock", healthy: "Healthy" };
+const PAGE_SIZE = 20;
+const HISTORY_PAGE_SIZE = 10;
 
-type LevelKey = keyof typeof LEVEL_FILTERS;
+const LEVEL_FILTERS = {
+  all: "All levels",
+  low: "Low stock",
+  out: "Out of stock",
+  healthy: "Healthy",
+} as const;
+
+type LevelFilter = keyof typeof LEVEL_FILTERS;
 
 export function InventoryPage() {
-  const { products, stock, setStock } = useAdminState();
-  const [term, setTerm] = useState("");
-  const [level, setLevel] = useState<LevelKey>("all");
+  const { account } = useAuth();
+  const canAdjust = account?.permissions.includes("inventory.adjust") ?? false;
+  const [records, setRecords] = useState<AdminInventoryRecord[]>([]);
+  const [summary, setSummary] = useState({
+    unitsAvailable: 0,
+    unitsReserved: 0,
+    lowStock: 0,
+    outOfStock: 0,
+  });
+  const [searchValue, setSearchValue] = useState("");
+  const [search, setSearch] = useState("");
+  const [level, setLevel] = useState<LevelFilter>("all");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState<Pagination>({
+    total: 0,
+    page: 1,
+    limit: PAGE_SIZE,
+    totalPages: 0,
+  });
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [adjustError, setAdjustError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [historyVariantId, setHistoryVariantId] = useState<string | null>(null);
+  const [history, setHistory] = useState<AdminInventoryMovement[]>([]);
+  const [historyPagination, setHistoryPagination] = useState<Pagination | null>(null);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyRetry, setHistoryRetry] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
 
-  const rows = useMemo(() => {
-    const needle = term.trim().toLowerCase();
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setPage(1);
+      setSearch(searchValue.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchValue]);
 
-    return stock
-      .map((record) => ({
-        record,
-        product: products.find((entry) => entry.id === record.productId),
-      }))
-      .filter((row) => row.product)
-      .filter((row) => (level === "all" ? true : stockLevel(row.record) === level))
-      .filter((row) =>
-        needle
-          ? row.product!.name.toLowerCase().includes(needle) ||
-            row.product!.slug.includes(needle) ||
-            row.record.sku.toLowerCase().includes(needle)
-          : true,
-      )
-      .sort((a, b) => availableStock(a.record) - availableStock(b.record));
-  }, [level, products, stock, term]);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
 
-  const counts = stock.reduce(
-    (accumulator, record) => {
-      const found = stockLevel(record);
-      accumulator[found] += 1;
-      accumulator.units += availableStock(record);
-      accumulator.reserved += record.reserved;
-      return accumulator;
-    },
-    { out: 0, low: 0, healthy: 0, units: 0, reserved: 0 } as Record<string, number>,
+    fetchAdminInventory({ search, level, page, limit: PAGE_SIZE })
+      .then((response) => {
+        if (!active) return;
+        setRecords(response.data);
+        setSummary(response.summary);
+        setPagination(response.pagination);
+      })
+      .catch((requestError: unknown) => {
+        if (!active) return;
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Could not load inventory.",
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [search, level, page, retry]);
+
+  useEffect(() => {
+    if (!historyVariantId) return;
+    let active = true;
+    setHistoryLoading(true);
+    setHistoryError("");
+    fetchAdminInventoryMovements({
+      variantId: historyVariantId,
+      page: historyPage,
+      limit: HISTORY_PAGE_SIZE,
+    })
+      .then((response) => {
+        if (!active) return;
+        setHistory(response.data);
+        setHistoryPagination(response.pagination);
+      })
+      .catch((requestError: unknown) => {
+        if (!active) return;
+        setHistoryError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Could not load inventory history.",
+        );
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [historyVariantId, historyPage, historyRetry]);
+
+  async function saveAdjustment(record: AdminInventoryRecord) {
+    const raw = drafts[record.variantId];
+    const note = notes[record.variantId]?.trim() ?? "";
+    if (raw === undefined || !note) return;
+    const onHand = Number(raw);
+    if (!Number.isSafeInteger(onHand) || onHand < record.reserved) return;
+
+    setSavingId(record.variantId);
+    setAdjustError("");
+    try {
+      await adjustAdminInventory({ variantId: record.variantId, onHand, note });
+      setDrafts((current) => {
+        const next = { ...current };
+        delete next[record.variantId];
+        return next;
+      });
+      setNotes((current) => {
+        const next = { ...current };
+        delete next[record.variantId];
+        return next;
+      });
+      setRetry((current) => current + 1);
+      if (historyVariantId === record.variantId) {
+        setHistoryPage(1);
+        setHistoryRetry((current) => current + 1);
+      }
+    } catch (requestError) {
+      setAdjustError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Stock adjustment failed.",
+      );
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  function showHistory(record: AdminInventoryRecord) {
+    setHistoryVariantId((current) =>
+      current === record.variantId ? null : record.variantId,
+    );
+    setHistoryPage(1);
+    setHistory([]);
+    setHistoryPagination(null);
+  }
+
+  const historyRecord = records.find(
+    (record) => record.variantId === historyVariantId,
   );
-
-  function commit(record: AdminStockRecord) {
-    const raw = drafts[record.productId];
-
-    if (raw === undefined) return;
-
-    setStock(record.productId, { onHand: Number(raw) });
-    setDrafts((current) => {
-      const next = { ...current };
-      delete next[record.productId];
-      return next;
-    });
-  }
-
-  function nudge(record: AdminStockRecord, delta: number) {
-    setStock(record.productId, {
-      onHand: Math.max(availableStock(record) + record.reserved + delta, 0),
-    });
-  }
 
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
         eyebrow="Store management"
         title="Inventory"
-        description="Adjust the units held on hand. Availability is on hand minus what current orders reserve."
+        description="Live variant-level stock, order reservations, and audited stock adjustments."
       />
 
-      <DataNotice>
-        Stock lives in the admin records only. The shared product type has no stock field, so
-        storefront carts and checkout do not read these numbers yet.
-      </DataNotice>
-
       <StatGrid>
-        <StatCard label="Units available" value={String(counts.units)} hint="Across every tracked product." />
-        <StatCard label="Units reserved" value={String(counts.reserved)} hint="Held by processing orders." />
-        <StatCard label="Low stock" value={String(counts.low)} hint="At or below the reorder point." />
-        <StatCard label="Out of stock" value={String(counts.out)} hint="Nothing available to sell." />
+        <StatCard label="Units available" value={String(summary.unitsAvailable)} hint="On hand minus order reservations." />
+        <StatCard label="Units reserved" value={String(summary.unitsReserved)} hint="Held by current orders." />
+        <StatCard label="Low stock variants" value={String(summary.lowStock)} hint="At or below their reorder point." />
+        <StatCard label="Out of stock variants" value={String(summary.outOfStock)} hint="Nothing currently available to sell." />
       </StatGrid>
 
       <FilterBar
-        onSearchChange={setTerm}
-        resultLabel={`${rows.length} of ${stock.length} tracked products`}
+        onSearchChange={setSearchValue}
+        resultLabel={`${loading ? "Loading" : records.length} of ${pagination.total} variants`}
         searchId="inventory-search"
-        searchLabel="Search stock"
+        searchLabel="Search inventory"
         searchPlaceholder="Product or SKU"
-        searchValue={term}
+        searchValue={searchValue}
       >
         <Select
           id="level-filter"
           label="Stock level"
-          onChange={(event) => setLevel(event.target.value as LevelKey)}
+          onChange={(event) => {
+            setPage(1);
+            setLevel(event.target.value as LevelFilter);
+          }}
           value={level}
         >
-          {(Object.keys(LEVEL_FILTERS) as LevelKey[]).map((key) => (
-            <option key={key} value={key}>
-              {LEVEL_FILTERS[key]}
-            </option>
+          {(Object.keys(LEVEL_FILTERS) as LevelFilter[]).map((key) => (
+            <option key={key} value={key}>{LEVEL_FILTERS[key]}</option>
           ))}
         </Select>
       </FilterBar>
 
-      <DataTable
-        caption="Stock levels tracked in the admin records"
-        columns={[
-          {
-            id: "product",
-            header: "Product",
-            render: ({ record, product }) => (
-              <div className="min-w-0">
-                <a
-                  className="font-semibold text-foreground underline-offset-4 hover:text-brand-copper hover:underline"
-                  href={`/admin/products/${record.productId}`}
-                >
-                  {product!.name}
-                </a>
-                <p className="text-xs text-muted">{record.sku}</p>
-              </div>
-            ),
-          },
-          {
-            id: "onHand",
-            header: "On hand",
-            cellClass: "tabular-nums",
-            render: ({ record }) => record.onHand,
-          },
-          {
-            hideBelow: "sm",
-            id: "reserved",
-            header: "Reserved",
-            cellClass: "tabular-nums",
-            render: ({ record }) => record.reserved,
-          },
-          {
-            id: "available",
-            header: "Available",
-            cellClass: "font-semibold tabular-nums",
-            render: ({ record }) => availableStock(record),
-          },
-          {
-            hideBelow: "md",
-            id: "reorder",
-            header: "Reorder point",
-            cellClass: "tabular-nums",
-            render: ({ record }) => record.reorderPoint,
-          },
-          {
-            id: "level",
-            header: "Stock level",
-            render: ({ record }) => <StockLevelBadge level={stockLevel(record)} />,
-          },
-          {
-            id: "adjust",
-            header: "Adjust on hand",
-            render: ({ record, product }) => {
-              const draft = drafts[record.productId] ?? String(record.onHand);
-              const dirty = drafts[record.productId] !== undefined;
-              const valid = Number.isInteger(Number(draft)) && Number(draft) >= 0;
+      {adjustError && (
+        <p className="rounded-md border border-danger/30 bg-danger/5 p-3 text-sm text-danger" role="alert">
+          {adjustError}
+        </p>
+      )}
 
-              return (
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    aria-label={`Take one unit off ${product!.name}`}
-                    className="size-9 rounded-md border border-border text-sm font-semibold text-foreground hover:bg-surface"
-                    onClick={() => nudge(record, -1)}
-                    type="button"
-                  >
-                    −
-                  </button>
-                  <label className="sr-only" htmlFor={`adjust-${record.productId}`}>
-                    Units on hand for {product!.name}
-                  </label>
-                  <input
-                    aria-label={`Units on hand for ${product!.name}`}
-                    className={`h-9 w-20 rounded-md border bg-surface px-2 text-sm tabular-nums focus:border-brand-copper focus:bg-white ${
-                      valid ? "border-border" : "border-danger"
-                    }`}
-                    id={`adjust-${record.productId}`}
-                    min="0"
-                    onChange={(event) =>
-                      setDrafts((current) => ({
+      {error ? (
+        <EmptyState
+          action={<Button onClick={() => setRetry((current) => current + 1)} variant="outline">Try again</Button>}
+          description={error}
+          title="Inventory unavailable"
+        />
+      ) : loading ? (
+        <p aria-live="polite" className="py-8 text-center text-sm text-muted" role="status">
+          Loading inventory...
+        </p>
+      ) : (
+        <>
+          <DataTable
+            caption="Live variant inventory, reservations, and adjustment controls"
+            columns={[
+              {
+                id: "product",
+                header: "Product / variant",
+                render: (record) => (
+                  <div className="min-w-0">
+                    <p className="font-semibold text-foreground">{record.productName}</p>
+                    <p className="text-xs text-muted">{record.sku}</p>
+                    {record.options && <p className="text-xs text-muted">{record.options}</p>}
+                  </div>
+                ),
+              },
+              { id: "onHand", header: "On hand", cellClass: "tabular-nums", render: (record) => record.onHand },
+              { id: "reserved", header: "Reserved", hideBelow: "sm", cellClass: "tabular-nums", render: (record) => record.reserved },
+              { id: "available", header: "Available", cellClass: "font-semibold tabular-nums", render: (record) => record.available },
+              { id: "reorder", header: "Reorder point", hideBelow: "md", cellClass: "tabular-nums", render: (record) => record.reorderPoint },
+              { id: "level", header: "Stock level", render: (record) => <StockLevelBadge level={record.level} /> },
+              {
+                id: "adjust",
+                header: canAdjust ? "Set on hand" : "Adjustment",
+                render: (record) => canAdjust ? (
+                  <div className="grid min-w-48 gap-2">
+                    <Input
+                      aria-label={`Set on-hand stock for ${record.productName} (${record.sku})`}
+                      className="min-h-9 px-2 py-1"
+                      id={`stock-${record.variantId}`}
+                      label={`Units for ${record.sku}`}
+                      min={record.reserved}
+                      onChange={(event) => setDrafts((current) => ({
                         ...current,
-                        [record.productId]: event.target.value,
-                      }))
-                    }
-                    type="number"
-                    value={draft}
-                  />
-                  <button
-                    aria-label={`Add one unit to ${product!.name}`}
-                    className="size-9 rounded-md border border-border text-sm font-semibold text-foreground hover:bg-surface"
-                    onClick={() => nudge(record, 1)}
-                    type="button"
+                        [record.variantId]: event.target.value,
+                      }))}
+                      type="number"
+                      value={drafts[record.variantId] ?? String(record.onHand)}
+                    />
+                    <input
+                      aria-label={`Adjustment reason for ${record.sku}`}
+                      className="min-h-9 rounded-md border border-border bg-surface px-2 text-xs"
+                      maxLength={500}
+                      onChange={(event) => setNotes((current) => ({
+                        ...current,
+                        [record.variantId]: event.target.value,
+                      }))}
+                      placeholder="Reason for adjustment"
+                      value={notes[record.variantId] ?? ""}
+                    />
+                    <Button
+                      className="min-h-9 px-3 py-1 text-xs"
+                      disabled={
+                        savingId === record.variantId ||
+                        drafts[record.variantId] === undefined ||
+                        Number(drafts[record.variantId]) === record.onHand ||
+                        !notes[record.variantId]?.trim() ||
+                        !Number.isSafeInteger(Number(drafts[record.variantId])) ||
+                        Number(drafts[record.variantId]) < record.reserved
+                      }
+                      onClick={() => void saveAdjustment(record)}
+                      variant="outline"
+                    >
+                      {savingId === record.variantId ? "Saving..." : "Save adjustment"}
+                    </Button>
+                  </div>
+                ) : <span className="text-sm text-muted">Read only</span>,
+              },
+              {
+                id: "history",
+                header: "History",
+                render: (record) => (
+                  <Button
+                    className="min-h-9 px-3 py-1 text-xs"
+                    onClick={() => showHistory(record)}
+                    variant="outline"
                   >
-                    +
-                  </button>
-                  <button
-                    className="min-h-9 rounded-md border border-foreground px-3 text-xs font-semibold text-foreground hover:bg-surface disabled:opacity-40"
-                    disabled={!dirty || !valid}
-                    onClick={() => commit(record)}
-                    type="button"
-                  >
-                    Update
-                  </button>
-                </div>
-              );
-            },
-          },
-        ]}
-        emptyState={
-          <EmptyState
-            description="No tracked product matches this search and stock level together."
-            title="No stock matches those filters"
+                    {historyVariantId === record.variantId ? "Hide" : "View"}
+                  </Button>
+                ),
+              },
+            ]}
+            emptyState={
+              <EmptyState
+                description="No inventory variant matches the current search and stock-level filter."
+                title="No inventory found"
+              />
+            }
+            rowKey={(record) => record.variantId}
+            rows={records}
           />
-        }
-        rowKey={({ record }) => record.productId}
-        rows={rows}
-      />
+
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-sm text-muted">
+              Page {page} of {Math.max(pagination.totalPages, 1)}
+            </p>
+            <div className="flex gap-2">
+              <Button disabled={page <= 1} onClick={() => setPage((current) => current - 1)} variant="outline">Previous</Button>
+              <Button disabled={page >= pagination.totalPages} onClick={() => setPage((current) => current + 1)} variant="outline">Next</Button>
+            </div>
+          </div>
+
+          {historyVariantId && (
+            <section className="grid gap-4 rounded-lg border border-border bg-white p-5 shadow-[var(--shadow-card)]">
+              <div>
+                <h2 className="text-lg font-semibold text-foreground">Stock movement history</h2>
+                {historyRecord && <p className="text-sm text-muted">{historyRecord.productName} · {historyRecord.sku}</p>}
+              </div>
+              {historyError ? (
+                <div className="grid gap-3 text-sm text-danger" role="alert">
+                  <p>{historyError}</p>
+                  <Button onClick={() => setHistoryRetry((current) => current + 1)} variant="outline">Retry history</Button>
+                </div>
+              ) : historyLoading ? (
+                <p className="text-sm text-muted" role="status">Loading movement history...</p>
+              ) : history.length === 0 ? (
+                <p className="text-sm text-muted">No stock movements have been recorded.</p>
+              ) : (
+                <DataTable
+                  caption="Inventory movement history"
+                  columns={[
+                    { id: "date", header: "Date", render: (movement) => formatDateTime(movement.createdAt) },
+                    { id: "type", header: "Type", render: (movement) => <span className="capitalize">{movement.type.replaceAll("_", " ")}</span> },
+                    { id: "delta", header: "On-hand change", cellClass: "tabular-nums", render: (movement) => movement.onHandDelta > 0 ? `+${movement.onHandDelta}` : String(movement.onHandDelta) },
+                    { id: "reservedDelta", header: "Reserved change", cellClass: "tabular-nums", render: (movement) => movement.reservedDelta > 0 ? `+${movement.reservedDelta}` : String(movement.reservedDelta) },
+                    { id: "actor", header: "Changed by", render: (movement) => movement.actorName ?? "Former staff account" },
+                    { id: "note", header: "Reason", render: (movement) => movement.note ?? "—" },
+                  ]}
+                  rowKey={(movement) => movement.id}
+                  rows={history}
+                />
+              )}
+              {historyPagination && historyPagination.totalPages > 1 && (
+                <div className="flex items-center justify-between gap-4">
+                  <p className="text-sm text-muted">Page {historyPage} of {historyPagination.totalPages}</p>
+                  <div className="flex gap-2">
+                    <Button disabled={historyPage <= 1} onClick={() => setHistoryPage((current) => current - 1)} variant="outline">Previous</Button>
+                    <Button disabled={historyPage >= historyPagination.totalPages} onClick={() => setHistoryPage((current) => current + 1)} variant="outline">Next</Button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 }
