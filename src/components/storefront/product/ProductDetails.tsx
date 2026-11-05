@@ -9,6 +9,7 @@ import { useStorefrontState } from "@/context/StorefrontState";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { formatNaira } from "@/lib/currency";
+import { ProductReviews } from "@/components/storefront/product/ProductReviews";
 import type { PublicProductDetail } from "@/services/storefrontApi";
 import type { Product } from "@/types/product";
 
@@ -205,6 +206,15 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
             >
               {name}
             </h1>
+            <a className="mt-2 inline-flex items-center gap-2 text-sm text-muted hover:text-brand-copper" href="#reviews">
+              {((detail?.rating ?? product!.rating) > 0) && (
+                <span aria-label={`${detail?.rating ?? product!.rating} out of 5 stars`} className="text-amber-700">
+                  ★ {Number(detail?.rating ?? product!.rating).toFixed(1)}
+                </span>
+              )}
+              {detail?.reviewCount ?? product!.reviewCount}{" "}
+              {(detail?.reviewCount ?? product!.reviewCount) === 1 ? "review" : "reviews"}
+            </a>
 
             <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="text-lg font-semibold text-brand-copper">
@@ -385,8 +395,12 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
           </section>
         </div>
 
-        <div className="sr-only" id="reviews">
-          Product ratings and review counts.
+        <div className="mt-14 border-t border-border pt-10">
+          <ProductReviews
+            productId={productId}
+            rating={detail?.rating ?? product!.rating}
+            reviewCount={detail?.reviewCount ?? product!.reviewCount}
+          />
         </div>
       </div>
     </main>

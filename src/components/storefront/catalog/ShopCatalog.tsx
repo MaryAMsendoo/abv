@@ -35,6 +35,8 @@ function apiToProduct(p: {
   startingPriceNaira: number;
   primaryImage: { url: string; altText: string } | null;
   category: { id: string; name: string; slug: string };
+  rating: number;
+  reviewCount: number;
   isFeatured: boolean;
   isNew: boolean;
 }): Product {
@@ -47,8 +49,8 @@ function apiToProduct(p: {
     price: p.startingPriceNaira,
     image: p.primaryImage?.url ?? "/assets/abv-logo.png",
     imageAlt: p.primaryImage?.altText ?? p.name,
-    rating: 5,
-    reviewCount: 0,
+    rating: p.rating,
+    reviewCount: p.reviewCount,
     featured: p.isFeatured,
     isNew: p.isNew,
   };

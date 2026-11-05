@@ -22,6 +22,7 @@ function requiredPermissions(pathname: string): string[] {
     return ["orders.read"];
   }
   if (pathname.startsWith("/admin/customers")) return ["customers.read"];
+  if (pathname.startsWith("/admin/reviews")) return ["reviews.manage"];
   if (pathname.startsWith("/admin/roles")) return ["staff.manage"];
   if (pathname.startsWith("/admin/settings")) return ["delivery_zones.manage"];
   if (pathname.startsWith("/admin/reports")) return ["orders.read"];
@@ -85,6 +86,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
   if (
     !pathname.startsWith("/admin/settings") &&
     !pathname.startsWith("/admin/customers") &&
+    !pathname.startsWith("/admin/reviews") &&
     !pathname.startsWith("/admin/inventory") &&
     !pathname.startsWith("/admin/orders") &&
     !/^\/admin\/products\/[^/]+$/.test(pathname)

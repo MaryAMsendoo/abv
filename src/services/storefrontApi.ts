@@ -29,6 +29,8 @@ export type PublicProductSummary = {
     name: string;
     slug: string;
   };
+  rating: number;
+  reviewCount: number;
   startingPriceNaira: number;
 };
 
@@ -67,6 +69,8 @@ export type PublicProductDetail = {
     name: string;
     slug: string;
   };
+  rating: number;
+  reviewCount: number;
 };
 
 export type BackendAddress = {

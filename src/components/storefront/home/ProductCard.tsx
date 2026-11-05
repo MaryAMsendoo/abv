@@ -89,16 +89,20 @@ export function ProductCard({ product }: ProductCardProps) {
             </span>
           )}
         </div>
-        <p
-          aria-label={`${product.rating} out of 5 stars, ${product.reviewCount} reviews`}
-          className="mt-1.5 flex items-center gap-1 text-xs"
-        >
-          <span aria-hidden="true" className="tracking-[0.12em] text-[#f49a24]">
-            {"★".repeat(fullStars)}
-            <span className="text-border">{"★".repeat(5 - fullStars)}</span>
-          </span>
-          <span className="text-muted">({product.reviewCount})</span>
-        </p>
+        {product.reviewCount > 0 ? (
+          <p
+            aria-label={`${product.rating} out of 5 stars, ${product.reviewCount} reviews`}
+            className="mt-1.5 flex items-center gap-1 text-xs"
+          >
+            <span aria-hidden="true" className="tracking-[0.12em] text-[#f49a24]">
+              {"★".repeat(fullStars)}
+              <span className="text-border">{"★".repeat(5 - fullStars)}</span>
+            </span>
+            <span className="text-muted">({product.reviewCount})</span>
+          </p>
+        ) : (
+          <p className="mt-1.5 text-xs text-muted">No reviews yet</p>
+        )}
       </div>
     </article>
   );

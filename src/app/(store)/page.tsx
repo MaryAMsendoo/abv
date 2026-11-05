@@ -31,7 +31,7 @@ function apiToProduct(p: {
     price: p.startingPriceNaira,
     image: p.primaryImage?.url ?? "/assets/abv-logo.png",
     imageAlt: p.primaryImage?.altText ?? p.name,
-    rating: 5,
+    rating: 0,
     reviewCount: 0,
     featured: p.isFeatured,
     isNew: p.isNew,
