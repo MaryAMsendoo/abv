@@ -1,87 +1,44 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AccountNavigation } from "@/components/storefront/account/AccountNavigation";
 import { OrderCard } from "@/components/storefront/account/OrderCard";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { useAuth } from "@/context/auth-context";
-import { useStorefrontState } from "@/context/StorefrontState";
 import { fetchCustomerOrders, type CustomerOrder } from "@/services/storefrontApi";
-import type { MockOrder } from "@/types/order";
-
-function mapCustomerOrderToMock(order: CustomerOrder): MockOrder {
-  return {
-    id: order.id,
-    orderNumber: order.orderNumber,
-    createdAt: order.createdAt,
-    customer: {
-      fullName: order.recipientNameSnapshot,
-      email: order.recipientEmailSnapshot ?? "",
-      phone: order.recipientPhoneSnapshot,
-      streetAddress: order.streetSnapshot,
-      apartment: order.apartmentSnapshot ?? undefined,
-      city: order.citySnapshot,
-    },
-    paymentMethod: order.paymentMethod as MockOrder["paymentMethod"],
-    paymentStatus: order.paymentStatus as MockOrder["paymentStatus"],
-    paymentReceiptUrl: order.paymentReceiptUrl,
-    paystackReference: order.paystackReference,
-    status: order.status as MockOrder["status"],
-    subtotal: order.subtotalKobo / 100,
-    deliveryFee: order.deliveryFeeKobo / 100,
-    total: order.totalKobo / 100,
-    items: order.items.map((item) => ({
-      key: item.id,
-      productId: item.productId ?? item.id,
-      quantity: item.quantity,
-      variants: item.selectedOptionsSnapshot ?? {},
-      name: item.productNameSnapshot,
-      slug: (item.productId ?? item.id).toLowerCase(),
-      image: "/brand/logo.svg",
-      imageAlt: item.productNameSnapshot,
-      unitPrice: item.unitPriceKobo / 100,
-    })),
-  };
-}
 
 export function OrderHistoryPage() {
   const { account } = useAuth();
-  const { isHydrated, orders: localOrders } = useStorefrontState();
-  const [liveOrders, setLiveOrders] = useState<CustomerOrder[] | null>(null);
+  const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
-  async function loadOrders() {
+  const loadOrders = useCallback(async () => {
     if (!account) {
+      setOrders([]);
       setIsLoading(false);
       return;
     }
 
+    setIsLoading(true);
+    setLoadError("");
     try {
-      const data = await fetchCustomerOrders();
-      setLiveOrders(data);
-    } catch {
-      // Fallback to local
+      setOrders(await fetchCustomerOrders());
+    } catch (error) {
+      setLoadError(
+        error instanceof Error ? error.message : "We could not load your orders.",
+      );
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [account]);
 
   useEffect(() => {
     void loadOrders();
-  }, [account]);
-
-  const displayOrders = useMemo(() => {
-    if (liveOrders && liveOrders.length > 0) {
-      return liveOrders.map(mapCustomerOrderToMock);
-    }
-    return [...localOrders].sort(
-      (first, second) =>
-        new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime(),
-    );
-  }, [liveOrders, localOrders]);
+  }, [loadOrders]);
 
   return (
     <main className="flex-1 py-8 sm:py-12" id="main-content">
@@ -91,18 +48,24 @@ export function OrderHistoryPage() {
           eyebrow="Customer account"
           title="Order history"
         />
-
         <div className="mt-6">
           <AccountNavigation currentPath="/account/orders" />
         </div>
 
-        {isLoading || !isHydrated ? (
+        {isLoading ? (
           <p aria-busy="true" className="mt-8 text-sm text-muted">
             Loading your orders…
           </p>
-        ) : displayOrders.length > 0 ? (
+        ) : loadError ? (
+          <div className="mt-6 rounded-lg border border-danger/30 bg-danger/5 p-5" role="alert">
+            <p className="text-sm text-danger">{loadError}</p>
+            <Button className="mt-4" onClick={() => void loadOrders()} variant="secondary">
+              Try again
+            </Button>
+          </div>
+        ) : orders.length > 0 ? (
           <ul className="mt-6 grid gap-4">
-            {displayOrders.map((order) => (
+            {orders.map((order) => (
               <OrderCard key={order.id} onOrderUpdated={loadOrders} order={order} />
             ))}
           </ul>

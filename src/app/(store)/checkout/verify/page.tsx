@@ -14,6 +14,7 @@ function VerifyContent() {
   const [errorMessage, setErrorMessage] = useState("");
 
   const reference = searchParams.get("reference") || searchParams.get("trxref");
+  const orderId = searchParams.get("orderId");
 
   useEffect(() => {
     if (!reference) {
@@ -26,7 +27,7 @@ function VerifyContent() {
 
     async function verify() {
       try {
-        const result = await verifyPaystackPayment(reference as string);
+        const result = await verifyPaystackPayment(reference as string, orderId ?? undefined);
         if (!isMounted) return;
 
         if (result.verified && result.order) {
@@ -36,10 +37,12 @@ function VerifyContent() {
           setStatus("error");
           setErrorMessage("Payment verification was not successful. Please check your bank or contact support.");
         }
-      } catch (err: any) {
+      } catch (error) {
         if (!isMounted) return;
         setStatus("error");
-        setErrorMessage(err.message || "Failed to verify transaction.");
+        setErrorMessage(
+          error instanceof Error ? error.message : "Failed to verify transaction.",
+        );
       }
     }
 
@@ -48,7 +51,7 @@ function VerifyContent() {
     return () => {
       isMounted = false;
     };
-  }, [reference, router]);
+  }, [orderId, reference, router]);
 
   if (status === "loading") {
     return (
@@ -68,8 +71,15 @@ function VerifyContent() {
         <h2 className="text-lg font-semibold text-danger">Payment Verification Failed</h2>
         <p className="mt-2 text-sm text-foreground/80">{errorMessage}</p>
         <div className="mt-6 flex justify-center gap-3">
-          <ButtonLink href="/checkout" variant="secondary">
-            Return to checkout
+          <ButtonLink
+            href={
+              orderId
+                ? `/order-confirmation/${encodeURIComponent(orderId)}`
+                : "/account/orders"
+            }
+            variant="secondary"
+          >
+            View order status
           </ButtonLink>
           <ButtonLink href="/shop" variant="outline">
             Browse shop

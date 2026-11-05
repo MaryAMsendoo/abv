@@ -1,64 +1,50 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
 import { useState } from "react";
-import { useStorefrontState } from "@/context/StorefrontState";
 import { formatNaira } from "@/lib/currency";
-import type { MockOrder, OrderStatus } from "@/types/order";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { cancelCustomerOrder } from "@/services/storefrontApi";
+import { cancelCustomerOrder, type CustomerOrder } from "@/services/storefrontApi";
 
 type OrderCardProps = {
-  order: MockOrder;
+  order: CustomerOrder;
   onOrderUpdated?: () => void;
 };
 
-const statusLabels: Record<OrderStatus, string> = {
+const statusLabels: Record<CustomerOrder["status"], string> = {
   pending: "Pending",
   accepted: "Accepted",
-  processing: "Processing",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
   on_transit: "On Transit",
   delivered: "Delivered",
-  cancelled: "Cancelled",
-  rejected: "Rejected",
-};
-
-const statusTones: Record<OrderStatus, "warning" | "success" | "danger"> = {
-  pending: "warning",
-  accepted: "warning",
-  processing: "warning",
-  on_transit: "warning",
-  delivered: "success",
-  cancelled: "danger",
-  rejected: "danger",
 };
 
 export function OrderCard({ order, onOrderUpdated }: OrderCardProps) {
-  const { updateOrderStatus } = useStorefrontState();
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
-  const firstItem = order.items[0];
+  const [actionError, setActionError] = useState("");
   const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const isPending = order.status === "pending";
 
   async function cancelOrder() {
     setIsCancelling(true);
+    setActionError("");
     try {
       await cancelCustomerOrder(order.id);
-    } catch {
-      updateOrderStatus(order.id, "cancelled");
-    } finally {
-      setIsCancelling(false);
       setConfirmingCancel(false);
       onOrderUpdated?.();
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "We could not cancel this order.",
+      );
+    } finally {
+      setIsCancelling(false);
     }
   }
 
-  const isPending = order.status === "pending" || order.status === "processing";
-
   return (
-    <li className="rounded-lg border border-border bg-white p-4 sm:p-5 shadow-sm">
+    <li className="rounded-lg border border-border bg-white p-4 shadow-sm sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div>
           <p className="text-sm font-semibold text-foreground">
@@ -77,44 +63,46 @@ export function OrderCard({ order, onOrderUpdated }: OrderCardProps) {
             <Badge tone="success">Paid</Badge>
           ) : order.paymentStatus === "pending_verification" ? (
             <Badge tone="warning">Pending Verification</Badge>
-          ) : null}
-          <Badge tone={statusTones[order.status] ?? "warning"}>
-            {statusLabels[order.status] ?? order.status}
+          ) : (
+            <Badge tone="danger">{order.paymentStatus.replaceAll("_", " ")}</Badge>
+          )}
+          <Badge
+            tone={
+              order.status === "delivered"
+                ? "success"
+                : order.status === "cancelled" || order.status === "rejected"
+                  ? "danger"
+                  : "warning"
+            }
+          >
+            {statusLabels[order.status]}
           </Badge>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 py-4">
-        {firstItem && (
-          <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-surface border border-border">
-            <Image
-              alt={firstItem.imageAlt || firstItem.name}
-              className="object-contain p-1"
-              fill
-              sizes="64px"
-              src={firstItem.image || "/brand/logo.svg"}
-            />
-          </div>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-foreground">
-            {firstItem ? firstItem.name : "Fashion item"}
-          </p>
+      <div className="py-4">
+        <p className="text-sm font-medium text-foreground">
+          {order.items[0]?.productNameSnapshot ?? "Order items"}
+        </p>
+        {order.items.length > 1 && (
           <p className="mt-0.5 text-xs text-muted">
-            {itemCount} {itemCount === 1 ? "item" : "items"} · Total:{" "}
-            <span className="font-semibold text-foreground">
-              {formatNaira(order.total)}
-            </span>
+            and {order.items.length - 1} more product{order.items.length === 2 ? "" : "s"}
           </p>
-          {order.paymentMethod === "bank_transfer" && (
-            <p className="mt-1 text-xs text-muted">
-              Payment: Direct Bank Transfer {order.paymentReceiptUrl ? "(Receipt uploaded)" : ""}
-            </p>
-          )}
-          {order.paymentMethod === "paystack" && (
-            <p className="mt-1 text-xs text-muted">Payment: Paystack (Online)</p>
-          )}
-        </div>
+        )}
+        <p className="mt-1 text-xs text-muted">
+          {itemCount} {itemCount === 1 ? "item" : "items"} · Total:{" "}
+          <span className="font-semibold text-foreground">
+            {formatNaira(order.totalKobo / 100)}
+          </span>
+        </p>
+        <p className="mt-1 text-xs text-muted">
+          Payment:{" "}
+          {order.paymentMethod === "paystack"
+            ? "Paystack"
+            : order.paymentMethod === "cash_on_delivery"
+              ? "Cash on delivery"
+              : "Legacy bank transfer"}
+        </p>
       </div>
 
       {confirmingCancel && (
@@ -127,6 +115,9 @@ export function OrderCard({ order, onOrderUpdated }: OrderCardProps) {
           <p className="mt-1 text-muted">
             This action cannot be undone. Once cancelled, reserved items are released.
           </p>
+          {actionError && (
+            <p className="mt-2 text-danger" role="alert">{actionError}</p>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             <Button
               className="!min-h-9 !px-3 !text-xs"

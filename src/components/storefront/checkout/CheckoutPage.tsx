@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -11,13 +11,14 @@ import { Input, Select } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { useAuth } from "@/context/auth-context";
 import { useStorefrontState } from "@/context/StorefrontState";
-import { products } from "@/data/products";
 import { formatNaira } from "@/lib/currency";
-import { calculateSubtotal } from "@/lib/order-pricing";
 import {
   createCheckoutOrder,
+  fetchCustomerCart,
   fetchDeliveryQuote,
   initializePaystackPayment,
+  setCustomerCartItem,
+  type BackendCart,
 } from "@/services/storefrontApi";
 
 const NIGERIAN_STATES = [
@@ -68,37 +69,102 @@ export function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<
     "paystack" | "cash_on_delivery"
   >("paystack");
-  const [selectedState, setSelectedState] = useState("Lagos");
-  const [city, setCity] = useState("Ikeja");
-  const [deliveryFee, setDeliveryFee] = useState(0);
-  const [isQuoting, setIsQuoting] = useState(true);
-  const [quotedState, setQuotedState] = useState("");
+  const [selectedState, setSelectedState] = useState("");
+  const [city, setCity] = useState("");
+  const [deliveryFeeKobo, setDeliveryFeeKobo] = useState(0);
+  const [isQuoting, setIsQuoting] = useState(false);
+  const [quotedAddress, setQuotedAddress] = useState("");
   const [deliveryQuoteError, setDeliveryQuoteError] = useState("");
 
+  const [checkoutCart, setCheckoutCart] = useState<BackendCart | null>(null);
+  const [isLoadingCart, setIsLoadingCart] = useState(true);
+  const [cartError, setCartError] = useState("");
+  const [cartReloadKey, setCartReloadKey] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
-  const subtotal = calculateSubtotal(cartItems);
-  const total = subtotal + deliveryFee;
+  const subtotalKobo = Number(checkoutCart?.subtotalKobo ?? 0);
+  const totalKobo = subtotalKobo + deliveryFeeKobo;
+  const deliveryFee = deliveryFeeKobo / 100;
+  const subtotal = subtotalKobo / 100;
+  const total = totalKobo / 100;
 
-  // Fetch delivery quote when state or city changes
+  useEffect(() => {
+    let active = true;
+
+    async function loadCart() {
+      if (!isHydrated) return;
+      if (!account) {
+        setCheckoutCart(null);
+        setIsLoadingCart(false);
+        return;
+      }
+
+      setIsLoadingCart(true);
+      setCartError("");
+      try {
+        let cart = await fetchCustomerCart();
+        const backendVariantIds = new Set(cart.items.map((item) => item.variantId));
+        const legacyVariantId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        const localItemsToSync = cartItems.filter(
+          (item) =>
+            legacyVariantId.test(item.productId) &&
+            !backendVariantIds.has(item.productId),
+        );
+
+        await Promise.all(
+          localItemsToSync.map((item) =>
+            setCustomerCartItem(item.productId, item.quantity),
+          ),
+        );
+        if (localItemsToSync.length > 0) {
+          cart = await fetchCustomerCart();
+        }
+
+        if (active) setCheckoutCart(cart);
+      } catch (error) {
+        if (active) {
+          setCartError(
+            error instanceof Error
+              ? error.message
+              : "We could not load your live cart. Please try again.",
+          );
+        }
+      } finally {
+        if (active) setIsLoadingCart(false);
+      }
+    }
+
+    void loadCart();
+    return () => {
+      active = false;
+    };
+  }, [account, cartItems, cartReloadKey, isHydrated]);
+
   useEffect(() => {
     let active = true;
     async function updateQuote() {
-      if (!selectedState) return;
+      if (!selectedState) {
+        setDeliveryFeeKobo(0);
+        setQuotedAddress("");
+        setDeliveryQuoteError("");
+        setIsQuoting(false);
+        return;
+      }
       setIsQuoting(true);
-      setQuotedState("");
+      setQuotedAddress("");
       setDeliveryQuoteError("");
       try {
         const quote = await fetchDeliveryQuote(selectedState, city);
         if (active) {
-          setDeliveryFee(quote.feeNaira);
-          setQuotedState(selectedState);
+          setDeliveryFeeKobo(quote.feeKobo);
+          setQuotedAddress(`${selectedState}\n${city.trim()}`);
         }
       } catch (error) {
         if (active) {
-          setDeliveryFee(0);
-          setQuotedState("");
+          setDeliveryFeeKobo(0);
+          setQuotedAddress("");
           setDeliveryQuoteError(
             error instanceof Error
               ? error.message
@@ -121,12 +187,12 @@ export function CheckoutPage() {
     event.preventDefault();
     setErrorMessage("");
 
-    if (!account) {
-      setErrorMessage("Please sign in or create an account to proceed with checkout.");
+    if (!account || !checkoutCart) {
+      setErrorMessage("Sign in to load your live cart before checking out.");
       return;
     }
 
-    if (cartItems.length === 0) {
+    if (checkoutCart.items.length === 0) {
       setErrorMessage("Your cart is empty. Add a product before checkout.");
       return;
     }
@@ -144,15 +210,19 @@ export function CheckoutPage() {
       return;
     }
 
+    if (
+      isQuoting ||
+      deliveryQuoteError ||
+      quotedAddress !== `${selectedState}\n${cityName}`
+    ) {
+      setErrorMessage("Wait for a valid delivery quote before placing your order.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      const items = cartItems.map((item) => ({
-        productId: item.productId,
-        quantity: item.quantity,
-      }));
-
-      const order = await createCheckoutOrder({
+      const request = {
         recipientName: fullName,
         recipientEmail: email,
         recipientPhone: phone,
@@ -161,22 +231,49 @@ export function CheckoutPage() {
         city: cityName,
         state: selectedState,
         paymentMethod,
-        items,
+        expectedTotalKobo: totalKobo,
+      };
+      const fingerprint = JSON.stringify(request);
+      if (idempotencyRef.current?.fingerprint !== fingerprint) {
+        idempotencyRef.current = {
+          fingerprint,
+          key: crypto.randomUUID(),
+        };
+      }
+      const idempotencyKey = idempotencyRef.current.key;
+      const order = await createCheckoutOrder({
+        ...request,
+        idempotencyKey,
       });
 
-      clearCart();
-
       if (paymentMethod === "paystack") {
-        const callbackUrl = `${window.location.origin}/checkout/verify`;
-        const paystackInit = await initializePaystackPayment(order.id, callbackUrl);
-        window.location.href = paystackInit.authorizationUrl;
+        const callbackUrl = `${window.location.origin}/checkout/verify?orderId=${encodeURIComponent(order.id)}`;
+        try {
+          const paystackInit = await initializePaystackPayment(order.id, callbackUrl);
+          clearCart();
+          window.location.assign(paystackInit.authorizationUrl);
+          return;
+        } catch {
+          clearCart();
+          router.replace(`/order-confirmation/${order.id}?payment=initialize-failed`);
+          return;
+        }
       } else {
+        clearCart();
         router.push(`/order-confirmation/${order.id}`);
       }
-    } catch (error: any) {
+    } catch (error) {
       console.error("Checkout submission failed", error);
+      if (
+        error instanceof Error &&
+        error.message === "Your cart total changed. Review the updated total and place the order again."
+      ) {
+        setCartReloadKey((key) => key + 1);
+      }
       setErrorMessage(
-        error.message || "We could not complete your order. Please try again.",
+        error instanceof Error
+          ? error.message
+          : "We could not complete your order. Please try again.",
       );
       setIsSubmitting(false);
     }
@@ -194,7 +291,62 @@ export function CheckoutPage() {
     );
   }
 
-  if (cartItems.length === 0) {
+  if (!account) {
+    return (
+      <main className="flex-1 py-8 sm:py-12" id="main-content">
+        <Container>
+          <PageHeading eyebrow="Order fulfillment" title="Checkout" />
+          <div className="mt-8 rounded-lg border border-border bg-white p-6 text-sm">
+            <p className="font-semibold text-foreground">
+              Sign in to load your cart and complete checkout.
+            </p>
+            <p className="mt-2 text-muted">
+              Orders are priced and reserved using your live account cart.
+            </p>
+            <ButtonLink className="mt-5" href="/login?returnUrl=/checkout" variant="primary">
+              Sign in to continue
+            </ButtonLink>
+          </div>
+        </Container>
+      </main>
+    );
+  }
+
+  if (isLoadingCart) {
+    return (
+      <main className="flex-1 py-8 sm:py-12" id="main-content">
+        <Container>
+          <PageHeading eyebrow="Order fulfillment" title="Checkout" />
+          <p aria-busy="true" className="mt-8 text-sm text-muted">
+            Loading your live cart…
+          </p>
+        </Container>
+      </main>
+    );
+  }
+
+  if (cartError) {
+    return (
+      <main className="flex-1 py-8 sm:py-12" id="main-content">
+        <Container>
+          <PageHeading eyebrow="Order fulfillment" title="Checkout" />
+          <div className="mt-8 rounded-lg border border-danger/30 bg-danger/5 p-5 text-sm" role="alert">
+            <p className="font-semibold text-danger">Unable to load your cart</p>
+            <p className="mt-2 text-foreground/80">{cartError}</p>
+            <Button
+              className="mt-4"
+              onClick={() => setCartReloadKey((key) => key + 1)}
+              variant="secondary"
+            >
+              Try again
+            </Button>
+          </div>
+        </Container>
+      </main>
+    );
+  }
+
+  if (!checkoutCart || checkoutCart.items.length === 0) {
     return (
       <main className="flex-1 py-8 sm:py-12" id="main-content">
         <Container>
@@ -223,17 +375,6 @@ export function CheckoutPage() {
           eyebrow="Order fulfillment"
           title="Checkout"
         />
-
-        {!account && (
-          <div className="mt-4 rounded-lg border border-brand-copper/30 bg-brand-copper/5 p-4 text-sm flex flex-wrap items-center justify-between gap-3">
-            <p className="text-foreground">
-              <strong>Have an account?</strong> Sign in to auto-fill your saved addresses and track this order.
-            </p>
-            <ButtonLink className="!min-h-9 !px-4 !text-xs" href="/login?returnUrl=/checkout" variant="secondary">
-              Sign in now
-            </ButtonLink>
-          </div>
-        )}
 
         <form
           className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.85fr)] lg:gap-8"
@@ -286,6 +427,7 @@ export function CheckoutPage() {
                   required
                   value={selectedState}
                 >
+                  <option value="">Select a state</option>
                   {NIGERIAN_STATES.map((state) => (
                     <option key={state} value={state}>
                       {state}
@@ -414,19 +556,13 @@ export function CheckoutPage() {
             </h2>
 
             <ul className="mt-5 max-h-72 overflow-y-auto divide-y divide-border border-y border-border pr-1">
-              {cartItems.map((item) => {
-                const product = products.find(
-                  (entry) => entry.id === item.productId,
-                );
-
-                const name = product?.name ?? "Attraction Fashion Item";
-                const image = product?.image ?? "/brand/logo.svg";
-                const price = product?.price ?? 0;
-
+              {checkoutCart.items.map((item) => {
+                const name = item.product.name;
+                const image = item.product.imageUrl ?? "/assets/abv-logo.png";
                 return (
                   <li
                     className="flex items-center gap-3 py-3"
-                    key={item.key}
+                    key={item.variantId}
                   >
                     <div className="relative size-14 shrink-0 overflow-hidden rounded-md bg-surface border border-border">
                       <Image
@@ -444,16 +580,16 @@ export function CheckoutPage() {
                       <p className="text-sm font-medium text-foreground truncate">
                         {name}
                       </p>
-                      {Object.entries(item.variants).length > 0 && (
+                      {Object.entries(item.options).length > 0 && (
                         <p className="text-xs text-muted truncate">
-                          {Object.entries(item.variants)
+                          {Object.entries(item.options)
                             .map(([key, val]) => `${key}: ${val}`)
                             .join(" · ")}
                         </p>
                       )}
                     </div>
                     <p className="shrink-0 text-sm font-medium text-foreground">
-                      {formatNaira(price * item.quantity)}
+                      {formatNaira(Number(item.lineTotalKobo) / 100)}
                     </p>
                   </li>
                 );
@@ -469,7 +605,7 @@ export function CheckoutPage() {
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-muted">
-                  Delivery to {selectedState} {isQuoting ? "(calculating...)" : ""}
+                  Delivery to {selectedState || "select a state"} {isQuoting ? "(calculating...)" : ""}
                 </dt>
                 <dd className="font-medium text-foreground">
                   {formatNaira(deliveryFee)}
@@ -499,8 +635,11 @@ export function CheckoutPage() {
               className="mt-6 w-full py-3 text-base font-semibold"
               disabled={
                 isSubmitting ||
+                isLoadingCart ||
+                checkoutCart.items.length === 0 ||
                 isQuoting ||
-                quotedState !== selectedState ||
+                !selectedState ||
+                quotedAddress !== `${selectedState}\n${city.trim()}` ||
                 Boolean(deliveryQuoteError)
               }
               type="submit"

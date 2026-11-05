@@ -85,27 +85,25 @@ export type BackendAddress = {
 };
 
 export type BackendCartItem = {
-  id: string;
   variantId: string;
-  productId: string;
-  productName: string;
-  productSlug: string;
   sku: string;
-  imageUrl: string | null;
-  imageAlt: string | null;
   unitPriceKobo: string;
+  lineTotalKobo: string;
   quantity: number;
-  availableStock: number;
+  availableQuantity: string;
   options: Record<string, string>;
+  product: {
+    id: string;
+    slug: string;
+    name: string;
+    imageUrl: string | null;
+  };
 };
 
 export type BackendCart = {
-  id: string;
-  userId: string;
-  state: string;
+  id: string | null;
   items: BackendCartItem[];
   subtotalKobo: string;
-  itemCount: number;
 };
 
 export type BackendWishlistItem = {
@@ -251,13 +249,9 @@ export async function setDefaultCustomerAddress(addressId: string): Promise<void
 
 // --- Cart API ---
 
-export async function fetchCustomerCart(): Promise<BackendCart | null> {
-  try {
-    const { cart } = await api<{ cart: BackendCart }>("/cart");
-    return cart;
-  } catch {
-    return null;
-  }
+export async function fetchCustomerCart(): Promise<BackendCart> {
+  const { cart } = await api<{ cart: BackendCart }>("/cart");
+  return cart;
 }
 
 export async function setCustomerCartItem(
@@ -330,12 +324,8 @@ export type CheckoutOrderInput = {
   state: string;
   postalCode?: string;
   paymentMethod: "paystack" | "cash_on_delivery";
-  idempotencyKey?: string;
-  items?: Array<{
-    productId?: string;
-    variantId?: string;
-    quantity: number;
-  }>;
+  expectedTotalKobo: number;
+  idempotencyKey: string;
 };
 
 export type CustomerOrderItem = {
@@ -431,12 +421,8 @@ export async function verifyPaystackPayment(
 }
 
 export async function fetchCustomerOrders(): Promise<CustomerOrder[]> {
-  try {
-    const { data } = await api<{ data: CustomerOrder[] }>("/account/orders");
-    return data;
-  } catch {
-    return [];
-  }
+  const { data } = await api<{ data: CustomerOrder[] }>("/account/orders");
+  return data;
 }
 
 export async function fetchCustomerOrder(orderId: string): Promise<CustomerOrder> {

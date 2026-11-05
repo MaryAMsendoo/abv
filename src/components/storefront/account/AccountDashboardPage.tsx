@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { AccountNavigation } from "@/components/storefront/account/AccountNavigation";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { useAuth } from "@/context/auth-context";
 import { useStorefrontState } from "@/context/StorefrontState";
+import { fetchCustomerOrders, type CustomerOrder } from "@/services/storefrontApi";
 
 const dashboardCards = [
   {
@@ -38,9 +40,47 @@ const dashboardCards = [
 
 export function AccountDashboardPage() {
   const { account } = useAuth();
-  const { addresses, isHydrated, orders, wishlistIds } = useStorefrontState();
-  const processingOrders = orders.filter(
-    (order) => order.status === "processing",
+  const { isHydrated, wishlistIds } = useStorefrontState();
+  const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [isLoadingOrders, setIsLoadingOrders] = useState(true);
+  const [ordersError, setOrdersError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    async function loadOrders() {
+      if (!account) {
+        setOrders([]);
+        setIsLoadingOrders(false);
+        return;
+      }
+
+      setIsLoadingOrders(true);
+      setOrdersError("");
+      try {
+        const result = await fetchCustomerOrders();
+        if (active) setOrders(result);
+      } catch (error) {
+        if (active) {
+          setOrdersError(
+            error instanceof Error ? error.message : "We could not load your orders.",
+          );
+        }
+      } finally {
+        if (active) setIsLoadingOrders(false);
+      }
+    }
+
+    void loadOrders();
+    return () => {
+      active = false;
+    };
+  }, [account]);
+
+  const activeOrders = orders.filter(
+    (order) =>
+      order.status === "pending" ||
+      order.status === "accepted" ||
+      order.status === "on_transit",
   ).length;
 
   return (
@@ -67,10 +107,16 @@ export function AccountDashboardPage() {
           <>
             <section aria-label="Account summary" className="mt-6 grid gap-4 sm:grid-cols-3">
               {[
-                ["Total orders", orders.length],
-                ["Active / Processing", processingOrders],
-                ["Saved products", wishlistIds.length],
-              ].map(([label, value]) => (
+                {
+                  label: "Total orders",
+                  value: ordersError ? "—" : orders.length,
+                },
+                {
+                  label: "Active orders",
+                  value: ordersError ? "—" : activeOrders,
+                },
+                { label: "Saved products", value: wishlistIds.length },
+              ].map(({ label, value }) => (
                 <div
                   className="rounded-lg border border-border bg-white p-5 shadow-xs"
                   key={label}
@@ -124,7 +170,15 @@ export function AccountDashboardPage() {
                   View all orders
                 </ButtonLink>
               </div>
-              {orders.length === 0 ? (
+              {isLoadingOrders ? (
+                <p aria-busy="true" className="mt-4 text-sm text-muted">
+                  Loading your recent orders…
+                </p>
+              ) : ordersError ? (
+                <p className="mt-4 text-sm text-danger" role="alert">
+                  {ordersError}
+                </p>
+              ) : orders.length === 0 ? (
                 <p className="mt-4 text-sm text-muted">
                   No orders placed yet. Products you order will appear here with live tracking.
                 </p>
@@ -140,7 +194,7 @@ export function AccountDashboardPage() {
                           {order.orderNumber}
                         </p>
                         <p className="text-xs text-muted">
-                          {order.items.length} item{order.items.length === 1 ? "" : "s"} ·{" "}
+                          {order.items.reduce((count, item) => count + item.quantity, 0)} item{order.items.reduce((count, item) => count + item.quantity, 0) === 1 ? "" : "s"} ·{" "}
                           <span className="font-medium text-brand-copper">
                             {order.status[0].toUpperCase() + order.status.slice(1)}
                           </span>

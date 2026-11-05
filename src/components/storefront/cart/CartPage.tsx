@@ -30,17 +30,17 @@ export function CartPage() {
   const lines = useMemo(() => {
     if (backendCart) {
       return backendCart.items.map((item) => ({
-        key: `${item.variantId}:[]`,
+        key: item.variantId,
         productId: item.variantId,
         quantity: item.quantity,
         variants: item.options,
         // Display fields from backend
-        name: item.productName,
-        slug: item.productSlug,
-        image: item.imageUrl ?? "/assets/abv-logo.png",
-        imageAlt: item.imageAlt ?? item.productName,
+        name: item.product.name,
+        slug: item.product.slug,
+        image: item.product.imageUrl ?? "/assets/abv-logo.png",
+        imageAlt: item.product.name,
         unitPriceKobo: Number(item.unitPriceKobo),
-        availableStock: item.availableStock,
+        availableStock: Number(item.availableQuantity),
       }));
     }
 

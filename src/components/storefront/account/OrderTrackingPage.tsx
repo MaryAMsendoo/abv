@@ -1,11 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useStorefrontState } from "@/context/StorefrontState";
 import { formatNaira } from "@/lib/currency";
-import type { MockOrder, OrderStatus } from "@/types/order";
+import type { OrderStatus } from "@/types/order";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
@@ -20,7 +18,6 @@ type OrderTrackingPageProps = {
 const statusLabels: Record<OrderStatus, string> = {
   pending: "Pending",
   accepted: "Accepted",
-  processing: "Processing",
   on_transit: "On Transit",
   delivered: "Delivered",
   cancelled: "Cancelled",
@@ -30,7 +27,6 @@ const statusLabels: Record<OrderStatus, string> = {
 const statusTones: Record<OrderStatus, "warning" | "success" | "danger"> = {
   pending: "warning",
   accepted: "warning",
-  processing: "warning",
   on_transit: "warning",
   delivered: "success",
   cancelled: "danger",
@@ -38,21 +34,31 @@ const statusTones: Record<OrderStatus, "warning" | "success" | "danger"> = {
 };
 
 export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
-  const { findOrder, isHydrated, updateOrderStatus } = useStorefrontState();
   const [liveOrder, setLiveOrder] = useState<CustomerOrder | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
 
     async function loadOrder() {
+      setIsLoading(true);
+      setLoadError("");
       try {
         const data = await fetchCustomerOrder(orderId);
         if (active) setLiveOrder(data);
-      } catch {
-        // Fallback to local
+      } catch (error) {
+        if (active) {
+          setLoadError(
+            error instanceof Error
+              ? error.message
+              : "We could not load this order from your account.",
+          );
+        }
       } finally {
         if (active) setIsLoading(false);
       }
@@ -63,11 +69,9 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
     return () => {
       active = false;
     };
-  }, [orderId]);
+  }, [orderId, reloadKey]);
 
-  const mockOrder = isHydrated ? findOrder(orderId) : undefined;
-
-  if (isLoading && !isHydrated) {
+  if (isLoading) {
     return (
       <main className="flex-1 py-8 sm:py-12" id="main-content">
         <Container>
@@ -79,7 +83,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
     );
   }
 
-  if (!liveOrder && !mockOrder) {
+  if (!liveOrder) {
     return (
       <main className="flex-1 py-8 sm:py-12" id="main-content">
         <Container>
@@ -87,12 +91,15 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
           <div className="mt-8">
             <EmptyState
               action={
-                <ButtonLink href="/account/orders" variant="secondary">
-                  View order history
-                </ButtonLink>
+                <Button
+                  onClick={() => setReloadKey((key) => key + 1)}
+                  variant="secondary"
+                >
+                  Try again
+                </Button>
               }
-              description="We could not find this order."
-              title="Order not found"
+              description={loadError || "We could not load this order from your account."}
+              title="Order details unavailable"
             />
           </div>
         </Container>
@@ -100,38 +107,31 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
     );
   }
 
-  const orderNumber = liveOrder?.orderNumber ?? mockOrder?.orderNumber ?? orderId;
-  const status: OrderStatus = (liveOrder?.status ?? mockOrder?.status ?? "pending") as OrderStatus;
-  const paymentStatus = liveOrder?.paymentStatus ?? (mockOrder?.paymentStatus ?? "unpaid");
-  const paymentMethod = liveOrder?.paymentMethod ?? mockOrder?.paymentMethod;
-  const createdAt = liveOrder?.createdAt ?? mockOrder?.createdAt ?? new Date().toISOString();
-  const subtotal = liveOrder ? liveOrder.subtotalKobo / 100 : (mockOrder?.subtotal ?? 0);
-  const deliveryFee = liveOrder ? liveOrder.deliveryFeeKobo / 100 : (mockOrder?.deliveryFee ?? 0);
-  const total = liveOrder ? liveOrder.totalKobo / 100 : (mockOrder?.total ?? 0);
-  const receiptUrl = liveOrder?.paymentReceiptUrl ?? null;
-  const recipientName = liveOrder?.recipientNameSnapshot ?? mockOrder?.customer?.fullName;
-  const recipientAddress = liveOrder
-    ? `${liveOrder.streetSnapshot}${liveOrder.apartmentSnapshot ? `, ${liveOrder.apartmentSnapshot}` : ""}, ${liveOrder.citySnapshot}, ${liveOrder.stateSnapshot}`
-    : mockOrder?.customer
-      ? `${mockOrder.customer.streetAddress}, ${mockOrder.customer.city}`
-      : undefined;
+  const orderNumber = liveOrder.orderNumber;
+  const status: OrderStatus = liveOrder.status;
+  const paymentStatus = liveOrder.paymentStatus;
+  const createdAt = liveOrder.createdAt;
+  const subtotal = liveOrder.subtotalKobo / 100;
+  const deliveryFee = liveOrder.deliveryFeeKobo / 100;
+  const total = liveOrder.totalKobo / 100;
+  const receiptUrl = liveOrder.paymentReceiptUrl;
+  const recipientName = liveOrder.recipientNameSnapshot;
+  const recipientAddress = `${liveOrder.streetSnapshot}${liveOrder.apartmentSnapshot ? `, ${liveOrder.apartmentSnapshot}` : ""}, ${liveOrder.citySnapshot}, ${liveOrder.stateSnapshot}`;
 
-  const isPending = status === "pending" || status === "processing";
+  const isPending = status === "pending";
 
   async function handleCancel() {
     setIsCancelling(true);
+    setActionError("");
     try {
-      if (liveOrder) {
-        const updated = await cancelCustomerOrder(orderId);
-        setLiveOrder(updated);
-      } else {
-        updateOrderStatus(orderId, "cancelled");
-      }
-    } catch (err) {
-      console.error("Cancel order error", err);
+      const updated = await cancelCustomerOrder(orderId);
+      setLiveOrder(updated);
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "We could not cancel this order.",
+      );
     } finally {
       setIsCancelling(false);
-      setConfirmingCancel(false);
     }
   }
 
@@ -198,6 +198,9 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
               <p className="mt-1 text-muted">
                 Only pending orders can be cancelled. Once cancelled, reserved stock is released.
               </p>
+              {actionError && (
+                <p className="mt-2 text-danger" role="alert">{actionError}</p>
+              )}
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button
                   className="!min-h-9 !px-3 !text-xs"
@@ -276,33 +279,26 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
             Items in this order
           </h2>
           <div className="mt-4 divide-y divide-border border-y border-border">
-            {liveOrder?.items ? (
-              liveOrder.items.map((item) => (
-                <div className="flex flex-wrap items-center justify-between gap-4 py-3.5" key={item.id}>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{item.productNameSnapshot}</p>
+            {(liveOrder.items ?? []).map((item) => (
+              <div className="flex flex-wrap items-center justify-between gap-4 py-3.5" key={item.id}>
+                <div>
+                  <p className="text-sm font-medium text-foreground">{item.productNameSnapshot}</p>
+                  <p className="text-xs text-muted">
+                    Quantity: {item.quantity} · SKU: {item.skuSnapshot}
+                  </p>
+                  {Object.entries(item.selectedOptionsSnapshot).length > 0 && (
                     <p className="text-xs text-muted">
-                      Quantity: {item.quantity} · SKU: {item.skuSnapshot}
+                      {Object.entries(item.selectedOptionsSnapshot)
+                        .map(([name, value]) => `${name}: ${value}`)
+                        .join(" · ")}
                     </p>
-                  </div>
-                  <p className="text-sm font-semibold text-foreground">
-                    {formatNaira(item.lineTotalKobo / 100)}
-                  </p>
+                  )}
                 </div>
-              ))
-            ) : (
-              mockOrder?.items.map((item) => (
-                <div className="flex flex-wrap items-center justify-between gap-4 py-3.5" key={item.key}>
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{item.name}</p>
-                    <p className="text-xs text-muted">Quantity: {item.quantity}</p>
-                  </div>
-                  <p className="text-sm font-semibold text-foreground">
-                    {formatNaira(item.unitPrice * item.quantity)}
-                  </p>
-                </div>
-              ))
-            )}
+                <p className="text-sm font-semibold text-foreground">
+                  {formatNaira(item.lineTotalKobo / 100)}
+                </p>
+              </div>
+            ))}
           </div>
 
           <dl className="mt-5 grid gap-2.5 text-sm">

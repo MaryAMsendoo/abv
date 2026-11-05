@@ -9,16 +9,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { products } from "@/data/products";
-import type {
-  CheckoutDetails,
-  MockOrder,
-  OrderItem,
-  OrderStatus,
-} from "@/types/order";
 import type { CartItem } from "@/types/cart";
 import type { AddressDetails, CustomerAddress } from "@/types/address";
-import { SAMPLE_DELIVERY_FEE } from "@/lib/order-pricing";
 import {
   addCustomerWishlistItem,
   clearCustomerCart,
@@ -37,7 +29,6 @@ const STORAGE_KEY = "abv-storefront-state";
 type StorefrontState = {
   cartItems: CartItem[];
   wishlistIds: string[];
-  orders: MockOrder[];
   addresses: CustomerAddress[];
   isHydrated: boolean;
   /** Backend cart — populated when signed in, null otherwise */
@@ -54,9 +45,6 @@ type StorefrontState = {
   clearCart: () => void;
   toggleWishlist: (productId: string) => void;
   removeFromWishlist: (productId: string) => void;
-  createOrder: (details: CheckoutDetails) => MockOrder;
-  findOrder: (orderId: string) => MockOrder | undefined;
-  updateOrderStatus: (orderId: string, status: OrderStatus) => boolean;
   addAddress: (details: AddressDetails) => CustomerAddress;
   updateAddress: (addressId: string, details: AddressDetails) => boolean;
   removeAddress: (addressId: string) => boolean;
@@ -92,62 +80,14 @@ function isCartItem(value: unknown): value is CartItem {
   return hasCartItemShape(value);
 }
 
-function isOrderItem(value: unknown): value is OrderItem {
-  return (
-    isRecord(value) &&
-    hasCartItemShape(value) &&
-    typeof value.name === "string" &&
-    typeof value.slug === "string" &&
-    typeof value.image === "string" &&
-    typeof value.imageAlt === "string" &&
-    typeof value.unitPrice === "number"
-  );
-}
-
-function isMockOrder(value: unknown): value is MockOrder {
-  if (!isRecord(value) || !Array.isArray(value.items)) {
-    return false;
-  }
-
-  const customer = value.customer;
-  const validCustomer =
-    customer === undefined ||
-    (isRecord(customer) &&
-      typeof customer.fullName === "string" &&
-      typeof customer.email === "string" &&
-      typeof customer.phone === "string" &&
-      typeof customer.streetAddress === "string" &&
-      (customer.apartment === undefined ||
-        typeof customer.apartment === "string") &&
-      typeof customer.city === "string");
-
-  return (
-    typeof value.id === "string" &&
-    typeof value.orderNumber === "string" &&
-    typeof value.createdAt === "string" &&
-    validCustomer &&
-    (value.paymentMethod === "card" ||
-      value.paymentMethod === "cash-on-delivery") &&
-    value.items.every((item) => isOrderItem(item)) &&
-    typeof value.subtotal === "number" &&
-    typeof value.deliveryFee === "number" &&
-    typeof value.total === "number" &&
-    (value.status === "processing" ||
-      value.status === "delivered" ||
-      value.status === "cancelled") &&
-    value.paymentStatus === "not-processed"
-  );
-}
-
 function readSavedState(): {
   cartItems: CartItem[];
   wishlistIds: string[];
-  orders: MockOrder[];
 } {
   const savedValue = window.localStorage.getItem(STORAGE_KEY);
 
   if (!savedValue) {
-    return { cartItems: [], wishlistIds: [], orders: [] };
+    return { cartItems: [], wishlistIds: [] };
   }
 
   const parsed: unknown = JSON.parse(savedValue);
@@ -158,15 +98,12 @@ function readSavedState(): {
 
   const cartItems = parsed.cartItems;
   const wishlistIds = parsed.wishlistIds;
-  const orders = parsed.orders ?? [];
 
   if (
     !Array.isArray(cartItems) ||
     !Array.isArray(wishlistIds) ||
-    !Array.isArray(orders) ||
     cartItems.some((item) => !isCartItem(item)) ||
-    wishlistIds.some((id) => typeof id !== "string" || !id.trim()) ||
-    orders.some((order) => !isMockOrder(order))
+    wishlistIds.some((id) => typeof id !== "string" || !id.trim())
   ) {
     throw new Error("Saved storefront data has an invalid structure.");
   }
@@ -174,7 +111,6 @@ function readSavedState(): {
   return {
     cartItems: cartItems.filter((item): item is CartItem => isCartItem(item)),
     wishlistIds: [...new Set(wishlistIds)],
-    orders: orders.filter((order): order is MockOrder => isMockOrder(order)),
   };
 }
 
@@ -184,7 +120,6 @@ export function StorefrontStateProvider({
   const { account } = useAuth();
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
-  const [orders, setOrders] = useState<MockOrder[]>([]);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [backendCart, setBackendCart] = useState<BackendCart | null>(null);
@@ -199,7 +134,6 @@ export function StorefrontStateProvider({
       const savedState = readSavedState();
       setCartItems(savedState.cartItems);
       setWishlistIds(savedState.wishlistIds);
-      setOrders(savedState.orders);
     } catch (error) {
       console.error("Unable to load saved ABV storefront data.", error);
     } finally {
@@ -272,26 +206,14 @@ export function StorefrontStateProvider({
     }
 
     try {
-      const safeOrders = orders.map((order) => ({
-        id: order.id,
-        orderNumber: order.orderNumber,
-        createdAt: order.createdAt,
-        paymentMethod: order.paymentMethod,
-        items: order.items,
-        subtotal: order.subtotal,
-        deliveryFee: order.deliveryFee,
-        total: order.total,
-        status: order.status,
-        paymentStatus: order.paymentStatus,
-      }));
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ cartItems, wishlistIds, orders: safeOrders }),
+        JSON.stringify({ cartItems, wishlistIds }),
       );
     } catch (error) {
       console.error("Unable to save ABV storefront data.", error);
     }
-  }, [cartItems, isHydrated, orders, wishlistIds]);
+  }, [cartItems, isHydrated, wishlistIds]);
 
   // ─── Cart actions ─────────────────────────────────────────────────────────
   const addToCart = useCallback(
@@ -444,81 +366,6 @@ export function StorefrontStateProvider({
     [backendWishlist],
   );
 
-  // ─── Orders ───────────────────────────────────────────────────────────────
-  const createOrder = useCallback(
-    (details: CheckoutDetails) => {
-      if (cartItems.length === 0) {
-        throw new Error("Cannot create an order from an empty cart.");
-      }
-
-      const orderItems = cartItems.map((item): OrderItem => {
-        const product = products.find((entry) => entry.id === item.productId);
-
-        return {
-          ...item,
-          name: product?.name ?? "Attraction Item",
-          slug: product?.slug ?? item.productId,
-          image: product?.image ?? "/assets/abv-logo.png",
-          imageAlt: product?.imageAlt ?? "Product image",
-          unitPrice: product?.price ?? 10000,
-        };
-      });
-      const subtotal = orderItems.reduce(
-        (total, item) => total + item.unitPrice * item.quantity,
-        0,
-      );
-      const id = `order-${Date.now().toString(36)}-${Math.random()
-        .toString(36)
-        .slice(2, 8)}`;
-      const order: MockOrder = {
-        id,
-        orderNumber: `ABV-${Date.now().toString(36).toUpperCase()}`,
-        createdAt: new Date().toISOString(),
-        customer: details,
-        paymentMethod: details.paymentMethod,
-        items: orderItems,
-        subtotal,
-        deliveryFee: SAMPLE_DELIVERY_FEE,
-        total: subtotal + SAMPLE_DELIVERY_FEE,
-        status: "processing",
-        paymentStatus: "not-processed",
-      };
-
-      setOrders((current) => [order, ...current]);
-      setCartItems([]);
-
-      return order;
-    },
-    [cartItems],
-  );
-
-  const findOrder = useCallback(
-    (orderId: string) => orders.find((order) => order.id === orderId),
-    [orders],
-  );
-
-  const updateOrderStatus = useCallback(
-    (orderId: string, status: OrderStatus) => {
-      const order = orders.find((item) => item.id === orderId);
-
-      if (!order || order.status !== "processing") {
-        return false;
-      }
-
-      if (status !== "delivered" && status !== "cancelled") {
-        throw new Error(`Unsupported order status transition to "${status}".`);
-      }
-
-      setOrders((current) =>
-        current.map((item) =>
-          item.id === orderId ? { ...item, status } : item,
-        ),
-      );
-      return true;
-    },
-    [orders],
-  );
-
   // ─── Addresses ────────────────────────────────────────────────────────────
   const addAddress = useCallback(
     (details: AddressDetails) => {
@@ -604,7 +451,6 @@ export function StorefrontStateProvider({
     () => ({
       cartItems,
       wishlistIds,
-      orders,
       addresses,
       isHydrated,
       backendCart,
@@ -615,9 +461,6 @@ export function StorefrontStateProvider({
       clearCart,
       toggleWishlist,
       removeFromWishlist,
-      createOrder,
-      findOrder,
-      updateOrderStatus,
       addAddress,
       updateAddress,
       removeAddress,
@@ -630,17 +473,13 @@ export function StorefrontStateProvider({
       backendCart,
       backendWishlist,
       cartItems,
-      createOrder,
-      findOrder,
       isHydrated,
-      orders,
       removeFromCart,
       clearCart,
       removeFromWishlist,
       setCartQuantity,
       toggleWishlist,
       updateAddress,
-      updateOrderStatus,
       removeAddress,
       setDefaultAddress,
       wishlistIds,
