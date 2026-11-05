@@ -1,501 +1,316 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Input } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
-import { Select } from "@/components/ui/Input";
-import { DataNotice } from "@/components/admin/ui/DataNotice";
-import { DataTable } from "@/components/admin/ui/DataTable";
-import {
-  OrderStatusBadge,
-  StockLevelBadge,
-} from "@/components/admin/ui/StatusBadges";
+import { DataTable, TableRowLink } from "@/components/admin/ui/DataTable";
 import { StatCard, StatGrid } from "@/components/admin/ui/StatCard";
 import { TrendChart } from "@/components/admin/ui/TrendChart";
-import { ShareBar } from "@/components/admin/reports/ShareBar";
 import {
-  REPORT_WINDOWS,
-  buildReportScope,
-  categoryBreakdown,
-  customerBreakdown,
-  productBreakdown,
-  statusBreakdown,
-  summariseReportScope,
-} from "@/components/admin/reports/reportMetrics";
-import { useAdminState } from "@/context/AdminState";
-import { availableStock, stockLevel } from "@/data/admin/selectors";
-import { formatDate } from "@/data/admin/format";
+  adminReportDownloadUrl,
+  fetchAdminOperationalReport,
+  type AdminDateRange,
+  type AdminOperationalReport,
+} from "@/services/adminInsightsApi";
+import { formatDateTime } from "@/data/admin/format";
 import { formatNaira } from "@/lib/currency";
 
+function defaultRange(): AdminDateRange {
+  const to = new Date().toISOString().slice(0, 10);
+  const from = new Date(Date.parse(`${to}T00:00:00.000Z`) - 29 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  return { from, to };
+}
+
+function paymentLabel(method: string) {
+  if (method === "cash_on_delivery") return "Cash on delivery";
+  if (method === "bank_transfer") return "Legacy bank transfer";
+  return "Paystack";
+}
+
+function statusLabel(status: string) {
+  return status.replaceAll("_", " ");
+}
+
 export function ReportsPage() {
-  const { orders, products, categories, customers, stockFor } = useAdminState();
-  const [weeks, setWeeks] = useState(6);
+  const [draftRange, setDraftRange] = useState(defaultRange);
+  const [range, setRange] = useState(defaultRange);
+  const [report, setReport] = useState<AdminOperationalReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const invalidRange = !draftRange.from || !draftRange.to || draftRange.from > draftRange.to;
 
-  const scope = useMemo(() => buildReportScope(orders, weeks), [orders, weeks]);
-  const summary = summariseReportScope(scope.counted);
-  const byCategory = categoryBreakdown(scope.counted, products, categories);
-  const byProduct = productBreakdown(scope.counted, products, categories);
-  const byStatus = statusBreakdown(scope.orders);
-  const byCustomer = customerBreakdown(customers, scope.counted);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    fetchAdminOperationalReport(range)
+      .then((result) => {
+        if (active) setReport(result);
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(requestError instanceof Error ? requestError.message : "The report could not be loaded.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [range, retry]);
 
-  const trendTotal = scope.points.reduce((sum, point) => sum + point.revenue, 0);
-  const peakWeek = scope.points.reduce(
-    (best, point) => (point.revenue > best.revenue ? point : best),
-    scope.points[0] ?? { revenue: 0, orders: 0, label: "", weekStart: "" },
-  );
-  const firstPoint = scope.points[0];
-  const lastPoint = scope.points[scope.points.length - 1];
-  const categoryValue = byCategory.reduce((sum, row) => sum + row.value, 0);
+  function applyRange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!invalidRange) setRange({ ...draftRange });
+  }
+
+  const trendPoints = (report?.salesTrend ?? []).map((point) => ({
+    weekStart: point.weekStarting,
+    label: new Date(`${point.weekStarting}T00:00:00.000Z`).toLocaleDateString("en-NG", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }),
+    orders: point.orders,
+    revenue: point.settledKobo / 100,
+  }));
+  const growthPoints = (report?.customerGrowth ?? []).map((point) => ({
+    weekStart: point.weekStarting,
+    label: new Date(`${point.weekStarting}T00:00:00.000Z`).toLocaleDateString("en-NG", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    }),
+    orders: point.newCustomers,
+    revenue: point.newCustomers,
+  }));
 
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
         eyebrow="Store administration"
         title="Reports"
-        description="Breakdowns assembled from the same local order, product and category records the management pages edit. Choose a window, then read the tables underneath it."
+        description="Operational sales, payment, fulfillment, customer, and inventory reports from live records."
+        action={
+          report && (
+            <div className="flex flex-wrap gap-2">
+              <a
+                className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-white px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface"
+                href={adminReportDownloadUrl(range, "csv")}
+              >
+                Download CSV
+              </a>
+              <a
+                className="inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-white px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface"
+                href={adminReportDownloadUrl(range, "pdf")}
+              >
+                Download PDF
+              </a>
+            </div>
+          )
+        }
       />
 
-      <DataNotice>
-        These figures are derived from prototype records held in this admin session, not production
-        sales. Nothing is queried from a warehouse, and no finished report file is produced.
-      </DataNotice>
-
       <Card>
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] lg:items-start">
-          <Select
-            id="report-window"
-            label="Reporting window"
-            onChange={(event) => setWeeks(Number(event.target.value))}
-            value={weeks}
-          >
-            {REPORT_WINDOWS.map((option) => (
-              <option key={option} value={option}>
-                Last {option} weeks
-              </option>
-            ))}
-          </Select>
-          <div className="grid gap-2 text-sm leading-6 text-muted">
-            <p>
-              The window counts back from the week of the newest recorded order, so it always
-              contains data.
-            </p>
-            {firstPoint && lastPoint && (
-              <p>
-                Weeks starting{" "}
-                <span className="font-semibold text-foreground">{firstPoint.label}</span> to{" "}
-                <span className="font-semibold text-foreground">{lastPoint.label}</span>.
-              </p>
-            )}
-            <p>
-              <span className="font-semibold text-foreground">
-                {scope.counted.length} of {orders.length}
-              </span>{" "}
-              recorded orders fall inside this window and carry value;{" "}
-              {scope.orders.length - scope.counted.length} more are inside it but cancelled.
-            </p>
-          </div>
-        </div>
-      </Card>
-
-      <StatGrid>
-        <StatCard
-          label="Recorded value"
-          value={formatNaira(summary.recordedValue)}
-          hint="Order totals for the window, excluding cancelled orders."
-        />
-        <StatCard
-          label="Average order value"
-          value={formatNaira(summary.averageOrderValue)}
-          hint={`Recorded value ÷ ${scope.counted.length} non-cancelled orders in the window.`}
-        />
-        <StatCard
-          label="Items per order"
-          value={summary.itemsPerOrder.toFixed(2)}
-          hint={`${summary.units} units ÷ ${scope.counted.length} non-cancelled orders.`}
-        />
-        <StatCard
-          label="Line value"
-          value={formatNaira(summary.lineValue)}
-          hint={`Excludes ${formatNaira(summary.deliveryValue)} of delivery fees carried on those orders.`}
-        />
-      </StatGrid>
-
-      <Card>
-        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold text-foreground">Value by week</h2>
-          <p className="text-sm text-muted">
-            {formatNaira(trendTotal)} over {weeks} weeks
+        <form className="grid gap-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={applyRange}>
+          <Input
+            id="report-from"
+            label="From"
+            max={draftRange.to}
+            onChange={(event) => setDraftRange((current) => ({ ...current, from: event.target.value }))}
+            required
+            type="date"
+            value={draftRange.from}
+          />
+          <Input
+            id="report-to"
+            label="To"
+            min={draftRange.from}
+            onChange={(event) => setDraftRange((current) => ({ ...current, to: event.target.value }))}
+            required
+            type="date"
+            value={draftRange.to}
+          />
+          <Button className="self-end" disabled={invalidRange || loading} type="submit" variant="secondary">
+            Apply dates
+          </Button>
+        </form>
+        <p className="mt-3 text-xs leading-5 text-muted">
+          Inclusive UTC dates; maximum range is 366 days. Only verified Paystack payments and recorded COD
+          collections count as settled sales.
+        </p>
+        {report && (
+          <p className="mt-1 text-xs text-muted">
+            Report period: {report.period.from} to {report.period.to}
           </p>
-        </div>
-        <TrendChart
-          points={scope.points}
-          summary={`Recorded order value for the ${weeks} weeks up to the newest order, peaking at ${formatNaira(peakWeek.revenue)} in the week starting ${peakWeek.label}.`}
-          valueLabel={(value) => `NGN ${Math.round(value / 1000)}k`}
-        />
-        <p className="mt-4 text-xs leading-5 text-muted">
-          Weekly buckets use each order&apos;s total, which includes its delivery fee, and skip
-          cancelled orders — the same rule the dashboard trend applies.
-        </p>
+        )}
       </Card>
 
-      <section>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-foreground">Value by category</h2>
-          <Badge tone="neutral">Order lines grouped by product category</Badge>
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">
+          <span>{error}</span>
+          <Button disabled={loading} onClick={() => setRetry((value) => value + 1)} variant="outline">Retry</Button>
         </div>
-        <DataTable
-          caption="Units and line value grouped by the category of each ordered product"
-          columns={[
-            {
-              id: "category",
-              header: "Category",
-              render: (row) => (
-                <div>
-                  <p className="font-semibold text-foreground">{row.name}</p>
-                  <p className="text-xs text-muted">/{row.categoryId}</p>
-                </div>
-              ),
-            },
-            {
-              id: "products",
-              header: "Products sold",
-              cellClass: "tabular-nums",
-              render: (row) => row.productsSold,
-            },
-            {
-              id: "lines",
-              header: "Lines",
-              cellClass: "tabular-nums",
-              render: (row) => row.lines,
-            },
-            {
-              id: "units",
-              header: "Units",
-              cellClass: "tabular-nums",
-              render: (row) => row.units,
-            },
-            {
-              id: "value",
-              header: "Line value",
-              cellClass: "text-right font-semibold tabular-nums",
-              render: (row) => formatNaira(row.value),
-            },
-            {
-              id: "share",
-              header: "Share",
-              headerClass: "text-right",
-              cellClass: "text-right",
-              render: (row) => (
-                <ShareBar
-                  label={`${row.name} holds ${Math.round(row.share * 100)} percent of line value in the window`}
-                  share={row.share}
-                />
-              ),
-            },
-          ]}
-          footer={
-            <tr>
-              <td className="px-4 py-3 font-semibold text-foreground" colSpan={3}>
-                Grouped total
-              </td>
-              <td className="px-4 py-3 tabular-nums">
-                {byCategory.reduce((sum, row) => sum + row.units, 0)}
-              </td>
-              <td className="px-4 py-3 text-right font-semibold tabular-nums text-foreground">
-                {formatNaira(categoryValue)}
-              </td>
-              <td className="px-4 py-3 text-right tabular-nums">100%</td>
-            </tr>
-          }
-          rowKey={(row) => row.categoryId}
-          rows={byCategory}
-        />
-        <p className="mt-3 text-xs leading-5 text-muted">
-          Line value is unit price times quantity on each order line, without the delivery fee.
-          Categories with no lines in the window stay listed at zero so the gap is visible.
-        </p>
-      </section>
+      )}
+      {loading && !report ? (
+        <Card><p aria-live="polite" className="text-sm text-muted">Loading live report…</p></Card>
+      ) : report ? (
+        <>
+          {loading && <p aria-live="polite" className="text-sm text-muted">Refreshing report…</p>}
+          <StatGrid>
+            <StatCard label="Settled sales" value={formatNaira(report.summary.settledKobo / 100)} hint={`${report.summary.settledOrders} settled orders`} />
+            <StatCard label="Orders" value={String(report.summary.totalOrders)} hint={`${report.summary.unitsSold} units in settled orders`} />
+            <StatCard label="Average settled order" value={formatNaira(report.summary.averageSettledOrderKobo / 100)} hint="Includes delivery fees." />
+            <StatCard label="COD outstanding" value={formatNaira(report.summary.outstandingCodKobo / 100)} hint={`${report.summary.outstandingCodOrders} orders awaiting collection`} />
+          </StatGrid>
 
-      <section>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-foreground">Units and value by product</h2>
-          <Badge tone="neutral">Ranked on line value</Badge>
-        </div>
-        <DataTable
-          caption="Units sold and line value for every product in the local catalogue"
-          columns={[
-            {
-              id: "product",
-              header: "Product",
-              render: (row) => (
-                <div className="flex items-center gap-3">
-                  <img
-                    alt=""
-                    className="size-11 shrink-0 rounded-md border border-border bg-surface object-contain"
-                    src={row.image}
-                  />
-                  <div className="min-w-0">
-                    <a
-                      className="font-semibold text-foreground underline-offset-4 hover:text-brand-copper hover:underline"
-                      href={`/admin/products/${row.productId}`}
-                    >
-                      {row.name}
-                    </a>
-                    <p className="text-xs text-muted">
-                      {row.publishState === "published"
-                        ? row.categoryName
-                        : `${row.categoryName} · ${row.publishState}`}
-                    </p>
-                  </div>
-                </div>
-              ),
-            },
-            {
-              id: "units",
-              header: "Units",
-              cellClass: "tabular-nums",
-              render: (row) => row.units,
-            },
-            {
-              id: "value",
-              header: "Line value",
-              cellClass: "text-right font-semibold tabular-nums",
-              render: (row) => formatNaira(row.value),
-            },
-            {
-              id: "share",
-              header: "Share",
-              headerClass: "text-right",
-              cellClass: "text-right",
-              render: (row) => (
-                <ShareBar
-                  label={`${row.name} holds ${Math.round(row.share * 100)} percent of line value in the window`}
-                  share={row.share}
-                />
-              ),
-            },
-            {
-              id: "stock",
-              header: "Available now",
-              render: (row) => {
-                const record = stockFor(row.productId);
+          <div className="grid gap-6 xl:grid-cols-2">
+            <Card>
+              <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-lg font-semibold text-foreground">Settled sales trend</h2>
+                <Badge tone="neutral">Weekly · UTC</Badge>
+              </div>
+              <TrendChart
+                points={trendPoints}
+                summary={`Weekly settled sales for ${report.period.from} to ${report.period.to}.`}
+                valueLabel={(value) => `NGN ${Math.round(value / 1000)}k`}
+              />
+            </Card>
+            <Card>
+              <h2 className="mb-4 text-lg font-semibold text-foreground">Fulfillment</h2>
+              <dl className="grid gap-3 text-sm">
+                <div className="flex justify-between gap-3"><dt className="text-muted">Delivered in period</dt><dd className="font-semibold tabular-nums">{report.fulfillment.deliveredOrders}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Currently accepted</dt><dd className="font-semibold tabular-nums">{report.fulfillment.currentlyAccepted}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Currently in transit</dt><dd className="font-semibold tabular-nums">{report.fulfillment.currentlyInTransit}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Average delivery time</dt><dd className="font-semibold tabular-nums">{report.fulfillment.averageDeliveryHours.toFixed(1)} hours</dd></div>
+              </dl>
+            </Card>
+          </div>
 
-                if (!record) {
-                  return <span className="text-muted">No stock record</span>;
-                }
+          <div className="grid gap-6 xl:grid-cols-2">
+            <section className="grid content-start gap-3">
+              <h2 className="text-lg font-semibold text-foreground">Payments by method</h2>
+              <DataTable
+                caption="Settled and outstanding amounts by payment method"
+                columns={[
+                  { id: "method", header: "Method", render: (row) => paymentLabel(row.method) },
+                  { id: "settled", header: "Settled", cellClass: "tabular-nums", render: (row) => `${row.settledOrders} · ${formatNaira(row.settledKobo / 100)}` },
+                  { id: "outstanding", header: "Outstanding", cellClass: "tabular-nums", render: (row) => `${row.outstandingOrders} · ${formatNaira(row.outstandingKobo / 100)}` },
+                ]}
+                rowKey={(row) => row.method}
+                rows={report.payments}
+              />
+            </section>
+            <section className="grid content-start gap-3">
+              <h2 className="text-lg font-semibold text-foreground">Orders by status</h2>
+              <DataTable
+                caption="Orders and settled totals by order status"
+                columns={[
+                  { id: "status", header: "Status", render: (row) => <span className="capitalize">{statusLabel(row.status)}</span> },
+                  { id: "count", header: "Orders", cellClass: "tabular-nums", render: (row) => row.orderCount },
+                  { id: "settled", header: "Settled amount", cellClass: "tabular-nums", render: (row) => formatNaira(row.settledKobo / 100) },
+                ]}
+                rowKey={(row) => row.status}
+                rows={report.ordersByStatus}
+              />
+            </section>
+          </div>
 
-                return (
-                  <div className="flex items-center gap-2">
-                    <span className="tabular-nums text-foreground">
-                      {availableStock(record)}
-                    </span>
-                    <StockLevelBadge level={stockLevel(record)} />
-                  </div>
-                );
-              },
-            },
-          ]}
-          emptyState={
-            <EmptyState
-              title="No products to report on"
-              description="Product rows are built from the local catalogue, so this table stays empty until products exist."
+          <section className="grid content-start gap-3">
+            <h2 className="text-lg font-semibold text-foreground">Sales by category</h2>
+            <DataTable
+              caption="Product units and line value grouped by category"
+              columns={[
+                { id: "category", header: "Category", render: (row) => row.name },
+                { id: "products", header: "Products sold", cellClass: "tabular-nums", render: (row) => row.productsSold },
+                { id: "units", header: "Units", cellClass: "tabular-nums", render: (row) => row.unitsSold },
+                { id: "value", header: "Line value", cellClass: "tabular-nums", render: (row) => formatNaira(row.lineValueKobo / 100) },
+              ]}
+              emptyState={<EmptyState title="No category sales" description="Settled product sales will be grouped here." />}
+              rowKey={(row) => row.categoryId}
+              rows={report.categories}
             />
-          }
-          footer={
-            <tr>
-              <td className="px-4 py-3 font-semibold text-foreground" colSpan={1}>
-                Catalogue total
-              </td>
-              <td className="px-4 py-3 tabular-nums">
-                {byProduct.reduce((sum, row) => sum + row.units, 0)}
-              </td>
-              <td className="px-4 py-3 text-right font-semibold tabular-nums text-foreground">
-                {formatNaira(byProduct.reduce((sum, row) => sum + row.value, 0))}
-              </td>
-              <td className="px-4 py-3 text-right tabular-nums">100%</td>
-              <td className="px-4 py-3 text-muted">Stock is current, not windowed</td>
-            </tr>
-          }
-          rowKey={(row) => row.productId}
-          rows={byProduct}
-        />
-        <p className="mt-3 text-xs leading-5 text-muted">
-          The same grouping rule the dashboard best sellers use — only lines on non-cancelled
-          orders count — but ranked on value and cut to this window, so a figure here can be lower
-          than the all-time dashboard list. Products with no such lines show zero units, including
-          drafts that were never published.
-        </p>
-      </section>
+          </section>
 
-      <section>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-foreground">Orders and value by status</h2>
-          <Badge tone="neutral">All statuses counted</Badge>
-        </div>
-        <DataTable
-          caption="Order counts and recorded value grouped by order status"
-          columns={[
-            {
-              id: "status",
-              header: "Status",
-              render: (row) => <OrderStatusBadge status={row.status} />,
-            },
-            {
-              id: "count",
-              header: "Orders",
-              cellClass: "tabular-nums",
-              render: (row) => row.count,
-            },
-            {
-              id: "value",
-              header: "Recorded value",
-              cellClass: "text-right font-semibold tabular-nums",
-              render: (row) =>
-                row.status === "cancelled" ? (
-                  <span className="text-muted">Excluded</span>
-                ) : (
-                  formatNaira(row.value)
-                ),
-            },
-            {
-              id: "share",
-              header: "Share of value",
-              headerClass: "text-right",
-              cellClass: "text-right",
-              render: (row) => (
-                <ShareBar
-                  label={`${row.label} orders hold ${Math.round(row.share * 100)} percent of recorded value in the window`}
-                  share={row.share}
-                />
-              ),
-            },
-          ]}
-          footer={
-            <tr>
-              <td className="px-4 py-3 font-semibold text-foreground">Window total</td>
-              <td className="px-4 py-3 tabular-nums">{scope.orders.length}</td>
-              <td className="px-4 py-3 text-right font-semibold tabular-nums text-foreground">
-                {formatNaira(summary.recordedValue)}
-              </td>
-              <td className="px-4 py-3 text-right tabular-nums">100%</td>
-            </tr>
-          }
-          rowKey={(row) => row.status}
-          rows={byStatus}
-        />
-        <p className="mt-3 text-xs leading-5 text-muted">
-          Cancelled orders appear in the counts but contribute nothing to value: a status only adds
-          to revenue when it is not cancelled, so delivered plus processing equals the recorded
-          value shown above. The {scope.orders.length - scope.counted.length} cancelled{" "}
-          {scope.orders.length - scope.counted.length === 1 ? "order" : "orders"} in this window are
-          still real records — read them on the orders page.
-        </p>
-      </section>
-
-      <section>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-foreground">Value by customer record</h2>
-          <Badge tone="neutral">Sample directory only</Badge>
-        </div>
-        <DataTable
-          caption="Order counts and recorded value grouped by the customer on each order"
-          columns={[
-            {
-              id: "customer",
-              header: "Customer",
-              render: (row) => (
-                <div>
-                  <a
-                    className="font-semibold text-foreground underline-offset-4 hover:text-brand-copper hover:underline"
-                    href={`/admin/customers/${row.id}`}
-                  >
-                    {row.name}
-                  </a>
-                  <p className="text-xs text-muted">{row.city}</p>
-                </div>
-              ),
-            },
-            {
-              id: "orders",
-              header: "Orders",
-              cellClass: "tabular-nums",
-              render: (row) => row.orderCount,
-            },
-            {
-              id: "value",
-              header: "Recorded value",
-              cellClass: "text-right font-semibold tabular-nums",
-              render: (row) => formatNaira(row.totalValue),
-            },
-            {
-              id: "latest",
-              header: "Latest order",
-              render: (row) =>
-                row.lastOrderAt ? (
-                  <span className="text-muted">{formatDate(row.lastOrderAt)}</span>
-                ) : (
-                  <span className="text-muted">No order in the window</span>
-                ),
-            },
-          ]}
-          emptyState={
-            <EmptyState
-              title="No customer records"
-              description="Customer rows come from the sample directory behind the customers page."
+          <section className="grid content-start gap-3">
+            <h2 className="text-lg font-semibold text-foreground">Product sales and stock</h2>
+            <DataTable
+              caption="Product sales, publication status, and current stock"
+              columns={[
+                { id: "product", header: "Product", render: (row) => <TableRowLink href={`/admin/products/${row.productId}`}>{row.name}</TableRowLink> },
+                { id: "category", header: "Category", render: (row) => row.categoryName },
+                { id: "units", header: "Units sold", cellClass: "tabular-nums", render: (row) => row.unitsSold },
+                { id: "value", header: "Line value", cellClass: "tabular-nums", render: (row) => formatNaira(row.lineValueKobo / 100) },
+                { id: "stock", header: "Available now", cellClass: "tabular-nums", render: (row) => row.availableStock },
+                { id: "state", header: "Publication", render: (row) => <span className="capitalize">{row.publicationState}</span> },
+              ]}
+              emptyState={<EmptyState title="No product sales" description="Product performance will appear after settled orders." />}
+              rowKey={(row) => row.productId}
+              rows={report.products}
             />
-          }
-          footer={
-            <tr>
-              <td className="px-4 py-3 font-semibold text-foreground">
-                {byCustomer.length} directory entries
-              </td>
-              <td className="px-4 py-3 tabular-nums">
-                {byCustomer.reduce((sum, row) => sum + row.orderCount, 0)}
-              </td>
-              <td className="px-4 py-3 text-right font-semibold tabular-nums text-foreground">
-                {formatNaira(byCustomer.reduce((sum, row) => sum + row.totalValue, 0))}
-              </td>
-              <td className="px-4 py-3 text-muted">Same non-cancelled orders as above</td>
-            </tr>
-          }
-          rowKey={(row) => row.id}
-          rows={byCustomer}
-        />
-        <p className="mt-3 text-xs leading-5 text-muted">
-          These are fictional directory entries used for the prototype. Value follows the customer
-          field on each order and excludes cancelled orders.
-        </p>
-      </section>
+          </section>
 
-      <Card>
-        <h2 className="text-lg font-semibold text-foreground">How the window figures tie together</h2>
-        <ul className="mt-4 grid gap-2 text-sm leading-6 text-muted">
-          <li>
-            Line value {formatNaira(summary.lineValue)} plus delivery fees{" "}
-            {formatNaira(summary.deliveryValue)} equals the recorded value{" "}
-            <span className="font-semibold text-foreground">{formatNaira(summary.recordedValue)}</span>.
-          </li>
-          <li>
-            Category line values and product line values both add up to the same{" "}
-            {formatNaira(categoryValue)} because they group the identical set of order lines.
-          </li>
-          <li>
-            Customer values add up to the recorded value because they group the same non-cancelled
-            orders by the customer field on each order.
-          </li>
-          <li>
-            Average order value is the recorded value ÷ {scope.counted.length}{" "}
-            {scope.counted.length === 1 ? "order" : "orders"}, and items per order is{" "}
-            {summary.units} units ÷ the same count ={" "}
-            <span className="font-semibold text-foreground">
-              {summary.itemsPerOrder.toFixed(2)}
-            </span>
-            .
-          </li>
-        </ul>
-      </Card>
+          <div className="grid gap-6 xl:grid-cols-2">
+            <section className="grid content-start gap-3">
+              <h2 className="text-lg font-semibold text-foreground">Top customers</h2>
+              <DataTable
+                caption="Customers ranked by settled sales in this period"
+                columns={[
+                  { id: "customer", header: "Customer", render: (row) => <TableRowLink href={`/admin/customers/${row.customerId}`}>{row.name}</TableRowLink> },
+                  { id: "city", header: "City", render: (row) => row.city || "—" },
+                  { id: "orders", header: "Orders", cellClass: "tabular-nums", render: (row) => row.orderCount },
+                  { id: "settled", header: "Settled", cellClass: "tabular-nums", render: (row) => formatNaira(row.settledKobo / 100) },
+                  { id: "last", header: "Last order", render: (row) => row.lastOrderAt ? formatDateTime(row.lastOrderAt) : "—" },
+                ]}
+                emptyState={<EmptyState title="No customer sales" description="Customers with settled orders will appear here." />}
+                rowKey={(row) => row.customerId}
+                rows={report.customers}
+              />
+              <p className="text-xs text-muted">Customer list is capped by the report API.</p>
+            </section>
+            <section className="grid content-start gap-3">
+              <h2 className="text-lg font-semibold text-foreground">Customer growth</h2>
+              <TrendChart
+                points={growthPoints}
+                summary={`Weekly new customer registrations for ${report.period.from} to ${report.period.to}.`}
+                valueLabel={(value) => `${Math.round(value)} new`}
+              />
+            </section>
+          </div>
+
+          <section className="grid content-start gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-foreground">Low stock</h2>
+              <Badge tone="warning">{report.inventory.lowStockVariants} variants</Badge>
+            </div>
+            <DataTable
+              caption="Inventory variants at or below reorder point"
+              columns={[
+                { id: "product", header: "Product", render: (row) => row.productName },
+                { id: "sku", header: "SKU", render: (row) => row.sku },
+                { id: "available", header: "Available", cellClass: "tabular-nums", render: (row) => row.available },
+                { id: "reorder", header: "Reorder point", cellClass: "tabular-nums", render: (row) => row.reorderPoint },
+              ]}
+              emptyState={<EmptyState title="No low-stock variants" description="All tracked stock is above reorder point." />}
+              rowKey={(row) => row.variantId}
+              rows={report.inventory.variants}
+            />
+            {report.inventory.lowStockVariants > report.inventory.variants.length && (
+              <p className="text-xs text-muted">Showing the first {report.inventory.variants.length} low-stock variants.</p>
+            )}
+          </section>
+        </>
+      ) : !error ? (
+        <EmptyState title="Report unavailable" description="No report data is available right now." />
+      ) : null}
     </div>
   );
 }

@@ -40,12 +40,12 @@ export function TrendChart({ points, valueLabel, summary }: TrendChartProps) {
         })}
       </div>
       <table className="sr-only">
-        <caption>Weekly totals from local management records</caption>
+        <caption>Trend totals for the selected period</caption>
         <thead>
           <tr>
-            <th scope="col">Week starting</th>
+            <th scope="col">Period</th>
             <th scope="col">Orders</th>
-            <th scope="col">Value</th>
+            <th scope="col">Revenue or count</th>
           </tr>
         </thead>
         <tbody>

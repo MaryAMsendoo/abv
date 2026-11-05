@@ -1,141 +1,146 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { useEffect, useState } from "react";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { Select } from "@/components/ui/Input";
 import { DataTable, TableRowLink } from "@/components/admin/ui/DataTable";
-import { DataNotice } from "@/components/admin/ui/DataNotice";
 import { FilterBar } from "@/components/admin/ui/FilterBar";
-import { Pagination, paginate } from "@/components/admin/ui/Pagination";
+import { Pagination } from "@/components/admin/ui/Pagination";
 import { StatCard, StatGrid } from "@/components/admin/ui/StatCard";
-import {
-  OrderStatusBadge,
-  PaymentStatusBadge,
-} from "@/components/admin/ui/StatusBadges";
-import { OrderPreviewSheet } from "@/components/admin/orders/OrderPreviewSheet";
-import { useAdminState } from "@/context/AdminState";
+import { fetchAdminOrders, type AdminOrdersResponse } from "@/services/adminOrdersApi";
+import type { CustomerOrder } from "@/services/storefrontApi";
 import { formatDateTime } from "@/data/admin/format";
-import { ORDER_STATUS_LABEL } from "@/data/admin/selectors";
 import { formatNaira } from "@/lib/currency";
-import type { AdminOrderStatus, AdminPaymentMethod } from "@/data/admin/types";
 
-const PAGE_SIZE = 8;
-
+const PAGE_SIZE = 20;
 const ALL = "all";
 
-const METHODS: AdminPaymentMethod[] = ["card", "cash-on-delivery"];
+function paymentMethodLabel(method: CustomerOrder["paymentMethod"]) {
+  if (method === "cash_on_delivery") return "Cash on delivery";
+  if (method === "bank_transfer") return "Legacy bank transfer";
+  return "Paystack";
+}
 
-const STATUSES: AdminOrderStatus[] = ["processing", "delivered", "cancelled"];
+function statusLabel(status: CustomerOrder["status"]) {
+  return status.replaceAll("_", " ");
+}
 
-const METHOD_LABEL: Record<AdminPaymentMethod, string> = {
-  card: "Card",
-  "cash-on-delivery": "Cash on delivery",
-};
+function paymentTone(status: CustomerOrder["paymentStatus"]): "success" | "warning" | "danger" | "neutral" {
+  if (status === "paid") return "success";
+  if (status === "failed") return "danger";
+  if (status === "pending_verification") return "warning";
+  return "neutral";
+}
+
+function paymentStatusLabel(status: CustomerOrder["paymentStatus"]) {
+  return status.replaceAll("_", " ");
+}
 
 export function PaymentsPage() {
-  const { orders } = useAdminState();
   const [term, setTerm] = useState("");
-  const [method, setMethod] = useState<string>(ALL);
-  const [status, setStatus] = useState<string>(ALL);
+  const [search, setSearch] = useState("");
+  const [orderStatus, setOrderStatus] = useState(ALL);
+  const [method, setMethod] = useState(ALL);
+  const [paymentStatus, setPaymentStatus] = useState(ALL);
   const [page, setPage] = useState(1);
-  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [result, setResult] = useState<AdminOrdersResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
 
-  const filtered = useMemo(() => {
-    const needle = term.trim().toLowerCase();
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(term.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [term]);
 
-    return orders.filter((order) => {
-      if (method !== ALL && order.paymentMethod !== method) return false;
-      if (status !== ALL && order.status !== status) return false;
-      if (!needle) return true;
-
-      return (
-        order.orderNumber.toLowerCase().includes(needle) ||
-        order.customerName.toLowerCase().includes(needle)
-      );
-    });
-  }, [method, orders, status, term]);
-
-  const visible = paginate(filtered, page, PAGE_SIZE);
-  const preview = orders.find((order) => order.id === previewId) ?? null;
-
-  const shownValue = filtered.reduce((sum, order) => sum + order.total, 0);
-
-  function totalsFor(value: AdminPaymentMethod) {
-    const rows = filtered.filter((order) => order.paymentMethod === value);
-
-    return {
-      count: rows.length,
-      value: rows.reduce((sum, order) => sum + order.total, 0),
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    fetchAdminOrders({
+      status: orderStatus,
+      paymentMethod: method,
+      paymentStatus,
+      search,
+      page,
+      limit: PAGE_SIZE,
+    })
+      .then((response) => {
+        if (active) setResult(response);
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(requestError instanceof Error ? requestError.message : "Payments could not be loaded.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
     };
-  }
+  }, [orderStatus, method, paymentStatus, search, page, retry]);
 
-  const cardTotals = totalsFor("card");
-  const codTotals = totalsFor("cash-on-delivery");
-
-  function resetFilters() {
-    setTerm("");
-    setMethod(ALL);
-    setStatus(ALL);
-    setPage(1);
-  }
+  const rows = result?.data ?? [];
+  const total = result?.pagination.total ?? 0;
+  const paidOnPage = rows.filter((order) => order.paymentStatus === "paid").length;
+  const paidValueOnPage = rows
+    .filter((order) => order.paymentStatus === "paid")
+    .reduce((sum, order) => sum + order.totalKobo, 0);
 
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
         eyebrow="Store management"
         title="Payments"
-        description="Read-only view of the payment method chosen on each local order, with the order status beside it."
-        action={
-          <ButtonLink href="/admin/orders" variant="outline">
-            All orders
-          </ButtonLink>
-        }
+        description="Live payment status and method recorded on customer orders."
+        action={<a className="inline-flex min-h-11 items-center rounded-md border border-border bg-white px-4 text-sm font-semibold text-foreground hover:bg-surface" href="/admin/reports">Payment reports</a>}
       />
 
-      <DataNotice tone="warning">
-        No money moves in this prototype. There is no payment provider, no transaction record and
-        no refund path, so no order here can be charged, captured or marked paid. Every order keeps
-        the payment status Not processed; this page only reports the method selected at checkout.
-      </DataNotice>
+      <p className="rounded-lg border border-border bg-surface-subtle px-4 py-3 text-sm leading-6 text-muted">
+        Payments are settled only after Paystack verification or a recorded COD collection. Use the
+        order detail page to review verification and collection records.
+      </p>
 
       <StatGrid>
-        <StatCard
-          hint={`${formatNaira(cardTotals.value)} in amounts shown`}
-          label="Card orders"
-          value={`${cardTotals.count}`}
-        />
-        <StatCard
-          hint={`${formatNaira(codTotals.value)} in amounts shown`}
-          label="Cash on delivery"
-          value={`${codTotals.count}`}
-        />
-        <StatCard
-          hint={`of ${orders.length} orders on file`}
-          label="Orders listed"
-          value={`${filtered.length}`}
-        />
-        <StatCard
-          hint="Displayed total only. Nothing in this figure has been settled."
-          label="Amount shown"
-          value={formatNaira(shownValue)}
-        />
+        <StatCard label="Matching orders" value={String(total)} hint="All matching records across result pages." />
+        <StatCard label="Paid on this page" value={String(paidOnPage)} hint={`Current page only · ${formatNaira(paidValueOnPage / 100)}`} />
+        <StatCard label="Page" value={`${page} / ${Math.max(result?.pagination.totalPages ?? 1, 1)}`} hint={`Up to ${PAGE_SIZE} orders per page.`} />
       </StatGrid>
 
       <FilterBar
-        onSearchChange={(value) => {
-          setTerm(value);
-          setPage(1);
-        }}
-        resultLabel={`${filtered.length} of ${orders.length} orders match`}
+        onSearchChange={setTerm}
+        resultLabel={loading ? "Loading matching orders…" : `${rows.length} of ${total} orders on this page`}
         searchId="payment-search"
         searchLabel="Search orders"
-        searchPlaceholder="Order number or customer"
+        searchPlaceholder="Order number, customer, email, or phone"
         searchValue={term}
       >
         <Select
-          id="method-filter"
+          id="payment-order-status-filter"
+          label="Order status"
+          onChange={(event) => {
+            setOrderStatus(event.target.value);
+            setPage(1);
+          }}
+          value={orderStatus}
+        >
+          <option value={ALL}>All order statuses</option>
+          <option value="pending">Pending</option>
+          <option value="accepted">Accepted</option>
+          <option value="rejected">Rejected</option>
+          <option value="on_transit">In transit</option>
+          <option value="delivered">Delivered</option>
+          <option value="cancelled">Cancelled</option>
+        </Select>
+        <Select
+          id="payment-method-filter"
           label="Method"
           onChange={(event) => {
             setMethod(event.target.value);
@@ -144,116 +149,105 @@ export function PaymentsPage() {
           value={method}
         >
           <option value={ALL}>All methods</option>
-          {METHODS.map((entry) => (
-            <option key={entry} value={entry}>
-              {METHOD_LABEL[entry]}
-            </option>
-          ))}
+          <option value="paystack">Paystack</option>
+          <option value="cash_on_delivery">Cash on delivery</option>
+          <option value="bank_transfer">Legacy bank transfer</option>
         </Select>
         <Select
-          id="order-status-filter"
-          label="Order status"
+          id="payment-status-filter"
+          label="Payment status"
           onChange={(event) => {
-            setStatus(event.target.value);
+            setPaymentStatus(event.target.value);
             setPage(1);
           }}
-          value={status}
+          value={paymentStatus}
         >
-          <option value={ALL}>Any status</option>
-          {STATUSES.map((entry) => (
-            <option key={entry} value={entry}>
-              {ORDER_STATUS_LABEL[entry]}
-            </option>
-          ))}
+          <option value={ALL}>All payment statuses</option>
+          <option value="unpaid">Unpaid</option>
+          <option value="pending_verification">Pending verification</option>
+          <option value="paid">Paid / settled</option>
+          <option value="failed">Failed</option>
         </Select>
       </FilterBar>
 
-      <DataTable
-        caption="Payment method and status recorded on local admin orders"
-        columns={[
-          {
-            id: "order",
-            header: "Order",
-            render: (order) => (
-              <div className="min-w-0">
-                <TableRowLink href={`/admin/orders/${order.id}`}>
-                  {order.orderNumber}
-                </TableRowLink>
-                <p className="text-xs text-muted">{formatDateTime(order.createdAt)}</p>
-              </div>
-            ),
-          },
-          {
-            id: "customer",
-            header: "Customer",
-            render: (order) => (
-              <div className="min-w-0">
-                <p className="font-medium text-foreground">{order.customerName}</p>
-                <p className="truncate text-xs text-muted">{order.contactEmail}</p>
-              </div>
-            ),
-          },
-          {
-            id: "amount",
-            header: "Amount due",
-            cellClass: "tabular-nums",
-            render: (order) => formatNaira(order.total),
-          },
-          {
-            id: "method",
-            header: "Selected method",
-            render: (order) => METHOD_LABEL[order.paymentMethod],
-          },
-          {
-            id: "status",
-            header: "Order status",
-            render: (order) => <OrderStatusBadge status={order.status} />,
-          },
-          {
-            id: "payment",
-            header: "Payment",
-            render: () => <PaymentStatusBadge />,
-          },
-          {
-            id: "preview",
-            header: "Details",
-            headerClass: "text-right",
-            cellClass: "text-right",
-            render: (order) => (
-              <button
-                className="inline-flex min-h-9 items-center rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface"
-                onClick={() => setPreviewId(order.id)}
-                type="button"
-              >
-                Preview
-              </button>
-            ),
-          },
-        ]}
-        emptyState={
-          <EmptyState
-            description="Clear the search term or choose another method to see more orders."
-            title="No orders match those filters"
-            action={
-              <Button onClick={resetFilters} variant="outline">
-                Reset filters
-              </Button>
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">
+          <span>{error}</span>
+          <Button disabled={loading} onClick={() => setRetry((value) => value + 1)} variant="outline">Retry</Button>
+        </div>
+      )}
+      {loading && !result ? (
+        <p aria-live="polite" className="text-sm text-muted">Loading payment records…</p>
+      ) : (
+        <>
+          <DataTable
+            caption="Live order payment status"
+            columns={[
+              {
+                id: "order",
+                header: "Order",
+                render: (order) => (
+                  <div>
+                    <TableRowLink href={`/admin/orders/${order.id}`}>{order.orderNumber}</TableRowLink>
+                    <p className="text-xs text-muted">{formatDateTime(order.createdAt)}</p>
+                  </div>
+                ),
+              },
+              {
+                id: "customer",
+                header: "Customer",
+                render: (order) => (
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground">{order.recipientNameSnapshot}</p>
+                    <p className="truncate text-xs text-muted">{order.recipientEmailSnapshot ?? order.recipientPhoneSnapshot}</p>
+                  </div>
+                ),
+              },
+              {
+                id: "amount",
+                header: "Order total",
+                cellClass: "tabular-nums",
+                render: (order) => formatNaira(order.totalKobo / 100),
+              },
+              {
+                id: "method",
+                header: "Method",
+                render: (order) => paymentMethodLabel(order.paymentMethod),
+              },
+              {
+                id: "status",
+                header: "Order status",
+                render: (order) => <span className="capitalize">{statusLabel(order.status)}</span>,
+              },
+              {
+                id: "payment",
+                header: "Payment",
+                render: (order) => (
+                  <Badge tone={paymentTone(order.paymentStatus)}>
+                    {paymentStatusLabel(order.paymentStatus)}
+                  </Badge>
+                ),
+              },
+            ]}
+            emptyState={
+              <EmptyState
+                title="No matching payments"
+                description="Change the filters or search term to find other order payment records."
+                action={<Button onClick={() => { setTerm(""); setSearch(""); setOrderStatus(ALL); setMethod(ALL); setPaymentStatus(ALL); setPage(1); }} variant="outline">Reset filters</Button>}
+              />
             }
+            rowKey={(order) => order.id}
+            rows={rows}
           />
-        }
-        rowKey={(order) => order.id}
-        rows={visible}
-      />
-
-      <Pagination
-        label="orders"
-        onPageChange={setPage}
-        page={page}
-        pageSize={PAGE_SIZE}
-        total={filtered.length}
-      />
-
-      <OrderPreviewSheet onClose={() => setPreviewId(null)} order={preview} />
+          <Pagination
+            label="orders"
+            onPageChange={setPage}
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+          />
+        </>
+      )}
     </div>
   );
 }

@@ -84,6 +84,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
   }
 
   if (
+    pathname !== "/admin" &&
     !pathname.startsWith("/admin/products") &&
     !pathname.startsWith("/admin/categories") &&
     !pathname.startsWith("/admin/settings") &&
@@ -92,6 +93,8 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     !pathname.startsWith("/admin/roles") &&
     !pathname.startsWith("/admin/inventory") &&
     !pathname.startsWith("/admin/orders") &&
+    !pathname.startsWith("/admin/payments") &&
+    !pathname.startsWith("/admin/reports") &&
     !/^\/admin\/products\/[^/]+$/.test(pathname)
   ) {
     return (
