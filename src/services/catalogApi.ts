@@ -29,6 +29,58 @@ export type RealAdminProduct = {
   updatedAt: string;
 };
 
+export type AdminProductDetail = {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  name: string;
+  slug: string;
+  description: string;
+  brand: string | null;
+  basePriceKobo: string;
+  publicationState: "draft" | "published" | "archived";
+  isFeatured: boolean;
+  isNew: boolean;
+  images: Array<{
+    id: string;
+    url: string;
+    altText: string;
+    displayOrder: number;
+    isPrimary: boolean;
+  }>;
+  optionGroups: Array<{
+    id: string;
+    name: string;
+    values: string[];
+  }>;
+  variants: Array<{
+    id: string;
+    sku: string;
+    priceOverrideKobo: string | null;
+    isDefault: boolean;
+    isActive: boolean;
+    initialStock: string;
+    inventory: {
+      onHand: number;
+      reserved: number;
+      available: number;
+      reorderPoint: number;
+    };
+    options: Record<string, string>;
+  }>;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export async function fetchAdminProductDetail(
+  productId: string,
+): Promise<AdminProductDetail> {
+  const { product } = await api<{ product: AdminProductDetail }>(
+    `/admin/products/${encodeURIComponent(productId)}`,
+  );
+  return product;
+}
+
 export async function listRealCategories(): Promise<RealCategory[]> {
   const { categories } = await api<{ categories: RealCategory[] }>("/admin/categories");
   return categories;
