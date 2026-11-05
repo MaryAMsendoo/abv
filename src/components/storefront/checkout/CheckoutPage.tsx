@@ -70,8 +70,10 @@ export function CheckoutPage() {
   >("paystack");
   const [selectedState, setSelectedState] = useState("Lagos");
   const [city, setCity] = useState("Ikeja");
-  const [deliveryFee, setDeliveryFee] = useState(2500);
-  const [isQuoting, setIsQuoting] = useState(false);
+  const [deliveryFee, setDeliveryFee] = useState(0);
+  const [isQuoting, setIsQuoting] = useState(true);
+  const [quotedState, setQuotedState] = useState("");
+  const [deliveryQuoteError, setDeliveryQuoteError] = useState("");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -85,14 +87,23 @@ export function CheckoutPage() {
     async function updateQuote() {
       if (!selectedState) return;
       setIsQuoting(true);
+      setQuotedState("");
+      setDeliveryQuoteError("");
       try {
         const quote = await fetchDeliveryQuote(selectedState, city);
         if (active) {
           setDeliveryFee(quote.feeNaira);
+          setQuotedState(selectedState);
         }
-      } catch {
+      } catch (error) {
         if (active) {
-          setDeliveryFee(selectedState.toLowerCase().includes("lagos") ? 2500 : 4000);
+          setDeliveryFee(0);
+          setQuotedState("");
+          setDeliveryQuoteError(
+            error instanceof Error
+              ? error.message
+              : "A delivery rate is not available for this state yet.",
+          );
         }
       } finally {
         if (active) setIsQuoting(false);
@@ -472,6 +483,12 @@ export function CheckoutPage() {
               </div>
             </dl>
 
+            {deliveryQuoteError && (
+              <div className="mt-4 rounded-md border border-danger/30 bg-danger/5 p-3 text-xs text-danger" role="alert">
+                {deliveryQuoteError}
+              </div>
+            )}
+
             {errorMessage && (
               <div className="mt-4 rounded-md border border-danger/30 bg-danger/5 p-3 text-xs text-danger" role="alert">
                 {errorMessage}
@@ -480,7 +497,12 @@ export function CheckoutPage() {
 
             <Button
               className="mt-6 w-full py-3 text-base font-semibold"
-              disabled={isSubmitting}
+              disabled={
+                isSubmitting ||
+                isQuoting ||
+                quotedState !== selectedState ||
+                Boolean(deliveryQuoteError)
+              }
               type="submit"
             >
               {isSubmitting

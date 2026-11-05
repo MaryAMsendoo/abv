@@ -7,7 +7,6 @@ import { DeliverySettings } from "@/components/admin/settings/DeliverySettings";
 import { PreferenceSettings } from "@/components/admin/settings/PreferenceSettings";
 import { StoreProfileSettings } from "@/components/admin/settings/StoreProfileSettings";
 import { useAdminState } from "@/context/AdminState";
-import { formatNaira } from "@/lib/currency";
 
 export function SettingsPage() {
   const { settings } = useAdminState();
@@ -17,26 +16,26 @@ export function SettingsPage() {
       <PageHeading
         eyebrow="Store administration"
         title="Settings"
-        description="Store identity, the delivery fee figure, and two admin preferences. Everything here is a local record for this session."
+        description="Configure delivery rates for checkout, along with store identity and admin preferences."
       />
 
       <DataNotice tone="warning">
-        These values are session-only admin state: a page reload returns them to the seeded copy,
-        no notification is ever sent, and no credential, key or payment or gateway integration
-        belongs on this page.
+        Delivery rates are loaded from and saved to the backend. Store profile and preference
+        controls on this page are still local admin state and do not update backend settings.
       </DataNotice>
 
       <StoreProfileSettings />
 
+      <DeliverySettings />
+
       <div className="grid gap-6 xl:grid-cols-2">
-        <DeliverySettings />
         <PreferenceSettings />
       </div>
 
       <Card>
         <h2 className="text-lg font-semibold text-foreground">Effective for this session</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
-          What the provider holds right now, after any save above.
+          Current values held in this browser session for the local-only settings below.
         </p>
         <dl className="mt-5 grid gap-4 sm:grid-cols-2">
           <div>
@@ -61,10 +60,10 @@ export function SettingsPage() {
           </div>
           <div>
             <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-              Currency and delivery fee
+              Currency
             </dt>
             <dd className="mt-1 text-sm text-foreground">
-              {settings.currency} · {formatNaira(settings.deliveryFee)}
+              {settings.currency}
             </dd>
           </div>
           <div>
