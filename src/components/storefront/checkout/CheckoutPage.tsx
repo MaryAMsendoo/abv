@@ -106,16 +106,16 @@ export function CheckoutPage() {
       try {
         let cart = await fetchCustomerCart();
         const backendVariantIds = new Set(cart.items.map((item) => item.variantId));
-        const legacyVariantId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        const legacyVariantId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
         const localItemsToSync = cartItems.filter(
           (item) =>
-            legacyVariantId.test(item.productId) &&
-            !backendVariantIds.has(item.productId),
+            legacyVariantId.test(item.variantId ?? item.productId) &&
+            !backendVariantIds.has(item.variantId ?? item.productId),
         );
 
         await Promise.all(
           localItemsToSync.map((item) =>
-            setCustomerCartItem(item.productId, item.quantity),
+            setCustomerCartItem(item.variantId ?? item.productId, item.quantity),
           ),
         );
         if (localItemsToSync.length > 0) {

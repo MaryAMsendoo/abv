@@ -56,6 +56,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
 
   // State
   const [quantity, setQuantity] = useState(1);
+  const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [activeGalleryIndex, setActiveGalleryIndex] = useState(0);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(
     () => {
@@ -99,26 +100,62 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
     setNotice("");
   }
 
-  function handleAddToCart() {
+  async function handleAddToCart() {
     if (outOfStock) {
       setNotice("This variant is out of stock.");
       return;
     }
-    // When we have a backend variant, use the variantId as the cart key so
-    // checkout can look it up server-side. Fall back to productId for legacy.
-    const cartKey = selectedVariant?.id ?? productId;
-    addToCart(cartKey, quantity, selectedOptions);
-    setNotice(`${quantity} × ${name} added to your cart.`);
+    setIsAddingToCart(true);
+    try {
+      await addToCart(productId, quantity, selectedOptions, selectedVariant?.id, {
+        name,
+        slug,
+        image: mainImageUrl,
+        imageAlt: mainImageAlt,
+        priceKobo: Number(
+          selectedVariant?.priceKobo ?? detail?.priceKobo ?? displayPriceNaira * 100,
+        ),
+        availableQuantity: availableStock,
+      });
+      setNotice(`${quantity} × ${name} added to your cart.`);
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "This item could not be added to your cart. Please try again.",
+      );
+    } finally {
+      setIsAddingToCart(false);
+    }
   }
 
-  function handleBuyNow() {
+  async function handleBuyNow() {
     if (outOfStock) {
       setNotice("This variant is out of stock.");
       return;
     }
-    const cartKey = selectedVariant?.id ?? productId;
-    addToCart(cartKey, quantity, selectedOptions);
-    router.push("/checkout");
+    setIsAddingToCart(true);
+    try {
+      await addToCart(productId, quantity, selectedOptions, selectedVariant?.id, {
+        name,
+        slug,
+        image: mainImageUrl,
+        imageAlt: mainImageAlt,
+        priceKobo: Number(
+          selectedVariant?.priceKobo ?? detail?.priceKobo ?? displayPriceNaira * 100,
+        ),
+        availableQuantity: availableStock,
+      });
+      router.push("/checkout");
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "This item could not be added to your cart. Please try again.",
+      );
+    } finally {
+      setIsAddingToCart(false);
+    }
   }
 
   return (
@@ -360,11 +397,11 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
               </div>
               <Button
                 className="min-w-36 flex-1 sm:flex-none"
-                disabled={outOfStock}
+                disabled={outOfStock || isAddingToCart}
                 onClick={handleAddToCart}
                 variant="secondary"
               >
-                {outOfStock ? "Out of stock" : "Add to cart"}
+                {outOfStock ? "Out of stock" : isAddingToCart ? "Adding…" : "Add to cart"}
               </Button>
               <Button
                 aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
@@ -388,10 +425,10 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
             </div>
             <Button
               className="mt-3 w-full sm:w-auto"
-              disabled={outOfStock}
+              disabled={outOfStock || isAddingToCart}
               onClick={handleBuyNow}
             >
-              Buy now
+              {isAddingToCart ? "Adding…" : "Buy now"}
             </Button>
             <p aria-live="polite" className="mt-3 min-h-6 text-sm text-brand-copper">
               {notice}

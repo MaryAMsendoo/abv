@@ -46,19 +46,19 @@ export function CartPage() {
 
     return cartItems.flatMap((item) => {
       const product = products.find((entry) => entry.id === item.productId);
-      if (!product) return [];
+      if (!product && !item.name) return [];
       return [
         {
           key: item.key,
-          productId: item.productId,
+          productId: item.variantId ?? item.productId,
           quantity: item.quantity,
           variants: item.variants,
-          name: product.name,
-          slug: product.slug,
-          image: product.image,
-          imageAlt: product.imageAlt,
-          unitPriceKobo: product.price * 100,
-          availableStock: Infinity,
+          name: item.name ?? product!.name,
+          slug: item.slug ?? product!.slug,
+          image: item.image ?? product!.image,
+          imageAlt: item.imageAlt ?? product!.imageAlt,
+          unitPriceKobo: item.priceKobo ?? product!.price * 100,
+          availableStock: item.availableQuantity ?? Infinity,
         },
       ];
     });

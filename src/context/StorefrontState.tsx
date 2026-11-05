@@ -39,7 +39,16 @@ type StorefrontState = {
     productId: string,
     quantity: number,
     variants?: Record<string, string>,
-  ) => void;
+    variantId?: string,
+    product?: {
+      name: string;
+      slug: string;
+      image: string;
+      imageAlt: string;
+      priceKobo: number;
+      availableQuantity: number;
+    },
+  ) => Promise<void>;
   setCartQuantity: (key: string, quantity: number) => void;
   removeFromCart: (key: string) => void;
   clearCart: () => void;
@@ -72,12 +81,33 @@ function hasCartItemShape(value: unknown) {
     value.productId.length > 0 &&
     Number.isInteger(value.quantity) &&
     Number(value.quantity) > 0 &&
+    (value.variantId === undefined || typeof value.variantId === "string") &&
+    (value.name === undefined || typeof value.name === "string") &&
+    (value.slug === undefined || typeof value.slug === "string") &&
+    (value.image === undefined || typeof value.image === "string") &&
+    (value.imageAlt === undefined || typeof value.imageAlt === "string") &&
+    (value.priceKobo === undefined ||
+      (typeof value.priceKobo === "number" &&
+        Number.isFinite(value.priceKobo) &&
+        value.priceKobo >= 0)) &&
+    (value.availableQuantity === undefined ||
+      (typeof value.availableQuantity === "number" &&
+        Number.isInteger(value.availableQuantity) &&
+        value.availableQuantity >= 0)) &&
     isVariants(value.variants)
   );
 }
 
 function isCartItem(value: unknown): value is CartItem {
   return hasCartItemShape(value);
+}
+
+function matchesCartKey(item: CartItem, key: string) {
+  return (
+    item.key === key ||
+    item.variantId === key ||
+    (!item.variantId && item.productId === key)
+  );
 }
 
 function readSavedState(): {
@@ -160,12 +190,12 @@ export function StorefrontStateProvider({
           // into the backend cart, then replace local state with backend state.
           const backendVariantIds = new Set(cart.items.map((i) => i.variantId));
           const localOnlyItems = cartItems.filter(
-            (item) => !backendVariantIds.has(item.productId),
+            (item) => !backendVariantIds.has(item.variantId ?? item.productId),
           );
 
           // Push local-only items to backend (fire and forget, errors silently ignored)
           const pushLocal = localOnlyItems.map((item) =>
-            setCustomerCartItem(item.productId, item.quantity).catch(() => null),
+            setCustomerCartItem(item.variantId ?? item.productId, item.quantity).catch(() => null),
           );
 
           // After pushing local items, re-fetch for canonical state
@@ -217,10 +247,19 @@ export function StorefrontStateProvider({
 
   // ─── Cart actions ─────────────────────────────────────────────────────────
   const addToCart = useCallback(
-    (
+    async (
       productId: string,
       quantity: number,
       variants: Record<string, string> = {},
+      variantId?: string,
+      product?: {
+        name: string;
+        slug: string;
+        image: string;
+        imageAlt: string;
+        priceKobo: number;
+        availableQuantity: number;
+      },
     ) => {
       if (!productId || typeof productId !== "string") {
         throw new Error("Invalid product ID.");
@@ -235,38 +274,42 @@ export function StorefrontStateProvider({
           first.localeCompare(second),
         ),
       );
-      const key = `${productId}:${JSON.stringify(
+      const cartProductId = variantId ?? productId;
+      const key = `${cartProductId}:${JSON.stringify(
         Object.entries(normalizedVariants),
       )}`;
+      const localItem = cartItems.find((item) => item.key === key);
+      let newQuantity = localItem?.quantity ?? 0;
+
+      if (account) {
+        const currentCart = await fetchCustomerCart();
+        const backendQuantity =
+          currentCart.items.find((item) => item.variantId === cartProductId)
+            ?.quantity ?? 0;
+        newQuantity = (backendQuantity > 0 ? backendQuantity : newQuantity) + quantity;
+        const updatedCart = await setCustomerCartItem(cartProductId, newQuantity);
+        setBackendCart(updatedCart);
+      } else {
+        newQuantity += quantity;
+      }
 
       setCartItems((current) => {
         const matchingItem = current.find((item) => item.key === key);
-        const newQuantity = matchingItem
-          ? matchingItem.quantity + quantity
-          : quantity;
-
-        // Mirror to backend if signed in (productId is the variantId for backend items)
-        if (account) {
-          void setCustomerCartItem(productId, newQuantity)
-            .then((cart) => setBackendCart(cart))
-            .catch(() => {});
-        }
-
-        if (matchingItem) {
-          return current.map((item) =>
-            item.key === key
-              ? { ...item, quantity: item.quantity + quantity }
-              : item,
-          );
-        }
-
-        return [
-          ...current,
-          { key, productId, quantity, variants: normalizedVariants },
-        ];
+        const updatedItem: CartItem = {
+          ...matchingItem,
+          key,
+          productId,
+          ...(variantId ? { variantId } : {}),
+          quantity: newQuantity,
+          variants: normalizedVariants,
+          ...(product ?? {}),
+        };
+        return matchingItem
+          ? current.map((item) => (item.key === key ? updatedItem : item))
+          : [...current, updatedItem];
       });
     },
-    [account],
+    [account, cartItems],
   );
 
   const setCartQuantity = useCallback(
@@ -276,14 +319,18 @@ export function StorefrontStateProvider({
       }
 
       setCartItems((current) => {
-        const item = current.find((i) => i.key === key);
+        const item = current.find((cartItem) => matchesCartKey(cartItem, key));
         // Mirror to backend
         if (account && item) {
-          void setCustomerCartItem(item.productId, quantity)
+          void setCustomerCartItem(item.variantId ?? item.productId, quantity)
             .then((cart) => setBackendCart(cart))
-            .catch(() => {});
+            .catch((error: unknown) =>
+              console.error("Unable to update the saved cart quantity.", error),
+            );
         }
-        return current.map((i) => (i.key === key ? { ...i, quantity } : i));
+        return current.map((cartItem) =>
+          matchesCartKey(cartItem, key) ? { ...cartItem, quantity } : cartItem,
+        );
       });
     },
     [account],
@@ -292,13 +339,15 @@ export function StorefrontStateProvider({
   const removeFromCart = useCallback(
     (key: string) => {
       setCartItems((current) => {
-        const item = current.find((i) => i.key === key);
+        const item = current.find((cartItem) => matchesCartKey(cartItem, key));
         if (account && item) {
-          void removeCustomerCartItem(item.productId)
+          void removeCustomerCartItem(item.variantId ?? item.productId)
             .then((cart) => setBackendCart(cart))
-            .catch(() => {});
+            .catch((error: unknown) =>
+              console.error("Unable to remove the item from the saved cart.", error),
+            );
         }
-        return current.filter((i) => i.key !== key);
+        return current.filter((cartItem) => !matchesCartKey(cartItem, key));
       });
     },
     [account],
