@@ -33,26 +33,24 @@ function apiToProduct(p: {
   slug: string;
   description: string;
   startingPriceNaira: number;
-  primaryImage: { url: string; altText: string } | null;
-  category: { id: string; name: string; slug: string };
+  imageUrl: string | null;
+  category: { name: string; slug: string };
   rating: number;
   reviewCount: number;
-  isFeatured: boolean;
-  isNew: boolean;
 }): Product {
   return {
     id: p.id,
     name: p.name,
     slug: p.slug,
     description: p.description,
-    categoryId: p.category.id,
+    categoryId: p.category.slug,
     price: p.startingPriceNaira,
-    image: p.primaryImage?.url ?? "/assets/abv-logo.png",
-    imageAlt: p.primaryImage?.altText ?? p.name,
+    image: p.imageUrl ?? "/assets/abv-logo.png",
+    imageAlt: p.name,
     rating: p.rating,
     reviewCount: p.reviewCount,
-    featured: p.isFeatured,
-    isNew: p.isNew,
+    featured: false,
+    isNew: false,
   };
 }
 

@@ -248,6 +248,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
                 className="object-contain p-2"
                 fill
                 src={receiptUrl}
+                unoptimized
               />
             </div>
             {liveOrder?.bankTransferNote && (

@@ -12,25 +12,19 @@ export type PublicCategory = {
 
 export type PublicProductSummary = {
   id: string;
-  name: string;
   slug: string;
+  name: string;
   description: string;
   brand: string | null;
-  basePriceKobo: string;
-  publicationState: "published";
-  isFeatured: boolean;
-  isNew: boolean;
-  primaryImage: {
-    url: string;
-    altText: string;
-  } | null;
+  priceKobo: string;
   category: {
-    id: string;
     name: string;
     slug: string;
   };
+  imageUrl: string | null;
   rating: number;
   reviewCount: number;
+  createdAt: string;
   startingPriceNaira: number;
 };
 
@@ -40,10 +34,11 @@ export type PublicProductDetail = {
   slug: string;
   description: string;
   brand: string | null;
-  basePriceKobo: string;
-  publicationState: "published";
-  isFeatured: boolean;
-  isNew: boolean;
+  priceKobo: string;
+  category: {
+    name: string;
+    slug: string;
+  };
   images: Array<{
     id: string;
     url: string;
@@ -59,18 +54,15 @@ export type PublicProductDetail = {
   variants: Array<{
     id: string;
     sku: string;
-    priceOverrideKobo: string | null;
+    priceKobo: string;
     isDefault: boolean;
-    availableStock: number;
+    availableQuantity: string;
     options: Record<string, string>;
   }>;
-  category: {
-    id: string;
-    name: string;
-    slug: string;
-  };
   rating: number;
   reviewCount: number;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type BackendAddress = {
@@ -137,7 +129,7 @@ export async function fetchStoreProducts(params?: {
 }): Promise<{ products: PublicProductSummary[]; nextCursor: string | null }> {
   const query = new URLSearchParams();
   if (params?.category) query.set("category", params.category);
-  if (params?.search) query.set("search", params.search);
+  if (params?.search) query.set("q", params.search);
   if (params?.sort) query.set("sort", params.sort);
   if (params?.limit) query.set("limit", String(params.limit));
   if (params?.cursor) query.set("cursor", params.cursor);
@@ -145,16 +137,16 @@ export async function fetchStoreProducts(params?: {
   const qs = query.toString();
   const endpoint = `/products${qs ? `?${qs}` : ""}`;
   const response = await api<{
-    products: PublicProductSummary[];
-    pageInfo?: { nextCursor: string | null; hasNextPage: boolean };
+    products: Omit<PublicProductSummary, "startingPriceNaira">[];
+    page: { nextCursor: string | null; hasMore: boolean };
   }>(endpoint);
 
   return {
     products: response.products.map((p) => ({
       ...p,
-      startingPriceNaira: Math.round(Number(p.basePriceKobo) / 100),
+      startingPriceNaira: Math.round(Number(p.priceKobo) / 100),
     })),
-    nextCursor: response.pageInfo?.nextCursor ?? null,
+    nextCursor: response.page.nextCursor,
   };
 }
 

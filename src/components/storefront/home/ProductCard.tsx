@@ -43,6 +43,7 @@ export function ProductCard({ product }: ProductCardProps) {
             fill
             sizes="(max-width: 639px) 76vw, (max-width: 1023px) 42vw, (max-width: 1279px) 30vw, 22vw"
             src={product.image}
+            unoptimized
           />
           {discount && (
             <Badge

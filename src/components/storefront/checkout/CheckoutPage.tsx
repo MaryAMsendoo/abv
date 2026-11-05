@@ -571,6 +571,7 @@ export function CheckoutPage() {
                         fill
                         sizes="56px"
                         src={image}
+                        unoptimized
                       />
                       <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-foreground text-xs font-semibold text-white">
                         {item.quantity}

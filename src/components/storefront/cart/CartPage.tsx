@@ -113,6 +113,7 @@ export function CartPage() {
                       fill
                       sizes="(max-width: 639px) 88px, 112px"
                       src={item.image}
+                      unoptimized
                     />
                   </Link>
                   <div className="min-w-0">

@@ -50,6 +50,7 @@ export function NewArrivalsSection({ products }: NewArrivalsSectionProps) {
                   loading="lazy"
                   sizes="(max-width: 639px) 75vw, (max-width: 1023px) 40vw, 25vw"
                   src={product.image}
+                  unoptimized
                 />
               </span>
             </Link>

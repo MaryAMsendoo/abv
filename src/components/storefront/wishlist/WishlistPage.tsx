@@ -78,6 +78,7 @@ export function WishlistPage() {
                         fill
                         sizes="(max-width: 639px) 76vw, (max-width: 1023px) 42vw, (max-width: 1279px) 30vw, 22vw"
                         src={item.imageUrl ?? "/assets/abv-logo.png"}
+                        unoptimized
                       />
                     </Link>
                     <button

@@ -40,12 +40,12 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
   const categoryName = detail?.category.name;
   const categorySlug = detail?.category.slug;
   const productId = detail?.id ?? product!.id;
-  const isNew = detail?.isNew ?? product?.isNew ?? false;
+  const isNew = product?.isNew ?? false;
   const optionGroups = detail?.optionGroups ?? [];
   const legacyVariants = product?.variants ?? [];
   const gallery = detail?.images ?? [];
   const basePriceNaira = detail
-    ? Math.round(Number(detail.basePriceKobo) / 100)
+    ? Math.round(Number(detail.priceKobo) / 100)
     : product!.price;
   const compareAtNaira = product?.compareAtPrice;
 
@@ -77,10 +77,12 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
   const selectedVariant = detail
     ? resolveSelectedVariant(detail, selectedOptions)
     : null;
-  const displayPriceNaira = selectedVariant?.priceOverrideKobo
-    ? Math.round(Number(selectedVariant.priceOverrideKobo) / 100)
+  const displayPriceNaira = selectedVariant
+    ? Math.round(Number(selectedVariant.priceKobo) / 100)
     : basePriceNaira;
-  const availableStock = selectedVariant?.availableStock ?? 9999;
+  const availableStock = selectedVariant
+    ? Number(selectedVariant.availableQuantity)
+    : 9999;
   const outOfStock = availableStock === 0;
 
   // Discount badge
@@ -166,6 +168,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                 priority
                 sizes="(max-width: 1023px) 100vw, 60vw"
                 src={activeImage.url}
+                unoptimized
               />
             </div>
             {gallery.length > 1 && (
@@ -188,6 +191,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                       fill
                       sizes="64px"
                       src={img.url}
+                      unoptimized
                     />
                   </button>
                 ))}
@@ -250,7 +254,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                     );
                     const optionOutOfStock =
                       detail && matchingVariant
-                        ? matchingVariant.availableStock === 0
+                        ? Number(matchingVariant.availableQuantity) === 0
                         : false;
 
                     return (
