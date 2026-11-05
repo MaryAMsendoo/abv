@@ -84,6 +84,8 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
   }
 
   if (
+    !pathname.startsWith("/admin/products") &&
+    !pathname.startsWith("/admin/categories") &&
     !pathname.startsWith("/admin/settings") &&
     !pathname.startsWith("/admin/customers") &&
     !pathname.startsWith("/admin/reviews") &&

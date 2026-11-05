@@ -1,44 +1,158 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Textarea } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
-import { ConfirmDialog } from "@/components/admin/ui/ConfirmDialog";
 import { DataTable } from "@/components/admin/ui/DataTable";
 import { DataNotice } from "@/components/admin/ui/DataNotice";
-import { useAdminState } from "@/context/AdminState";
-import type { AdminCategoryRecord } from "@/data/admin/types";
+import {
+  createRealCategory,
+  listRealCategories,
+  listRealProducts,
+  updateRealCategory,
+  type RealAdminProduct,
+  type RealCategory,
+} from "@/services/catalogApi";
+
+type CategoryDraft = { name: string; slug: string; description: string };
+
+function toSlug(value: string) {
+  return value
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 160);
+}
 
 export function CategoriesPage() {
-  const {
-    categories,
-    productsInCategory,
-    createCategory,
-    updateCategory,
-    deleteCategory,
-  } = useAdminState();
-
-  const [draft, setDraft] = useState({ name: "", blurb: "" });
-  const [draftError, setDraftError] = useState("");
+  const [categories, setCategories] = useState<RealCategory[]>([]);
+  const [products, setProducts] = useState<RealAdminProduct[]>([]);
+  const [draft, setDraft] = useState<CategoryDraft>({ name: "", slug: "", description: "" });
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<AdminCategoryRecord | null>(null);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [retry, setRetry] = useState(0);
 
-  const editing = categories.find((entry) => entry.id === editingId) ?? null;
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    Promise.all([listRealCategories(), listRealProducts()])
+      .then(([categoryRows, productRows]) => {
+        if (!active) return;
+        setCategories(categoryRows);
+        setProducts(productRows);
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : "Categories could not be loaded.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [retry]);
 
-  function submitNew(event: React.FormEvent) {
+  function productsInCategory(categoryId: string) {
+    return products.filter((product) => product.categoryId === categoryId).length;
+  }
+
+  async function submitCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    if (!draft.name.trim()) {
-      setDraftError("Give the category a name.");
+    setError("");
+    setNotice("");
+    if (!draft.name.trim() || !draft.slug.trim()) {
+      setError("Enter both a category name and a valid slug.");
       return;
     }
 
-    setDraftError("");
-    createCategory(draft);
-    setDraft({ name: "", blurb: "" });
+    setSaving(true);
+    try {
+      if (editingId) {
+        const updated = await updateRealCategory(editingId, {
+          name: draft.name.trim(),
+          slug: draft.slug.trim(),
+          description: draft.description.trim(),
+        });
+        setCategories((current) => current.map((category) =>
+          category.id === editingId ? updated : category,
+        ));
+        setNotice(`${updated.name} was updated.`);
+      } else {
+        const created = await createRealCategory({
+          name: draft.name.trim(),
+          slug: draft.slug.trim(),
+          description: draft.description.trim(),
+          isVisible: false,
+        });
+        setCategories((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
+        setNotice(`${created.name} was created hidden. You can assign products before showing it.`);
+      }
+      setDraft({ name: "", slug: "", description: "" });
+      setEditingId(null);
+      setSlugTouched(false);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "The category could not be saved.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function changeVisibility(category: RealCategory) {
+    setSaving(true);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await updateRealCategory(category.id, {
+        isVisible: !category.isVisible,
+      });
+      setCategories((current) => current.map((entry) => entry.id === category.id ? updated : entry));
+      setNotice(`${category.name} is now ${updated.isVisible ? "shown" : "hidden"} on the storefront.`);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Category visibility could not be updated.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function startEditing(category: RealCategory) {
+    setEditingId(category.id);
+    setDraft({
+      name: category.name,
+      slug: category.slug ?? "",
+      description: category.description ?? "",
+    });
+    setSlugTouched(true);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setDraft({ name: "", slug: "", description: "" });
+    setSlugTouched(false);
   }
 
   return (
@@ -46,189 +160,121 @@ export function CategoriesPage() {
       <PageHeading
         eyebrow="Store management"
         title="Categories"
-        description="Rename a category, change its introduction text, or hide it from the shop navigation."
+        description="Manage the live product categories shared with the storefront."
       />
-
       <DataNotice>
-        Categories are shared with the storefront. Hiding one here changes the admin session copy
-        only, and a product is assigned to a category from the product editor.
+        Category names, descriptions, slugs, and visibility are saved to the backend. Categories
+        cannot be deleted while products may refer to them; hide a category to remove it from shop navigation.
       </DataNotice>
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">
+          <span>{error}</span>
+          <Button onClick={() => setRetry((current) => current + 1)} variant="outline">Retry</Button>
+        </div>
+      )}
+      {notice && <p className="rounded-md border border-success/30 bg-success/5 p-3 text-sm text-success" role="status">{notice}</p>}
 
-      <DataTable
-        caption="Storefront categories and how many products use each"
-        columns={[
-          {
-            id: "name",
-            header: "Category",
-            render: (category) => (
-              <div>
-                <p className="font-semibold text-foreground">{category.name}</p>
-                <p className="text-xs text-muted">/{category.slug}</p>
-              </div>
-            ),
-          },
-          {
-            id: "blurb",
-            header: "Introduction",
-            cellClass: "max-w-[24rem] text-muted",
-            render: (category) => category.blurb || "—",
-          },
-          {
-            id: "products",
-            header: "Products",
-            cellClass: "tabular-nums",
-            render: (category) => productsInCategory(category.id),
-          },
-          {
-            id: "visibility",
-            header: "Visibility",
-            render: (category) => (
-              <Badge tone={category.visible ? "success" : "neutral"}>
-                {category.visible ? "Shown" : "Hidden"}
-              </Badge>
-            ),
-          },
-          {
-            id: "actions",
-            header: "Actions",
-            headerClass: "text-right",
-            cellClass: "text-right",
-            render: (category) => {
-              const assigned = productsInCategory(category.id);
-
-              return (
-                <div className="inline-flex flex-wrap justify-end gap-2">
-                  <button
-                    className="min-h-9 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface"
-                    onClick={() =>
-                      updateCategory(category.id, { visible: !category.visible })
-                    }
-                    type="button"
-                  >
-                    {category.visible ? "Hide" : "Show"}
-                  </button>
-                  <button
-                    className="min-h-9 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface"
-                    onClick={() => setEditingId(category.id)}
-                    type="button"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className="min-h-9 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface disabled:opacity-40"
-                    disabled={assigned > 0}
-                    onClick={() => setPendingDelete(category)}
-                    title={
-                      assigned > 0
-                        ? "Move its products to another category first."
-                        : undefined
-                    }
-                    type="button"
-                  >
-                    Delete
-                  </button>
+      {loading ? (
+        <p aria-live="polite" className="py-12 text-center text-sm text-muted">Loading categories…</p>
+      ) : error && categories.length === 0 ? (
+        <EmptyState
+          action={<Button onClick={() => { setError(""); setLoading(true); setRetry((current) => current + 1); }} variant="outline">Retry</Button>}
+          description="The catalog API did not return categories. Try again when the service is available."
+          title="Categories unavailable"
+        />
+      ) : categories.length === 0 ? (
+        <EmptyState description="Add a category before creating products." title="No categories yet" />
+      ) : (
+        <DataTable
+          caption="Production catalog categories and assigned products"
+          columns={[
+            {
+              id: "category",
+              header: "Category",
+              render: (category) => (
+                <div>
+                  <p className="font-semibold text-foreground">{category.name}</p>
+                  <p className="text-xs text-muted">/{category.slug}</p>
                 </div>
-              );
+              ),
             },
-          },
-        ]}
-        rowKey={(category) => category.id}
-        rows={categories}
-      />
-
-      {editing && (
-        <Card>
-          <h2 className="text-lg font-semibold text-foreground">Edit {editing.name}</h2>
-          <CategoryFields
-            blurb={editing.blurb}
-            idPrefix="edit"
-            key={editing.id}
-            name={editing.name}
-            onChange={({ name, blurb }) => updateCategory(editing.id, { name, blurb })}
-          />
-          <div className="mt-5">
-            <Button onClick={() => setEditingId(null)} variant="outline">
-              Close editor
-            </Button>
-          </div>
-        </Card>
+            { id: "description", header: "Introduction", cellClass: "max-w-[24rem] text-muted", render: (category) => category.description || "—" },
+            { id: "products", header: "Products", cellClass: "tabular-nums", render: (category) => productsInCategory(category.id) },
+            {
+              id: "visibility",
+              header: "Visibility",
+              render: (category) => <Badge tone={category.isVisible ? "success" : "neutral"}>{category.isVisible ? "Shown" : "Hidden"}</Badge>,
+            },
+            {
+              id: "actions",
+              header: "Actions",
+              headerClass: "text-right",
+              cellClass: "text-right",
+              render: (category) => (
+                <div className="inline-flex flex-wrap justify-end gap-2">
+                  <Button disabled={saving} onClick={() => void changeVisibility(category)} variant="outline">
+                    {category.isVisible ? "Hide" : "Show"}
+                  </Button>
+                  <Button disabled={saving} onClick={() => startEditing(category)} variant="secondary">Edit</Button>
+                </div>
+              ),
+            },
+          ]}
+          rowKey={(category) => category.id}
+          rows={categories}
+        />
       )}
 
       <Card>
-        <h2 className="text-lg font-semibold text-foreground">Add a category</h2>
+        <h2 className="text-lg font-semibold text-foreground">{editingId ? "Edit category" : "Add a category"}</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
-          New categories start hidden. Show one only once its products have been assigned.
+          {editingId
+            ? "Save changes to the production category record."
+            : "New categories start hidden and can still be assigned to draft products. Show one when its storefront content is ready."}
         </p>
-        <form className="mt-5 grid gap-5" onSubmit={submitNew}>
+        <form className="mt-5 grid gap-5" onSubmit={(event) => void submitCategory(event)}>
           <Input
-            error={draftError}
-            id="new-category-name"
+            id="category-name"
             label="Name"
-            onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+            maxLength={120}
+            onChange={(event) => {
+              const name = event.target.value;
+              setDraft((current) => ({
+                ...current,
+                name,
+                ...(!slugTouched ? { slug: toSlug(name) } : {}),
+              }));
+            }}
             required
             value={draft.name}
           />
-          <Textarea
-            id="new-category-blurb"
-            label="Introduction text"
-            onChange={(event) => setDraft((current) => ({ ...current, blurb: event.target.value }))}
-            value={draft.blurb}
+          <Input
+            id="category-slug"
+            label="Slug"
+            maxLength={160}
+            onChange={(event) => {
+              setSlugTouched(true);
+              setDraft((current) => ({ ...current, slug: toSlug(event.target.value) }));
+            }}
+            pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+            required
+            value={draft.slug}
           />
-          <div>
-            <Button type="submit">Add category</Button>
+          <Textarea
+            id="category-description"
+            label="Introduction text"
+            maxLength={2000}
+            onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))}
+            value={draft.description}
+          />
+          <div className="flex flex-wrap gap-3">
+            <Button disabled={saving} type="submit" variant="secondary">
+              {saving ? "Saving…" : editingId ? "Save changes" : "Add category"}
+            </Button>
+            {editingId && <Button disabled={saving} onClick={cancelEdit} variant="outline">Cancel</Button>}
           </div>
         </form>
       </Card>
-
-      <ConfirmDialog
-        confirmLabel="Delete category"
-        description={`${pendingDelete?.name ?? "This category"} has no products assigned, so it can be removed from the admin copy.`}
-        onCancel={() => setPendingDelete(null)}
-        onConfirm={() => {
-          if (pendingDelete) deleteCategory(pendingDelete.id);
-          setPendingDelete(null);
-        }}
-        open={pendingDelete !== null}
-        title="Delete this category?"
-        tone="secondary"
-      />
-    </div>
-  );
-}
-
-function CategoryFields({
-  name,
-  blurb,
-  idPrefix,
-  onChange,
-}: {
-  name: string;
-  blurb: string;
-  idPrefix: string;
-  onChange: (next: { name: string; blurb: string }) => void;
-}) {
-  const [local, setLocal] = useState({ name, blurb });
-
-  return (
-    <div className="mt-5 grid gap-5">
-      <Input
-        id={`${idPrefix}-category-name`}
-        label="Name"
-        onChange={(event) => setLocal((current) => ({ ...current, name: event.target.value }))}
-        required
-        value={local.name}
-      />
-      <Textarea
-        id={`${idPrefix}-category-blurb`}
-        label="Introduction text"
-        onChange={(event) => setLocal((current) => ({ ...current, blurb: event.target.value }))}
-        value={local.blurb}
-      />
-      <div>
-        <Button onClick={() => onChange(local)} variant="secondary">
-          Save changes
-        </Button>
-      </div>
     </div>
   );
 }

@@ -3,16 +3,14 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea } from "@/components/ui/Input";
-import { ADMIN_STOREFRONT_ASSETS } from "@/data/admin/catalog";
 import { uploadProductImage } from "@/services/catalogApi";
-import type { AdminProductRecord } from "@/data/admin/types";
 
 export type ProductFormValues = {
   name: string;
+  brand: string;
   description: string;
   categoryId: string;
   price: string;
-  compareAtPrice: string;
   image: string;
   imageAlt: string;
   groups: { name: string; options: string }[];
@@ -34,37 +32,16 @@ type ProductFormProps = {
 
 export const emptyProductForm: ProductFormValues = {
   name: "",
+  brand: "",
   description: "",
   categoryId: "",
   price: "",
-  compareAtPrice: "",
-  image: ADMIN_STOREFRONT_ASSETS[0]?.src ?? "",
+  image: "",
   imageAlt: "",
   groups: [],
   onHand: "0",
   reorderPoint: "10",
 };
-
-export function productToFormValues(
-  product: AdminProductRecord,
-  stock?: { onHand: number; reorderPoint: number },
-): ProductFormValues {
-  return {
-    name: product.name,
-    description: product.description,
-    categoryId: product.categoryId,
-    price: String(product.price),
-    compareAtPrice: product.compareAtPrice ? String(product.compareAtPrice) : "",
-    image: product.image,
-    imageAlt: product.imageAlt,
-    groups: product.variants.map((group) => ({
-      name: group.name,
-      options: group.options.join(", "),
-    })),
-    onHand: String(stock?.onHand ?? 0),
-    reorderPoint: String(stock?.reorderPoint ?? 10),
-  };
-}
 
 export function validateProductForm(
   values: ProductFormValues,
@@ -72,16 +49,13 @@ export function validateProductForm(
 ): ProductFormErrors {
   const errors: ProductFormErrors = {};
   const price = Number(values.price);
-  const compareAt = values.compareAtPrice ? Number(values.compareAtPrice) : undefined;
 
   if (!values.name.trim()) errors.name = "Give the product a name.";
-  if (!values.description.trim()) errors.description = "Add a short description.";
   if (!values.categoryId) errors.categoryId = "Choose a category.";
   if (!Number.isFinite(price) || price <= 0) errors.price = "Enter a price above zero.";
-  if (compareAt !== undefined && (!Number.isFinite(compareAt) || compareAt <= price)) {
-    errors.compareAtPrice = "The compare-at price must be higher than the price.";
+  if (values.image && !values.imageAlt.trim()) {
+    errors.imageAlt = "Describe the image for screen readers.";
   }
-  if (!values.imageAlt.trim()) errors.imageAlt = "Describe the image for screen readers.";
 
   if (includeStock) {
     if (!Number.isInteger(Number(values.onHand)) || Number(values.onHand) < 0) {
@@ -166,11 +140,16 @@ export function ProductForm({
             required
             value={values.name}
           />
+          <Input
+            id="product-brand"
+            label="Brand (optional)"
+            onChange={(event) => onChange({ brand: event.target.value })}
+            value={values.brand}
+          />
           <Textarea
             id="product-description"
             label="Description"
             onChange={(event) => onChange({ description: event.target.value })}
-            required
             value={values.description}
           />
           {errors.description && (
@@ -198,7 +177,7 @@ export function ProductForm({
 
       <FormSection>
         <h3 className="text-base font-semibold text-foreground">Pricing</h3>
-        <div className="mt-5 grid gap-5 sm:grid-cols-2">
+        <div className="mt-5 grid gap-5">
           <Input
             error={errors.price}
             id="product-price"
@@ -209,16 +188,6 @@ export function ProductForm({
             step="5"
             type="number"
             value={values.price}
-          />
-          <Input
-            error={errors.compareAtPrice}
-            id="product-compare"
-            label="Compare-at price (NGN)"
-            min="0"
-            onChange={(event) => onChange({ compareAtPrice: event.target.value })}
-            step="5"
-            type="number"
-            value={values.compareAtPrice}
           />
         </div>
       </FormSection>
@@ -253,25 +222,12 @@ export function ProductForm({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Select
-              id="product-image-asset"
-              label="Or choose from brand assets"
-              onChange={(event) => onChange({ image: event.target.value })}
-              value={ADMIN_STOREFRONT_ASSETS.some((a) => a.src === values.image) ? values.image : ""}
-            >
-              <option value="">-- Choose asset or use uploaded image --</option>
-              {ADMIN_STOREFRONT_ASSETS.map((asset) => (
-                <option key={asset.src} value={asset.src}>
-                  {asset.label}
-                </option>
-              ))}
-            </Select>
             <Input
               error={errors.imageAlt}
               id="product-image-alt"
               label="Alt text (image description)"
               onChange={(event) => onChange({ imageAlt: event.target.value })}
-              required
+              required={Boolean(values.image)}
               value={values.imageAlt}
             />
           </div>
@@ -367,13 +323,13 @@ export function ProductForm({
         <FormSection>
           <h3 className="text-base font-semibold text-foreground">Opening stock</h3>
           <p className="mt-2 text-sm leading-6 text-muted">
-            Initial on-hand inventory to record in the database for this product.
+            This opening quantity and reorder point will be applied to each generated variant.
           </p>
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <Input
               error={errors.onHand}
               id="product-on-hand"
-              label="Units on hand"
+              label="Opening units per variant"
               min="0"
               onChange={(event) => onChange({ onHand: event.target.value })}
               type="number"

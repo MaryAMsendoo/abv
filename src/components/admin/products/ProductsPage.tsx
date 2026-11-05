@@ -1,87 +1,114 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/Button";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Badge } from "@/components/ui/Badge";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { Select } from "@/components/ui/Input";
-import { ConfirmDialog } from "@/components/admin/ui/ConfirmDialog";
 import { DataTable } from "@/components/admin/ui/DataTable";
 import { DataNotice } from "@/components/admin/ui/DataNotice";
 import { FilterBar } from "@/components/admin/ui/FilterBar";
 import { Pagination, paginate } from "@/components/admin/ui/Pagination";
-import { ProductEditorModal } from "@/components/admin/products/ProductEditorModal";
-import { PublishStateBadge, StockLevelBadge } from "@/components/admin/ui/StatusBadges";
-import { useAdminState } from "@/context/AdminState";
+import { ConfirmDialog } from "@/components/admin/ui/ConfirmDialog";
+import { PublishStateBadge } from "@/components/admin/ui/StatusBadges";
 import { formatDate } from "@/data/admin/format";
-import { availableStock, stockLevel } from "@/data/admin/selectors";
 import { formatNaira } from "@/lib/currency";
-import type { AdminProductRecord } from "@/data/admin/types";
+import {
+  listRealCategories,
+  listRealProducts,
+  updateRealProduct,
+  type RealAdminProduct,
+  type RealCategory,
+} from "@/services/catalogApi";
 
-const PAGE_SIZE = 6;
-
+const PAGE_SIZE = 10;
 const ALL = "all";
 
-export type ProductEditorTarget =
-  | { mode: "create" }
-  | { mode: "edit"; productId: string };
+function stockState(product: RealAdminProduct) {
+  const available = Math.max(product.totalOnHand - product.totalReserved, 0);
+  return available === 0 ? "out" : "healthy";
+}
 
-export function ProductsPage({
-  openOnLoad,
-}: {
-  openOnLoad?: ProductEditorTarget;
-} = {}) {
-  const router = useRouter();
-  const { products, categories, stockFor, setProductPublishState } = useAdminState();
+export function ProductsPage() {
+  const [products, setProducts] = useState<RealAdminProduct[]>([]);
+  const [categories, setCategories] = useState<RealCategory[]>([]);
   const [term, setTerm] = useState("");
   const [categoryId, setCategoryId] = useState(ALL);
   const [publishState, setPublishState] = useState(ALL);
   const [page, setPage] = useState(1);
-  const [pendingArchive, setPendingArchive] = useState<AdminProductRecord | null>(null);
-  const [editor, setEditor] = useState<ProductEditorTarget | null>(openOnLoad ?? null);
+  const [pendingArchive, setPendingArchive] = useState<RealAdminProduct | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [retry, setRetry] = useState(0);
 
-  const editingProduct =
-    editor?.mode === "edit"
-      ? products.find((product) => product.id === editor.productId) ?? null
-      : null;
-
-  function closeEditor() {
-    setEditor(null);
-
-    if (openOnLoad) {
-      router.push("/admin/products");
-    }
-  }
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    Promise.all([listRealProducts(), listRealCategories()])
+      .then(([productRows, categoryRows]) => {
+        if (!active) return;
+        setProducts(productRows);
+        setCategories(categoryRows);
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : "The product catalogue could not be loaded.",
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [retry]);
 
   const filtered = useMemo(() => {
     const needle = term.trim().toLowerCase();
-
     return products.filter((product) => {
-      const record = stockFor(product.id);
-
       if (categoryId !== ALL && product.categoryId !== categoryId) return false;
-      if (publishState !== ALL && product.publishState !== publishState) return false;
-      if (!needle) return true;
-
-      return (
+      if (publishState !== ALL && product.publicationState !== publishState) return false;
+      return !needle ||
         product.name.toLowerCase().includes(needle) ||
-        product.slug.includes(needle) ||
-        (record?.sku.toLowerCase().includes(needle) ?? false)
-      );
+        product.slug.toLowerCase().includes(needle);
     });
-  }, [categoryId, products, publishState, stockFor, term]);
-
+  }, [categoryId, products, publishState, term]);
   const visible = paginate(filtered, page, PAGE_SIZE);
 
-  function resetPage() {
-    setPage(1);
-  }
-
-  function confirmArchive() {
-    if (!pendingArchive) return;
-    setProductPublishState(pendingArchive.id, "archived");
-    setPendingArchive(null);
+  async function changePublication(
+    product: RealAdminProduct,
+    publicationState: RealAdminProduct["publicationState"],
+  ) {
+    setSavingId(product.id);
+    setError("");
+    setNotice("");
+    try {
+      const updated = await updateRealProduct(product.id, { publicationState });
+      setProducts((current) =>
+        current.map((entry) => entry.id === product.id
+          ? { ...entry, publicationState: updated.publicationState, updatedAt: updated.updatedAt }
+          : entry),
+      );
+      setNotice(`${product.name} is now ${publicationState}.`);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "The product publication state could not be updated.",
+      );
+    } finally {
+      setSavingId(null);
+      setPendingArchive(null);
+    }
   }
 
   return (
@@ -89,26 +116,31 @@ export function ProductsPage({
       <PageHeading
         eyebrow="Store management"
         title="Products"
-        description="Search the catalogue, change what is published, and open a product to edit its details."
-        action={
-          <Button onClick={() => setEditor({ mode: "create" })}>New product</Button>
-        }
+        description="Search the live catalogue, manage publication, and edit product details."
+        action={<ButtonLink href="/admin/products/new">New product</ButtonLink>}
       />
 
       <DataNotice>
-        Catalogue changes live in this admin session only. They do not write to the storefront
-        product data checked into the repository.
+        Product records, prices, images, and stock summaries are loaded from the production catalog API.
+        New products are created as drafts; stock adjustments are managed separately in Inventory.
       </DataNotice>
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">
+          <span>{error}</span>
+          <Button onClick={() => setRetry((current) => current + 1)} variant="outline">Retry</Button>
+        </div>
+      )}
+      {notice && <p className="rounded-md border border-success/30 bg-success/5 p-3 text-sm text-success" role="status">{notice}</p>}
 
       <FilterBar
         onSearchChange={(value) => {
           setTerm(value);
-          resetPage();
+          setPage(1);
         }}
         resultLabel={`${filtered.length} of ${products.length} products match`}
         searchId="product-search"
         searchLabel="Search products"
-        searchPlaceholder="Name or SKU"
+        searchPlaceholder="Name or slug"
         searchValue={term}
       >
         <Select
@@ -116,23 +148,19 @@ export function ProductsPage({
           label="Category"
           onChange={(event) => {
             setCategoryId(event.target.value);
-            resetPage();
+            setPage(1);
           }}
           value={categoryId}
         >
           <option value={ALL}>All categories</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
+          {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
         </Select>
         <Select
           id="publish-filter"
           label="Publishing"
           onChange={(event) => {
             setPublishState(event.target.value);
-            resetPage();
+            setPage(1);
           }}
           value={publishState}
         >
@@ -143,159 +171,112 @@ export function ProductsPage({
         </Select>
       </FilterBar>
 
-      <DataTable
-        caption="Products held in the admin catalogue records"
-        columns={[
-          {
-            id: "product",
-            header: "Product",
-            render: (product) => (
-              <div className="flex items-center gap-3">
-                <img
-                  alt=""
-                  className="size-11 shrink-0 rounded-md border border-border bg-surface object-contain"
-                  src={product.image}
-                />
-                <div className="min-w-0">
-                  <button
-                    className="rounded-sm font-semibold text-foreground underline-offset-4 hover:text-brand-copper hover:underline"
-                    onClick={() => setEditor({ mode: "edit", productId: product.id })}
-                    type="button"
-                  >
-                    {product.name}
-                  </button>
-                  <p className="truncate text-xs text-muted">/{product.slug}</p>
-                </div>
-              </div>
-            ),
-          },
-          {
-            hideBelow: "sm",
-            id: "category",
-            header: "Category",
-            render: (product) =>
-              categories.find((category) => category.id === product.categoryId)?.name ??
-              product.categoryId,
-          },
-          {
-            id: "price",
-            header: "Price",
-            cellClass: "tabular-nums",
-            render: (product) => formatNaira(product.price),
-          },
-          {
-            id: "stock",
-            header: "Stock",
-            render: (product) => {
-              const record = stockFor(product.id);
-
-              if (!record) return <span className="text-muted">Not tracked</span>;
-
-              return (
-                <div className="flex items-center gap-2">
-                  <span className="tabular-nums text-foreground">{availableStock(record)}</span>
-                  <StockLevelBadge level={stockLevel(record)} />
-                </div>
-              );
-            },
-          },
-          {
-            id: "publish",
-            header: "Publication status",
-            render: (product) => <PublishStateBadge state={product.publishState} />,
-          },
-          {
-            hideBelow: "md",
-            id: "updated",
-            header: "Last updated",
-            render: (product) => (
-              <span className="text-muted">{formatDate(product.updatedAt)}</span>
-            ),
-          },
-          {
-            id: "actions",
-            header: "Actions",
-            headerClass: "text-right",
-            cellClass: "text-right",
-            render: (product) => (
-              <div className="inline-flex flex-wrap justify-end gap-2">
-                {product.publishState !== "archived" && (
-                  <button
-                    className="min-h-9 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface"
-                    onClick={() =>
-                      setProductPublishState(
-                        product.id,
-                        product.publishState === "published" ? "draft" : "published",
-                      )
-                    }
-                    type="button"
-                  >
-                    {product.publishState === "published" ? "Unpublish" : "Publish"}
-                  </button>
-                )}
-                {product.publishState !== "archived" && (
-                  <button
-                    className="min-h-9 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface"
-                    onClick={() => setPendingArchive(product)}
-                    type="button"
-                  >
-                    Archive
-                  </button>
-                )}
-                <button
-                  className="inline-flex min-h-9 items-center rounded-md border border-foreground px-3 text-xs font-semibold text-foreground hover:bg-surface"
-                  onClick={() => setEditor({ mode: "edit", productId: product.id })}
-                  type="button"
-                >
-                  Edit
-                </button>
-              </div>
-            ),
-          },
-        ]}
-        emptyState={
-          <EmptyState
-            title="No products match those filters"
-            description="Clear the search term or choose another category to see more of the catalogue."
-            action={
-              <Button
-                onClick={() => {
-                  setTerm("");
-                  setCategoryId(ALL);
-                  setPublishState(ALL);
-                  resetPage();
-                }}
-                variant="outline"
-              >
-                Reset filters
-              </Button>
+      {loading ? (
+        <p aria-live="polite" className="py-12 text-center text-sm text-muted">Loading products…</p>
+      ) : error && products.length === 0 ? (
+        <EmptyState
+          action={<Button onClick={() => { setError(""); setLoading(true); setRetry((current) => current + 1); }} variant="outline">Retry</Button>}
+          description="The product API did not return catalog data. Try again when the service is available."
+          title="Products unavailable"
+        />
+      ) : products.length === 0 ? (
+        <EmptyState
+          action={<ButtonLink href="/admin/products/new">Create a product</ButtonLink>}
+          description="Create the first product in the live catalog."
+          title="No products yet"
+        />
+      ) : (
+        <>
+          <DataTable
+            caption="Products in the production catalog"
+            columns={[
+              {
+                id: "product",
+                header: "Product",
+                render: (product) => (
+                  <div className="flex items-center gap-3">
+                    {product.imageUrl ? (
+                      <img alt={product.imageAlt ?? ""} className="size-11 shrink-0 rounded-md border border-border bg-surface object-contain" src={product.imageUrl} />
+                    ) : (
+                      <div aria-label="No product image" className="size-11 shrink-0 rounded-md border border-border bg-surface" role="img" />
+                    )}
+                    <div className="min-w-0">
+                      <Link className="font-semibold text-foreground underline-offset-4 hover:text-brand-copper hover:underline" href={`/admin/products/${product.id}`}>
+                        {product.name}
+                      </Link>
+                      <p className="truncate text-xs text-muted">/{product.slug}</p>
+                    </div>
+                  </div>
+                ),
+              },
+              { hideBelow: "sm", id: "category", header: "Category", render: (product) => product.categoryName },
+              { id: "price", header: "Price", cellClass: "tabular-nums", render: (product) => formatNaira(Number(product.basePriceKobo) / 100) },
+              {
+                id: "stock",
+                header: "Available",
+                render: (product) => (
+                  <div className="flex items-center gap-2">
+                    <span className="tabular-nums text-foreground">{Math.max(product.totalOnHand - product.totalReserved, 0)}</span>
+                    <Badge tone={stockState(product) === "out" ? "danger" : "success"}>
+                      {stockState(product) === "out" ? "Out of stock" : "In stock"}
+                    </Badge>
+                  </div>
+                ),
+              },
+              { id: "publish", header: "Publication", render: (product) => <PublishStateBadge state={product.publicationState} /> },
+              { hideBelow: "md", id: "updated", header: "Updated", render: (product) => <span className="text-muted">{formatDate(product.updatedAt)}</span> },
+              {
+                id: "actions",
+                header: "Actions",
+                headerClass: "text-right",
+                cellClass: "text-right",
+                render: (product) => (
+                  <div className="inline-flex flex-wrap justify-end gap-2">
+                    {product.publicationState !== "archived" && (
+                      <button
+                        className="min-h-9 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface disabled:opacity-50"
+                        disabled={savingId === product.id}
+                        onClick={() => void changePublication(product, product.publicationState === "published" ? "draft" : "published")}
+                        type="button"
+                      >
+                        {product.publicationState === "published" ? "Unpublish" : "Publish"}
+                      </button>
+                    )}
+                    {product.publicationState !== "archived" && (
+                      <button
+                        className="min-h-9 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface disabled:opacity-50"
+                        disabled={savingId === product.id}
+                        onClick={() => setPendingArchive(product)}
+                        type="button"
+                      >
+                        Archive
+                      </button>
+                    )}
+                    <ButtonLink className="min-h-9 rounded-md px-3 py-1 text-xs" href={`/admin/products/${product.id}`} variant="outline">Edit</ButtonLink>
+                  </div>
+                ),
+              },
+            ]}
+            emptyState={
+              <EmptyState
+                title="No products match those filters"
+                description="Clear the search or choose different filters."
+                action={<Button onClick={() => { setTerm(""); setCategoryId(ALL); setPublishState(ALL); setPage(1); }} variant="outline">Reset filters</Button>}
+              />
             }
+            rowKey={(product) => product.id}
+            rows={visible}
           />
-        }
-        rowKey={(product) => product.id}
-        rows={visible}
-      />
-
-      <Pagination
-        label="products"
-        onPageChange={setPage}
-        page={page}
-        pageSize={PAGE_SIZE}
-        total={filtered.length}
-      />
-
-      <ProductEditorModal
-        onClose={closeEditor}
-        onCreated={(created) => setEditor({ mode: "edit", productId: created.id })}
-        open={editor !== null}
-        product={editor?.mode === "edit" ? editingProduct : null}
-      />
-
+          <Pagination label="products" onPageChange={setPage} page={page} pageSize={PAGE_SIZE} total={filtered.length} />
+        </>
+      )}
       <ConfirmDialog
         confirmLabel="Archive product"
-        description={`${pendingArchive?.name ?? "This product"} will be hidden from management lists that show live items. You can publish it again later.`}
+        description={`${pendingArchive?.name ?? "This product"} will no longer be shown as an active storefront item. You can restore it later by changing its publication state.`}
         onCancel={() => setPendingArchive(null)}
-        onConfirm={confirmArchive}
+        onConfirm={() => {
+          if (pendingArchive) void changePublication(pendingArchive, "archived");
+        }}
         open={pendingArchive !== null}
         title="Archive this product?"
         tone="secondary"

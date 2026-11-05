@@ -160,12 +160,14 @@ export async function uploadProductImage(file: File): Promise<string> {
 export type CreateProductInput = {
   name: string;
   description: string;
+  brand?: string;
   categoryId: string;
   price: string; // naira, as typed in the form
   image: string; // uploaded URL, or ""
   imageAlt: string;
   groups: { name: string; options: string[] }[];
   onHand: string;
+  reorderPoint: string;
   publicationState: "draft" | "published";
 };
 
@@ -193,12 +195,14 @@ function combinations(groups: { name: string; options: string[] }[]) {
 export function buildCreateProductPayload(input: CreateProductInput) {
   const slug = slugify(input.name);
   const stock = Math.max(0, Math.floor(Number(input.onHand) || 0));
+  const reorderPoint = Math.max(0, Math.floor(Number(input.reorderPoint) || 0));
 
   return {
     categoryId: input.categoryId,
     name: input.name.trim(),
     slug,
     description: input.description.trim(),
+    ...(input.brand?.trim() ? { brand: input.brand.trim() } : {}),
     basePriceKobo: String(Math.round(Number(input.price) * 100)),
     publicationState: input.publicationState,
     images: input.image
@@ -212,6 +216,7 @@ export function buildCreateProductPayload(input: CreateProductInput) {
       sku: `${slug.slice(0, 60).toUpperCase()}-${String(index + 1).padStart(2, "0")}`,
       isDefault: index === 0,
       initialStock: stock,
+      reorderPoint,
       options,
     })),
   };

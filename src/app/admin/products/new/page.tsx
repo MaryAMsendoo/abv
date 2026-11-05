@@ -1,5 +1,5 @@
-import { ProductsPage } from "@/components/admin/products/ProductsPage";
+import { ProductCreatePage } from "@/components/admin/products/ProductCreatePage";
 
 export default function AdminNewProductRoute() {
-  return <ProductsPage openOnLoad={{ mode: "create" }} />;
+  return <ProductCreatePage />;
 }
