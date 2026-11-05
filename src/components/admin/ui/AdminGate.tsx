@@ -85,7 +85,8 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
   if (
     !pathname.startsWith("/admin/settings") &&
     !pathname.startsWith("/admin/customers") &&
-    !pathname.startsWith("/admin/inventory")
+    !pathname.startsWith("/admin/inventory") &&
+    !pathname.startsWith("/admin/orders")
   ) {
     return (
       <AdminMessage

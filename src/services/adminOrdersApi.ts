@@ -20,6 +20,38 @@ export interface AdminOrdersResponse {
   };
 }
 
+export type AdminOrderStatus =
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "cancelled"
+  | "on_transit"
+  | "delivered";
+
+export type AdminOrderStatusHistoryEntry = {
+  id: string;
+  previousStatus: AdminOrderStatus | null;
+  nextStatus: AdminOrderStatus;
+  actorName: string | null;
+  note: string | null;
+  createdAt: string;
+};
+
+export type AdminOrderDetail = {
+  order: CustomerOrder;
+  statusHistory: AdminOrderStatusHistoryEntry[];
+  paymentDetails: {
+    verifiedAt: string | null;
+    verifiedBy: string | null;
+    codCollection: {
+      amountKobo: string;
+      collectedBy: string | null;
+      note: string | null;
+      collectedAt: string;
+    } | null;
+  };
+};
+
 export async function fetchAdminOrders(
   filters: AdminOrdersFilter = {},
 ): Promise<AdminOrdersResponse> {
@@ -39,26 +71,38 @@ export async function fetchAdminOrders(
   return api<AdminOrdersResponse>(`/admin/orders${qs}`);
 }
 
-export async function fetchAdminOrder(orderId: string): Promise<CustomerOrder> {
-  const { data } = await api<{ data: CustomerOrder }>(`/admin/orders/${orderId}`);
+export async function fetchAdminOrder(orderId: string): Promise<AdminOrderDetail> {
+  const { data } = await api<{ data: AdminOrderDetail }>(
+    `/admin/orders/${encodeURIComponent(orderId)}`,
+  );
   return data;
 }
 
 export async function updateAdminOrderStatus(
   orderId: string,
-  status: string,
+  status: AdminOrderStatus,
   note?: string,
 ): Promise<CustomerOrder> {
-  const { data } = await api<{ data: CustomerOrder }>(`/admin/orders/${orderId}/status`, {
+  const { data } = await api<{ data: CustomerOrder }>(
+    `/admin/orders/${encodeURIComponent(orderId)}/status`,
+    {
     method: "PATCH",
     body: JSON.stringify({ status, note }),
-  });
+    },
+  );
   return data;
 }
 
-export async function verifyAdminOrderPayment(orderId: string): Promise<CustomerOrder> {
-  const { data } = await api<{ data: CustomerOrder }>(`/admin/orders/${orderId}/verify-payment`, {
-    method: "PATCH",
-  });
+export async function collectAdminCodPayment(
+  orderId: string,
+  note?: string,
+): Promise<CustomerOrder> {
+  const { data } = await api<{ data: CustomerOrder }>(
+    `/admin/orders/${encodeURIComponent(orderId)}/collect-cod`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ note }),
+    },
+  );
   return data;
 }

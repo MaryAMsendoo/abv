@@ -1,500 +1,354 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { useParams } from "next/navigation";
+import { DataTable } from "@/components/admin/ui/DataTable";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Textarea } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
-import { ConfirmDialog } from "@/components/admin/ui/ConfirmDialog";
-import { DataTable } from "@/components/admin/ui/DataTable";
-import { OrderStatusBadge } from "@/components/admin/ui/StatusBadges";
-import { useAdminState } from "@/context/AdminState";
 import { formatDateTime } from "@/data/admin/format";
+import { useAuth } from "@/context/auth-context";
 import { formatNaira } from "@/lib/currency";
-import type { AdminOrderStatus } from "@/data/admin/types";
 import {
+  collectAdminCodPayment,
   fetchAdminOrder,
   updateAdminOrderStatus,
-  verifyAdminOrderPayment,
+  type AdminOrderDetail,
+  type AdminOrderStatus,
 } from "@/services/adminOrdersApi";
-import type { CustomerOrder } from "@/services/storefrontApi";
+
+function statusTone(status: AdminOrderStatus): "brand" | "success" | "danger" | "warning" {
+  if (status === "delivered") return "success";
+  if (status === "rejected" || status === "cancelled") return "danger";
+  if (status === "accepted" || status === "on_transit") return "brand";
+  return "warning";
+}
 
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { orders: mockOrders, customers, setOrderStatus } = useAdminState();
+  const { account } = useAuth();
+  const canDecide = account?.permissions.includes("orders.decide") ?? false;
+  const canFulfill = account?.permissions.includes("orders.fulfill") ?? false;
+  const canCollectCod = account?.permissions.includes("orders.cod.collect") ?? false;
+  const [detail, setDetail] = useState<AdminOrderDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [retry, setRetry] = useState(0);
 
-  const [realOrder, setRealOrder] = useState<CustomerOrder | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [pending, setPending] = useState<string | null>(null);
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    fetchAdminOrder(id)
+      .then((response) => {
+        if (active) setDetail(response);
+      })
+      .catch((requestError: unknown) => {
+        if (!active) return;
+        setDetail(null);
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "Could not load this order.",
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, retry]);
 
-  async function loadOrder() {
-    if (!id) return;
+  async function reloadDetail() {
+    const updated = await fetchAdminOrder(id);
+    setDetail(updated);
+    setNote("");
+  }
+
+  async function transition(status: AdminOrderStatus) {
+    if (!detail) return;
+    setSaving(true);
+    setActionError("");
+    setNotice("");
     try {
-      const order = await fetchAdminOrder(id);
-      setRealOrder(order);
-    } catch {
-      // Fallback to mock
+      await updateAdminOrderStatus(detail.order.id, status, note.trim() || undefined);
+      await reloadDetail();
+      setNotice(`Order updated to ${status.replaceAll("_", " ")}.`);
+    } catch (requestError) {
+      setActionError(
+        requestError instanceof Error ? requestError.message : "The order update failed.",
+      );
     } finally {
-      setIsLoading(false);
+      setSaving(false);
     }
   }
 
-  useEffect(() => {
-    void loadOrder();
-  }, [id]);
+  async function collectCod() {
+    if (!detail) return;
+    setSaving(true);
+    setActionError("");
+    setNotice("");
+    try {
+      await collectAdminCodPayment(detail.order.id, note.trim() || undefined);
+      await reloadDetail();
+      setNotice("Cash-on-delivery payment was recorded as collected.");
+    } catch (requestError) {
+      setActionError(
+        requestError instanceof Error ? requestError.message : "COD collection failed.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
 
-  const mockOrder = mockOrders.find((entry) => entry.id === id);
-  const customer = customers.find((entry) => entry.id === mockOrder?.customerId);
-
-  if (isLoading) {
+  if (loading) {
     return (
-      <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
-        <PageHeading eyebrow="Store management" title="Order Details" />
-        <p aria-busy="true" className="text-sm text-muted">
-          Loading order details…
-        </p>
-      </div>
+      <p className="py-12 text-center text-sm text-muted" role="status">
+        Loading order details...
+      </p>
     );
   }
 
-  if (!realOrder && !mockOrder) {
+  if (!detail) {
     return (
       <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
         <PageHeading eyebrow="Store management" title="Order" />
         <EmptyState
           action={
-            <ButtonLink href="/admin/orders" variant="outline">
-              Back to orders
-            </ButtonLink>
+            error.toLowerCase().includes("not found") ? (
+              <ButtonLink href="/admin/orders" variant="outline">Back to orders</ButtonLink>
+            ) : (
+              <Button onClick={() => setRetry((current) => current + 1)} variant="outline">Try again</Button>
+            )
           }
-          description="This order is not in the system records."
-          title="Order not found"
+          description={error || "No order record is available."}
+          title={error.toLowerCase().includes("not found") ? "Order not found" : "Order unavailable"}
         />
       </div>
     );
   }
 
-  // If viewing real backend order
-  if (realOrder) {
-    const isPending = realOrder.status === "pending";
-    const isAccepted = realOrder.status === "accepted";
-    const isOnTransit = realOrder.status === "on_transit";
-    const isDelivered = realOrder.status === "delivered";
-    const isCancelled = realOrder.status === "cancelled" || realOrder.status === "rejected";
-
-    async function handleVerifyPayment() {
-      if (!realOrder) return;
-      setIsVerifying(true);
-      try {
-        const updated = await verifyAdminOrderPayment(realOrder.id);
-        setRealOrder(updated);
-        setNotice("Bank transfer payment has been verified and confirmed.");
-      } catch (err: any) {
-        setNotice(`Verification failed: ${err.message}`);
-      } finally {
-        setIsVerifying(false);
-      }
-    }
-
-    async function handleStatusTransition(nextStatus: string) {
-      if (!realOrder) return;
-      try {
-        const updated = await updateAdminOrderStatus(realOrder.id, nextStatus);
-        setRealOrder(updated);
-        setNotice(`Order status updated to '${nextStatus}'.`);
-      } catch (err: any) {
-        setNotice(`Update failed: ${err.message}`);
-      }
-    }
-
-    return (
-      <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
-        <PageHeading
-          description={`Placed ${formatDateTime(realOrder.createdAt)}`}
-          eyebrow="Store management"
-          title={realOrder.orderNumber}
-          action={
-            <div className="flex flex-wrap gap-3">
-              <ButtonLink href="/admin/orders" variant="outline">
-                Back to orders
-              </ButtonLink>
-
-              {isPending && (
-                <>
-                  <Button onClick={() => void handleStatusTransition("accepted")} variant="primary">
-                    Accept Order
-                  </Button>
-                  <Button onClick={() => void handleStatusTransition("cancelled")} variant="outline">
-                    Cancel Order
-                  </Button>
-                </>
-              )}
-
-              {isAccepted && (
-                <Button onClick={() => void handleStatusTransition("on_transit")} variant="primary">
-                  Dispatch (On Transit)
-                </Button>
-              )}
-
-              {isOnTransit && (
-                <Button onClick={() => void handleStatusTransition("delivered")} variant="primary">
-                  Mark Delivered
-                </Button>
-              )}
-
-              {(isDelivered || isCancelled) && (
-                <Button disabled>{isDelivered ? "Delivered" : "Cancelled"}</Button>
-              )}
-            </div>
-          }
-        />
-
-        {notice && (
-          <div className="rounded-lg border border-brand-copper/30 bg-brand-copper/5 p-4 text-sm text-foreground">
-            {notice}
-          </div>
-        )}
-
-        <div className="grid gap-6 lg:grid-cols-3">
-          {/* Order Summary */}
-          <Card>
-            <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
-              Summary
-            </h2>
-            <dl className="mt-4 grid gap-3 text-sm">
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-muted">Status</dt>
-                <dd>
-                  <Badge tone={isDelivered ? "success" : isCancelled ? "danger" : "warning"}>
-                    {realOrder.status}
-                  </Badge>
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-muted">Items count</dt>
-                <dd className="font-semibold tabular-nums text-foreground">
-                  {realOrder.items.reduce((acc, it) => acc + it.quantity, 0)}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-muted">Subtotal</dt>
-                <dd className="tabular-nums text-foreground">
-                  {formatNaira(realOrder.subtotalKobo / 100)}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-muted">Delivery fee</dt>
-                <dd className="tabular-nums text-foreground">
-                  {formatNaira(realOrder.deliveryFeeKobo / 100)}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-4 border-t border-border pt-3">
-                <dt className="font-semibold text-foreground">Total</dt>
-                <dd className="font-semibold tabular-nums text-foreground text-brand-copper">
-                  {formatNaira(realOrder.totalKobo / 100)}
-                </dd>
-              </div>
-            </dl>
-          </Card>
-
-          {/* Customer */}
-          <Card>
-            <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
-              Customer
-            </h2>
-            <p className="mt-4 text-lg font-semibold text-foreground">
-              {realOrder.recipientNameSnapshot}
-            </p>
-            <dl className="mt-3 grid gap-3 text-sm">
-              <div>
-                <dt className="text-muted">Email</dt>
-                <dd className="break-all text-foreground">
-                  {realOrder.recipientEmailSnapshot || "No email snapshot"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted">Phone</dt>
-                <dd className="text-foreground">{realOrder.recipientPhoneSnapshot}</dd>
-              </div>
-            </dl>
-          </Card>
-
-          {/* Payment */}
-          <Card>
-            <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
-              Payment Details
-            </h2>
-            <dl className="mt-4 grid gap-3 text-sm">
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-muted">Method</dt>
-                <dd className="font-semibold text-foreground capitalize">
-                  {realOrder.paymentMethod === "paystack" ? "Paystack" : "Bank Transfer"}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-muted">Status</dt>
-                <dd>
-                  <Badge tone={realOrder.paymentStatus === "paid" ? "success" : "warning"}>
-                    {realOrder.paymentStatus}
-                  </Badge>
-                </dd>
-              </div>
-              {realOrder.paystackReference && (
-                <div className="flex items-center justify-between gap-4">
-                  <dt className="text-muted">Reference</dt>
-                  <dd className="font-mono text-xs text-foreground truncate max-w-[140px]">
-                    {realOrder.paystackReference}
-                  </dd>
-                </div>
-              )}
-            </dl>
-
-            {realOrder.paymentMethod === "bank_transfer" && realOrder.paymentStatus !== "paid" && (
-              <div className="mt-5 border-t border-border pt-4">
-                <Button
-                  className="w-full !min-h-9 !px-3 !text-xs"
-                  disabled={isVerifying}
-                  onClick={handleVerifyPayment}
-                  variant="primary"
-                >
-                  {isVerifying ? "Verifying..." : "Verify & Confirm Payment"}
-                </Button>
-              </div>
-            )}
-          </Card>
-        </div>
-
-        {/* Bank Transfer Receipt Image Preview if present */}
-        {realOrder.paymentReceiptUrl && (
-          <Card>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold text-foreground">Customer Transfer Receipt</h2>
-              <a
-                className="text-xs font-semibold text-brand-copper hover:underline"
-                href={realOrder.paymentReceiptUrl}
-                rel="noreferrer"
-                target="_blank"
-              >
-                Open full image in new tab ↗
-              </a>
-            </div>
-            <p className="mt-1 text-xs text-muted">
-              Uploaded payment screenshot provided during checkout.
-            </p>
-            {realOrder.bankTransferNote && (
-              <p className="mt-2 text-xs text-foreground bg-surface-subtle p-2.5 rounded border border-border">
-                <strong>Customer note:</strong> {realOrder.bankTransferNote}
-              </p>
-            )}
-            <div className="mt-4 relative h-80 w-full max-w-lg overflow-hidden rounded-md border border-border bg-surface">
-              <Image
-                alt="Receipt screenshot"
-                className="object-contain p-2"
-                fill
-                src={realOrder.paymentReceiptUrl}
-              />
-            </div>
-          </Card>
-        )}
-
-        {/* Delivery Address */}
-        <Card>
-          <h2 className="text-lg font-semibold text-foreground">Delivery address</h2>
-          <address className="mt-3 grid gap-1 text-sm not-italic leading-6 text-foreground">
-            <span className="font-semibold">{realOrder.recipientNameSnapshot}</span>
-            <span>{realOrder.streetSnapshot}</span>
-            {realOrder.apartmentSnapshot && <span>{realOrder.apartmentSnapshot}</span>}
-            <span>
-              {realOrder.citySnapshot}, {realOrder.stateSnapshot}
-            </span>
-            <span>{realOrder.recipientPhoneSnapshot}</span>
-          </address>
-        </Card>
-
-        {/* Order Items Table */}
-        <section>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-foreground">Order items</h2>
-            <Badge tone="neutral">{realOrder.items.length} items</Badge>
-          </div>
-          <DataTable
-            caption="Items in this order"
-            columns={[
-              {
-                id: "product",
-                header: "Product",
-                render: (item) => (
-                  <div className="min-w-0">
-                    <p className="font-semibold text-foreground">{item.productNameSnapshot}</p>
-                    <p className="text-xs text-muted">SKU: {item.skuSnapshot}</p>
-                  </div>
-                ),
-              },
-              {
-                id: "unit",
-                header: "Unit price",
-                cellClass: "tabular-nums",
-                render: (item) => formatNaira(item.unitPriceKobo / 100),
-              },
-              {
-                id: "quantity",
-                header: "Quantity",
-                cellClass: "tabular-nums",
-                render: (item) => item.quantity,
-              },
-              {
-                id: "line",
-                header: "Line total",
-                cellClass: "text-right font-semibold tabular-nums",
-                render: (item) => formatNaira(item.lineTotalKobo / 100),
-              },
-            ]}
-            footer={
-              <tr>
-                <td className="px-4 py-3" colSpan={3}>
-                  <span className="font-semibold text-foreground">Order total</span>
-                  <span className="ml-2 text-muted">
-                    includes {formatNaira(realOrder.deliveryFeeKobo / 100)} delivery
-                  </span>
-                </td>
-                <td className="px-4 py-3 text-right font-semibold tabular-nums text-foreground">
-                  {formatNaira(realOrder.totalKobo / 100)}
-                </td>
-              </tr>
-            }
-            rowKey={(item) => item.id}
-            rows={realOrder.items}
-          />
-        </section>
-      </div>
-    );
-  }
-
-  // Fallback to mock order view
-  if (!mockOrder) return null;
-  const items = mockOrder.lines.reduce((sum, line) => sum + line.quantity, 0);
+  const { order, statusHistory, paymentDetails } = detail;
+  const items = order.items ?? [];
+  const isPending = order.status === "pending";
+  const isAccepted = order.status === "accepted";
+  const isOnTransit = order.status === "on_transit";
+  const codCollectionAvailable =
+    order.paymentMethod === "cash_on_delivery" &&
+    order.paymentStatus !== "paid" &&
+    canCollectCod;
 
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
-        description={`Placed ${formatDateTime(mockOrder.createdAt)}`}
+        description={`Placed ${formatDateTime(order.createdAt)}`}
         eyebrow="Store management"
-        title={mockOrder.orderNumber}
-        action={
-          <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/admin/orders" variant="outline">
-              Back to orders
-            </ButtonLink>
-            {mockOrder.status === "processing" ? (
+        title={order.orderNumber}
+        action={<ButtonLink href="/admin/orders" variant="outline">Back to orders</ButtonLink>}
+      />
+
+      {notice && (
+        <p className="rounded-lg border border-success/30 bg-success/5 p-4 text-sm text-foreground" role="status">
+          {notice}
+        </p>
+      )}
+      {actionError && (
+        <p className="rounded-lg border border-danger/30 bg-danger/5 p-4 text-sm text-danger" role="alert">
+          {actionError}
+        </p>
+      )}
+
+      {(isPending && canDecide) || (isAccepted && canFulfill) ||
+      (isOnTransit && canFulfill) || codCollectionAvailable ? (
+        <Card>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
+            Order actions
+          </h2>
+          <Textarea
+            id="order-action-note"
+            label="Staff note (optional)"
+            maxLength={1000}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Record the reason or context for this action"
+            value={note}
+          />
+          <div className="mt-4 flex flex-wrap gap-3">
+            {isPending && canDecide && (
               <>
-                <Button onClick={() => setPending("delivered")}>Mark delivered</Button>
-                <Button onClick={() => setPending("cancelled")} variant="outline">
-                  Cancel order
+                <Button disabled={saving} onClick={() => void transition("accepted")}>
+                  Accept order
+                </Button>
+                <Button disabled={saving} onClick={() => void transition("rejected")} variant="outline">
+                  Reject order
                 </Button>
               </>
-            ) : (
-              <Button disabled>
-                {mockOrder.status === "delivered" ? "Delivered" : "Cancelled"}
+            )}
+            {isAccepted && canFulfill && (
+              <Button disabled={saving} onClick={() => void transition("on_transit")}>
+                Dispatch order
               </Button>
             )}
+            {isOnTransit && canFulfill && (
+              <Button disabled={saving} onClick={() => void transition("delivered")}>
+                Mark delivered
+              </Button>
+            )}
+            {codCollectionAvailable && (
+              <Button disabled={saving} onClick={() => void collectCod()} variant="secondary">
+                Record COD collection
+              </Button>
+            )}
+            {saving && <span className="self-center text-sm text-muted">Saving...</span>}
           </div>
-        }
-      />
+        </Card>
+      ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
-            Summary
-          </h2>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">Summary</h2>
           <dl className="mt-4 grid gap-3 text-sm">
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-muted">Status</dt>
-              <dd>
-                <OrderStatusBadge status={mockOrder.status} />
-              </dd>
+              <dt className="text-muted">Order status</dt>
+              <dd><Badge tone={statusTone(order.status)}>{order.status.replaceAll("_", " ")}</Badge></dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-muted">Items</dt>
-              <dd className="font-semibold tabular-nums text-foreground">{items}</dd>
+              <dt className="text-muted">Items count</dt>
+              <dd className="font-semibold tabular-nums text-foreground">{items.reduce((sum, item) => sum + item.quantity, 0)}</dd>
             </div>
             <div className="flex items-center justify-between gap-4">
               <dt className="text-muted">Subtotal</dt>
-              <dd className="tabular-nums text-foreground">{formatNaira(mockOrder.subtotal)}</dd>
+              <dd className="tabular-nums text-foreground">{formatNaira(order.subtotalKobo / 100)}</dd>
             </div>
             <div className="flex items-center justify-between gap-4">
-              <dt className="text-muted">Delivery</dt>
-              <dd className="tabular-nums text-foreground">{formatNaira(mockOrder.deliveryFee)}</dd>
+              <dt className="text-muted">Delivery fee</dt>
+              <dd className="tabular-nums text-foreground">{formatNaira(order.deliveryFeeKobo / 100)}</dd>
             </div>
+            {order.discountKobo > 0 && (
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-muted">Discount</dt>
+                <dd className="tabular-nums text-foreground">−{formatNaira(order.discountKobo / 100)}</dd>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-4 border-t border-border pt-3">
               <dt className="font-semibold text-foreground">Total</dt>
-              <dd className="font-semibold tabular-nums text-foreground">
-                {formatNaira(mockOrder.total)}
-              </dd>
+              <dd className="font-semibold tabular-nums text-brand-copper">{formatNaira(order.totalKobo / 100)}</dd>
             </div>
           </dl>
         </Card>
 
         <Card>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
-            Customer
-          </h2>
-          <p className="mt-4 text-lg font-semibold text-foreground">{mockOrder.customerName}</p>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">Customer</h2>
+          <p className="mt-4 text-lg font-semibold text-foreground">{order.recipientNameSnapshot}</p>
           <dl className="mt-3 grid gap-3 text-sm">
-            <div>
-              <dt className="text-muted">Email</dt>
-              <dd className="break-all text-foreground">{mockOrder.contactEmail}</dd>
-            </div>
+            <div><dt className="text-muted">Email</dt><dd className="break-all text-foreground">{order.recipientEmailSnapshot ?? "No email provided"}</dd></div>
+            <div><dt className="text-muted">Phone</dt><dd className="text-foreground">{order.recipientPhoneSnapshot}</dd></div>
           </dl>
         </Card>
 
         <Card>
-          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
-            Payment
-          </h2>
+          <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">Payment</h2>
           <dl className="mt-4 grid gap-3 text-sm">
             <div className="flex items-center justify-between gap-4">
               <dt className="text-muted">Method</dt>
               <dd className="font-semibold text-foreground">
-                {mockOrder.paymentMethod === "card" ? "Card" : "Cash on delivery"}
+                {order.paymentMethod === "paystack" ? "Paystack" : order.paymentMethod === "cash_on_delivery" ? "Cash on delivery" : "Bank transfer (legacy)"}
               </dd>
             </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-muted">Status</dt>
+              <dd><Badge tone={order.paymentStatus === "paid" ? "success" : "warning"}>{order.paymentStatus.replaceAll("_", " ")}</Badge></dd>
+            </div>
+            {order.paystackReference && (
+              <div><dt className="text-muted">Paystack reference</dt><dd className="break-all font-mono text-xs text-foreground">{order.paystackReference}</dd></div>
+            )}
+            {paymentDetails.verifiedAt && (
+              <div>
+                <dt className="text-muted">Confirmed {paymentDetails.verifiedBy ? `by ${paymentDetails.verifiedBy}` : ""}</dt>
+                <dd className="text-foreground">{formatDateTime(paymentDetails.verifiedAt)}</dd>
+              </div>
+            )}
           </dl>
+          {paymentDetails.codCollection && (
+            <div className="mt-4 border-t border-border pt-4 text-sm">
+              <h3 className="font-semibold text-foreground">COD collection record</h3>
+              <p className="mt-2 text-muted">
+                {formatNaira(Number(paymentDetails.codCollection.amountKobo) / 100)} collected
+                {paymentDetails.codCollection.collectedBy ? ` by ${paymentDetails.codCollection.collectedBy}` : ""}
+              </p>
+              <p className="text-muted">{formatDateTime(paymentDetails.codCollection.collectedAt)}</p>
+              {paymentDetails.codCollection.note && <p className="mt-1 text-foreground">{paymentDetails.codCollection.note}</p>}
+            </div>
+          )}
         </Card>
       </div>
 
       <Card>
         <h2 className="text-lg font-semibold text-foreground">Delivery address</h2>
         <address className="mt-3 grid gap-1 text-sm not-italic leading-6 text-foreground">
-          <span className="font-semibold">{mockOrder.delivery.fullName}</span>
-          <span>{mockOrder.delivery.street}</span>
-          <span>
-            {mockOrder.delivery.city}, {mockOrder.delivery.state}
-          </span>
-          <span>{mockOrder.delivery.phone}</span>
+          <span className="font-semibold">{order.recipientNameSnapshot}</span>
+          <span>{order.streetSnapshot}</span>
+          {order.apartmentSnapshot && <span>{order.apartmentSnapshot}</span>}
+          <span>{order.citySnapshot}, {order.stateSnapshot}</span>
+          {order.postalCodeSnapshot && <span>{order.postalCodeSnapshot}</span>}
+          <span>{order.recipientPhoneSnapshot}</span>
         </address>
       </Card>
 
-      <ConfirmDialog
-        confirmLabel={pending === "cancelled" ? "Cancel order" : "Mark delivered"}
-        description={
-          pending === "cancelled"
-            ? `${mockOrder.orderNumber} will be recorded as cancelled.`
-            : `${mockOrder.orderNumber} will be recorded as delivered.`
-        }
-        onCancel={() => setPending(null)}
-        onConfirm={() => {
-          if (pending) setOrderStatus(mockOrder.id, pending as AdminOrderStatus);
-          setPending(null);
-        }}
-        open={pending !== null}
-        title={pending === "cancelled" ? "Cancel this order?" : "Mark this order delivered?"}
-        tone={pending === "cancelled" ? "secondary" : "primary"}
-      />
+      <section>
+        <h2 className="mb-3 text-lg font-semibold text-foreground">Order items</h2>
+        <DataTable
+          caption="Items in this order"
+          columns={[
+            {
+              id: "product",
+              header: "Product",
+              render: (item) => (
+                <div>
+                  <p className="font-semibold text-foreground">{item.productNameSnapshot}</p>
+                  <p className="text-xs text-muted">SKU: {item.skuSnapshot}</p>
+                  {Object.keys(item.selectedOptionsSnapshot ?? {}).length > 0 && (
+                    <p className="text-xs text-muted">
+                      {Object.entries(item.selectedOptionsSnapshot).map(([key, value]) => `${key}: ${value}`).join(", ")}
+                    </p>
+                  )}
+                </div>
+              ),
+            },
+            { id: "unit", header: "Unit price", cellClass: "tabular-nums", render: (item) => formatNaira(item.unitPriceKobo / 100) },
+            { id: "quantity", header: "Quantity", cellClass: "tabular-nums", render: (item) => item.quantity },
+            { id: "line", header: "Line total", cellClass: "text-right font-semibold tabular-nums", render: (item) => formatNaira(item.lineTotalKobo / 100) },
+          ]}
+          rowKey={(item) => item.id}
+          rows={items}
+        />
+      </section>
+
+      <section>
+        <h2 className="mb-3 text-lg font-semibold text-foreground">Order status history</h2>
+        {statusHistory.length === 0 ? (
+          <p className="text-sm text-muted">No status history is available for this order.</p>
+        ) : (
+          <DataTable
+            caption="Order status history and staff notes"
+            columns={[
+              { id: "date", header: "Date", render: (entry) => formatDateTime(entry.createdAt) },
+              { id: "change", header: "Status change", render: (entry) => `${entry.previousStatus?.replaceAll("_", " ") ?? "Created"} → ${entry.nextStatus.replaceAll("_", " ")}` },
+              { id: "actor", header: "Changed by", render: (entry) => entry.actorName ?? "System" },
+              { id: "note", header: "Note", render: (entry) => entry.note ?? "—" },
+            ]}
+            rowKey={(entry) => entry.id}
+            rows={statusHistory}
+          />
+        )}
+      </section>
     </div>
   );
 }
