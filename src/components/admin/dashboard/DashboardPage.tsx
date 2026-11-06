@@ -87,7 +87,7 @@ export function DashboardPage() {
     (summary?.payments.cashOnDelivery.collectedKobo ?? 0);
 
   return (
-    <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
+    <div className="mx-auto grid min-w-0 w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
         eyebrow="Store administration"
         title="Dashboard"
@@ -96,7 +96,10 @@ export function DashboardPage() {
       />
 
       <Card>
-        <form className="grid gap-4 sm:grid-cols-[1fr_1fr_auto]" onSubmit={applyRange}>
+        <form
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+          onSubmit={applyRange}
+        >
           <Input
             id="dashboard-from"
             label="From"
@@ -115,7 +118,12 @@ export function DashboardPage() {
             type="date"
             value={draftRange.to}
           />
-          <Button className="self-end" disabled={invalidRange || loading} type="submit" variant="secondary">
+          <Button
+            className="w-full self-end xl:w-auto"
+            disabled={invalidRange || loading}
+            type="submit"
+            variant="secondary"
+          >
             Apply dates
           </Button>
         </form>
@@ -160,8 +168,8 @@ export function DashboardPage() {
             />
           </StatGrid>
 
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <Card>
+          <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <Card className="min-w-0">
               <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-lg font-semibold text-foreground">Settled sales by day</h2>
                 <p className="text-sm text-muted">{formatNaira(settledKobo / 100)} for selected dates</p>
@@ -172,27 +180,27 @@ export function DashboardPage() {
                 valueLabel={(value) => `NGN ${Math.round(value / 1000)}k`}
               />
             </Card>
-            <Card>
+            <Card className="min-w-0">
               <h2 className="mb-5 text-lg font-semibold text-foreground">Payments</h2>
               <dl className="grid gap-4 text-sm">
-                <div className="flex justify-between gap-3">
+                <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 sm:flex-nowrap">
                   <dt className="text-muted">Paystack settled</dt>
-                  <dd className="font-semibold tabular-nums">{formatNaira(summary.payments.paystack.settledKobo / 100)}</dd>
+                  <dd className="break-all text-right font-semibold tabular-nums">{formatNaira(summary.payments.paystack.settledKobo / 100)}</dd>
                 </div>
-                <div className="flex justify-between gap-3">
+                <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 sm:flex-nowrap">
                   <dt className="text-muted">COD collected</dt>
-                  <dd className="font-semibold tabular-nums">{formatNaira(summary.payments.cashOnDelivery.collectedKobo / 100)}</dd>
+                  <dd className="break-all text-right font-semibold tabular-nums">{formatNaira(summary.payments.cashOnDelivery.collectedKobo / 100)}</dd>
                 </div>
-                <div className="flex justify-between gap-3">
+                <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 sm:flex-nowrap">
                   <dt className="text-muted">COD outstanding</dt>
-                  <dd className="font-semibold tabular-nums">{formatNaira(summary.payments.cashOnDelivery.outstandingKobo / 100)}</dd>
+                  <dd className="break-all text-right font-semibold tabular-nums">{formatNaira(summary.payments.cashOnDelivery.outstandingKobo / 100)}</dd>
                 </div>
               </dl>
               <ButtonLink className="mt-5" href="/admin/payments" variant="outline">View payments</ButtonLink>
             </Card>
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-2">
+          <div className="grid min-w-0 gap-6 xl:grid-cols-2">
             <section>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-semibold text-foreground">Recent orders</h2>
