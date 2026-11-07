@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { DeliverySettings } from "@/components/admin/settings/DeliverySettings";
+import { EmailSettings } from "@/components/admin/settings/EmailSettings";
 import { FeatureSettings } from "@/components/admin/settings/FeatureSettings";
 import { SettingsHistory } from "@/components/admin/settings/SettingsHistory";
 import { StoreProfileSettings } from "@/components/admin/settings/StoreProfileSettings";
@@ -73,6 +74,7 @@ export function SettingsPage() {
         <>
           <StoreProfileSettings canManage={canManage} onSaved={handleSaved} settings={settings} />
           <FeatureSettings canManage={canManage} onSaved={handleSaved} settings={settings} />
+          {canManage && <EmailSettings />}
         </>
       )}
 

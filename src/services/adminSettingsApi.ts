@@ -50,6 +50,29 @@ export async function updateAdminSettings(input: {
   return data;
 }
 
+export type TestEmailStatus = {
+  id: string;
+  toEmail: string;
+  status: "pending" | "sending" | "sent" | "failed" | "cancelled";
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+};
+
+export async function sendTestEmail(): Promise<{ id: string; toEmail: string; driver: string }> {
+  const { data } = await api<{ data: { id: string; toEmail: string; driver: string } }>(
+    "/admin/settings/test-email",
+    { method: "POST" },
+  );
+  return data;
+}
+
+export async function fetchTestEmailStatus(id: string): Promise<TestEmailStatus> {
+  const { data } = await api<{ data: TestEmailStatus }>(`/admin/settings/test-email/${id}`);
+  return data;
+}
+
 export async function fetchAdminSettingHistory(limit = 30): Promise<AdminSettingChange[]> {
   const { data } = await api<{ data: AdminSettingChange[] }>(
     `/admin/settings/history?limit=${limit}`,
