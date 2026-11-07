@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import { uploadProductImage } from "@/services/catalogApi";
 
+/** Must match MAX_UPLOAD_BYTES in the API (src/media/image-processing.ts). */
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
 export type ProductFormValues = {
   name: string;
   brand: string;
@@ -106,6 +109,11 @@ export function ProductForm({
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_IMAGE_BYTES) {
+      setUploadError("Images must be 5 MB or smaller. Choose a smaller photo.");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
 
     setUploading(true);
     setUploadError("");
@@ -119,7 +127,7 @@ export function ProductForm({
       setUploadError(
         err instanceof Error
           ? err.message
-          : "Failed to upload image. Please check storage configuration.",
+          : "The image could not be uploaded. Try again.",
       );
     } finally {
       setUploading(false);
@@ -214,9 +222,12 @@ export function ProductForm({
                 type="button"
                 variant="outline"
               >
-                {uploading ? "Uploading to Railway..." : "Choose Image File"}
+                {uploading ? "Uploading..." : "Choose image file"}
               </Button>
-              <span className="text-xs text-muted">Supports JPEG, PNG, or WebP up to 5 MB.</span>
+              <span className="text-xs text-muted">
+                JPEG, PNG or WebP, up to 5 MB. Photos are resized to 2000 px and saved
+                without camera or location details.
+              </span>
             </div>
             {uploadError && <p className="text-sm text-danger">{uploadError}</p>}
           </div>

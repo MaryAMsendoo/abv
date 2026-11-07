@@ -6,6 +6,7 @@ import { ProductCollection } from "@/components/storefront/home/ProductCollectio
 import { PromotionSection } from "@/components/storefront/home/PromotionSection";
 import { ServiceHighlights } from "@/components/storefront/home/ServiceHighlights";
 import { NewArrivalsSection } from "@/components/storefront/home/NewArrivalsSection";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { fetchStoreProducts } from "@/services/storefrontApi";
 import type { Product } from "@/types/product";
 
@@ -38,20 +39,18 @@ function apiToProduct(p: {
   };
 }
 
-// Static fallback products so the homepage renders even with no DB products yet
-import { products as staticProducts } from "@/data/products";
-
 export default async function StorefrontHomePage() {
-  // Fetch up to 12 products for the homepage, with graceful fallback to static
-  let allProducts: Product[] = staticProducts;
+  // Only real catalogue products are shown. The demo products in
+  // data/products.ts are no longer used as a stand-in.
+  let allProducts: Product[] = [];
+  let unavailable = false;
   try {
     const result = await fetchStoreProducts({ limit: 12, sort: "newest" });
-    if (result.products.length > 0) {
-      allProducts = result.products.map(apiToProduct);
-    }
+    allProducts = result.products.map(apiToProduct);
   } catch {
-    // Backend unavailable — static products shown
+    unavailable = true;
   }
+  const hasProducts = allProducts.length > 0;
 
   const featuredProducts = allProducts.filter((p) => p.featured).slice(0, 8);
   const newProducts = allProducts.filter((p) => p.isNew).slice(0, 6);
@@ -63,26 +62,43 @@ export default async function StorefrontHomePage() {
     <main className="flex-1" id="main-content">
       <Container wide>
         <HeroSection />
-        <ProductCollection
-          eyebrow="Today's selection"
-          id="featured-products"
-          products={flashSales}
-          title="Flash sales"
-        />
+        {hasProducts ? (
+          <ProductCollection
+            eyebrow="Today's selection"
+            id="featured-products"
+            products={flashSales}
+            title="Flash sales"
+          />
+        ) : (
+          <section aria-label="Products" className="py-8 sm:py-10">
+            <EmptyState
+              description={
+                unavailable
+                  ? "We couldn't load our products just now. Please refresh the page in a moment."
+                  : "Our new collection is being added. Check back soon."
+              }
+              title={unavailable ? "Products are taking a moment" : "New pieces are on the way"}
+            />
+          </section>
+        )}
         <CategoryBrowser />
-        <ProductCollection
-          eyebrow="This month"
-          id="best-sellers"
-          products={bestSellers}
-          title="Best selling products"
-        />
+        {hasProducts && (
+          <ProductCollection
+            eyebrow="This month"
+            id="best-sellers"
+            products={bestSellers}
+            title="Best selling products"
+          />
+        )}
         <EyewearBanner />
-        <ProductCollection
-          eyebrow="Our products"
-          id="our-products"
-          products={allProducts}
-          title="Explore our products"
-        />
+        {hasProducts && (
+          <ProductCollection
+            eyebrow="Our products"
+            id="our-products"
+            products={allProducts}
+            title="Explore our products"
+          />
+        )}
         <PromotionSection />
         <NewArrivalsSection products={newProducts.length > 0 ? newProducts : allProducts.slice(0, 4)} />
         <ServiceHighlights />
