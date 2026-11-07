@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AccountNavigation } from "@/components/storefront/account/AccountNavigation";
+import { VerifyEmailBanner } from "@/components/storefront/account/VerifyEmailBanner";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { PageHeading } from "@/components/ui/PageHeading";
@@ -98,6 +99,7 @@ export function AccountDashboardPage() {
         <div className="mt-6">
           <AccountNavigation currentPath="/account" />
         </div>
+        <VerifyEmailBanner />
 
         {!isHydrated ? (
           <p aria-busy="true" className="mt-6 text-sm text-muted">

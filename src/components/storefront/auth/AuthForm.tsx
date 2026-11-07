@@ -161,6 +161,14 @@ export function AuthForm({ mode }: AuthFormProps) {
                 required
                 type="password"
               />
+              {!isRegistration && (
+                <Link
+                  className="-mt-2 justify-self-end text-sm font-semibold text-foreground underline underline-offset-4 hover:text-brand-copper"
+                  href="/forgot-password"
+                >
+                  Forgot your password?
+                </Link>
+              )}
               {isRegistration && (
                 <Input
                   autoComplete="new-password"

@@ -17,6 +17,8 @@ export type Account = {
   phone: string | null;
   roles: string[];
   permissions: string[];
+  /** False until the customer uses the link in their verification email. */
+  emailVerified?: boolean;
 };
 
 type AuthContextValue = {
