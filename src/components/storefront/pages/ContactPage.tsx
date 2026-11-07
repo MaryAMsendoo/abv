@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { Input, Textarea } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
-import { storeContact } from "@/data/store-contact";
+import { phoneHref, usePublicSettings } from "@/lib/public-settings";
 
 export function ContactPage() {
   const [message, setMessage] = useState("");
+  const store = usePublicSettings();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,9 +43,9 @@ export function ContactPage() {
               </p>
               <a
                 className="mt-2 inline-block font-semibold text-foreground hover:text-brand-copper"
-                href={`tel:${storeContact.phoneLink}`}
+                href={phoneHref(store.support_phone)}
               >
-                {storeContact.phone}
+                {store.support_phone}
               </a>
             </div>
             <div>
@@ -54,9 +55,9 @@ export function ContactPage() {
               </p>
               <a
                 className="mt-2 inline-block break-all font-semibold text-foreground hover:text-brand-copper"
-                href={`mailto:${storeContact.email}`}
+                href={`mailto:${store.support_email}`}
               >
-                {storeContact.email}
+                {store.support_email}
               </a>
             </div>
             <div>
@@ -64,7 +65,7 @@ export function ContactPage() {
                 Store address
               </h2>
               <address className="mt-2 text-sm leading-6 text-muted not-italic">
-                {storeContact.address}
+                {store.store_address}
               </address>
             </div>
           </section>

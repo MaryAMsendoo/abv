@@ -1,18 +1,84 @@
 "use client";
 
+import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { DeliverySettings } from "@/components/admin/settings/DeliverySettings";
+import { FeatureSettings } from "@/components/admin/settings/FeatureSettings";
+import { SettingsHistory } from "@/components/admin/settings/SettingsHistory";
+import { StoreProfileSettings } from "@/components/admin/settings/StoreProfileSettings";
+import { useAuth } from "@/context/auth-context";
+import { fetchAdminSettings, type AdminSetting } from "@/services/adminSettingsApi";
 
 export function SettingsPage() {
+  const { account } = useAuth();
+  const permissions = account?.permissions ?? [];
+  const canRead = permissions.includes("settings.read");
+  const canManageDelivery = permissions.includes("delivery_zones.manage");
+
+  const [settings, setSettings] = useState<AdminSetting[]>([]);
+  const [canManage, setCanManage] = useState(false);
+  const [loading, setLoading] = useState(canRead);
+  const [error, setError] = useState("");
+  const [historyKey, setHistoryKey] = useState(0);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const result = await fetchAdminSettings();
+      setSettings(result.settings);
+      setCanManage(result.canManage);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Could not load settings.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (canRead) void load();
+  }, [canRead, load]);
+
+  function handleSaved(next: AdminSetting[]) {
+    setSettings(next);
+    setHistoryKey((key) => key + 1);
+  }
+
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
         eyebrow="Store administration"
         title="Settings"
-        description="Configure the live delivery rates used to calculate checkout totals."
+        description={
+          canRead && !canManage && !loading
+            ? "You can view these settings. Only a Super Admin can change them."
+            : "Store details, features and delivery rates. Every change is recorded."
+        }
       />
 
-      <DeliverySettings />
+      {canRead && error && (
+        <Card>
+          <p className="text-sm text-danger" role="alert">{error}</p>
+          <Button className="mt-3" onClick={() => void load()} variant="outline">Retry</Button>
+        </Card>
+      )}
+
+      {canRead && loading && (
+        <p className="text-sm text-muted" role="status">Loading settings...</p>
+      )}
+
+      {canRead && !loading && !error && (
+        <>
+          <StoreProfileSettings canManage={canManage} onSaved={handleSaved} settings={settings} />
+          <FeatureSettings canManage={canManage} onSaved={handleSaved} settings={settings} />
+        </>
+      )}
+
+      {canManageDelivery && <DeliverySettings />}
+
+      {canRead && !loading && !error && <SettingsHistory refreshKey={historyKey} />}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/context/auth-context";
+import { usePublicSettings } from "@/lib/public-settings";
 import {
   deleteCustomerReview,
   fetchCustomerProductReview,
@@ -37,6 +38,7 @@ export function ProductReviews({
 }) {
   const { account, loading: authLoading } = useAuth();
   const isCustomer = account?.roles.includes("customer") ?? false;
+  const reviewsEnabled = usePublicSettings().product_reviews_enabled;
   const [publicPage, setPublicPage] = useState<ReviewPage<PublicProductReview> | null>(null);
   const [myReview, setMyReview] = useState<CustomerReview | null>(null);
   const [ratingInput, setRatingInput] = useState("5");
@@ -197,6 +199,10 @@ export function ProductReviews({
 
       {authLoading || loading ? (
         <p className="text-sm text-muted">Checking your account…</p>
+      ) : !reviewsEnabled ? (
+        <p className="rounded-md border border-border bg-surface-subtle px-4 py-3 text-sm text-muted">
+          New reviews are paused for now.
+        </p>
       ) : isCustomer && !myReview ? (
         <form className="grid gap-3 rounded-lg border border-border bg-surface-subtle p-4" onSubmit={saveReview}>
           <h3 className="font-semibold text-foreground">Write a review</h3>

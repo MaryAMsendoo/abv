@@ -41,7 +41,31 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(data?.error?.message ?? `Request failed (${response.status})`);
+    throw new ApiError(
+      data?.error?.message ?? `Request failed (${response.status})`,
+      response.status,
+      typeof data?.error?.code === "string" ? data.error.code : undefined,
+      Array.isArray(data?.error?.details) ? data.error.details : [],
+    );
   }
   return data as T;
+}
+
+export type ApiErrorDetail = { field: string; message: string };
+
+/**
+ * Thrown by api() for any non-2xx response. `message` is the server's
+ * user-facing message (as before); `code` lets callers react to a specific
+ * error without matching on message text.
+ */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly code: string | undefined,
+    public readonly details: ApiErrorDetail[],
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
 }

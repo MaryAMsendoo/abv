@@ -1,161 +1,164 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Textarea } from "@/components/ui/Input";
-import { useAdminState } from "@/context/AdminState";
-import type { AdminSettingsRecord } from "@/data/admin/types";
+import { PasswordConfirmField } from "@/components/admin/settings/PasswordConfirmField";
+import { useSettingsSave } from "@/components/admin/settings/useSettingsSave";
+import type { AdminSetting } from "@/services/adminSettingsApi";
 
-type ProfileDraft = Pick<
-  AdminSettingsRecord,
-  "storeName" | "supportEmail" | "supportPhone" | "streetAddress"
->;
+type Props = {
+  settings: AdminSetting[];
+  canManage: boolean;
+  onSaved: (settings: AdminSetting[]) => void;
+};
 
-type ProfileField = keyof ProfileDraft;
-
-const PROFILE_FIELDS: ProfileField[] = [
-  "storeName",
-  "supportEmail",
-  "supportPhone",
-  "streetAddress",
-];
-
-function toDraft(settings: AdminSettingsRecord): ProfileDraft {
-  return {
-    storeName: settings.storeName,
-    supportEmail: settings.supportEmail,
-    supportPhone: settings.supportPhone,
-    streetAddress: settings.streetAddress,
-  };
+function asText(value: unknown): string {
+  return typeof value === "string" ? value : "";
 }
 
-function validate(draft: ProfileDraft) {
-  const errors: Partial<Record<ProfileField, string>> = {};
+export function StoreProfileSettings({ settings, canManage, onSaved }: Props) {
+  const fields = useMemo(() => settings.filter((setting) => setting.group === "store"), [settings]);
+  const saved = useMemo(
+    () => Object.fromEntries(fields.map((field) => [field.key, asText(field.value)])),
+    [fields],
+  );
 
-  if (!draft.storeName.trim()) {
-    errors.storeName = "The store needs a name.";
-  }
+  const [draft, setDraft] = useState<Record<string, string>>(saved);
+  const [reason, setReason] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+  const [askPassword, setAskPassword] = useState(false);
+  const [password, setPassword] = useState("");
+  const { save, saving } = useSettingsSave();
 
-  if (!draft.supportEmail.includes("@")) {
-    errors.supportEmail = "Use an email address that contains @.";
-  }
+  useEffect(() => setDraft(saved), [saved]);
 
-  if (!draft.supportPhone.trim()) {
-    errors.supportPhone = "Enter a support phone number.";
-  }
+  const changes = Object.fromEntries(
+    fields
+      .filter((field) => (draft[field.key] ?? "").trim() !== saved[field.key]?.trim())
+      .map((field) => [field.key, draft[field.key] ?? ""]),
+  );
+  const dirty = Object.keys(changes).length > 0;
 
-  return errors;
-}
-
-export function StoreProfileSettings() {
-  const { settings, updateSettings } = useAdminState();
-  const [draft, setDraft] = useState<ProfileDraft>(() => toDraft(settings));
-  const [touched, setTouched] = useState<ProfileField[]>([]);
-  const [attempted, setAttempted] = useState(false);
-
-  const errors = validate(draft);
-  const dirty = PROFILE_FIELDS.some((field) => draft[field] !== settings[field]);
-  const canSave = PROFILE_FIELDS.every((field) => !errors[field]);
-
-  function change(field: ProfileField, value: string) {
-    setDraft((current) => ({ ...current, [field]: value }));
-  }
-
-  function reveal(field: ProfileField) {
-    setTouched((current) => (current.includes(field) ? current : [...current, field]));
-  }
-
-  function errorFor(field: ProfileField) {
-    if (!attempted && !touched.includes(field)) return undefined;
-
-    return errors[field];
-  }
-
-  function save(event: React.FormEvent) {
+  async function submit(event: React.FormEvent) {
     event.preventDefault();
-    setAttempted(true);
-
-    if (!canSave) return;
-
-    const next = {
-      storeName: draft.storeName.trim(),
-      supportEmail: draft.supportEmail.trim(),
-      supportPhone: draft.supportPhone.trim(),
-      streetAddress: draft.streetAddress.trim(),
-    };
-
-    setDraft(next);
-    updateSettings(next);
+    if (!dirty) return;
+    setMessage(null);
+    const outcome = await save(changes, {
+      reason,
+      ...(askPassword ? { confirmPassword: password } : {}),
+    });
+    if (outcome.status === "needs-password") {
+      setAskPassword(true);
+      return;
+    }
+    if (outcome.status === "failed") {
+      setFieldErrors(outcome.fieldErrors);
+      setMessage({ tone: "danger", text: outcome.message });
+      return;
+    }
+    setFieldErrors({});
+    setReason("");
+    setPassword("");
+    setAskPassword(false);
+    setMessage({ tone: "success", text: "Store profile saved." });
+    onSaved(outcome.settings);
   }
 
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold text-foreground">Store profile</h2>
-        {dirty && <Badge tone="warning">Unsaved changes</Badge>}
+        {!canManage ? (
+          <Badge tone="neutral">View only</Badge>
+        ) : (
+          dirty && <Badge tone="warning">Unsaved changes</Badge>
+        )}
       </div>
       <p className="mt-2 text-sm leading-6 text-muted">
-        The name and contact details an admin sees when quoting the store. Saving updates the
-        session copy used across these admin pages.
+        Shown to customers on the contact page and in the footer, and used in store emails.
       </p>
 
-      <form className="mt-5 grid gap-5 sm:grid-cols-2" onSubmit={save}>
-        <Input
-          error={errorFor("storeName")}
-          id="settings-store-name"
-          label="Store name"
-          onBlur={() => reveal("storeName")}
-          onChange={(event) => change("storeName", event.target.value)}
-          required
-          value={draft.storeName}
-        />
-        <Input
-          error={errorFor("supportEmail")}
-          id="settings-support-email"
-          label="Support email"
-          onBlur={() => reveal("supportEmail")}
-          onChange={(event) => change("supportEmail", event.target.value)}
-          required
-          type="email"
-          value={draft.supportEmail}
-        />
-        <Input
-          error={errorFor("supportPhone")}
-          id="settings-support-phone"
-          label="Support phone"
-          onBlur={() => reveal("supportPhone")}
-          onChange={(event) => change("supportPhone", event.target.value)}
-          required
-          type="tel"
-          value={draft.supportPhone}
-        />
-        <div className="sm:col-span-2">
-          <Textarea
-            id="settings-street-address"
-            label="Street address"
-            onChange={(event) => change("streetAddress", event.target.value)}
-            value={draft.streetAddress}
-          />
-        </div>
-        <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-          <Button type="submit">Save store profile</Button>
-          <Button
-            disabled={!dirty}
-            onClick={() => {
-              setDraft(toDraft(settings));
-              setTouched([]);
-              setAttempted(false);
-            }}
-            variant="outline"
-          >
-            Discard changes
-          </Button>
-          <p className="text-xs leading-5 text-muted">
-            Address text is kept as written; only the three fields above are validated.
-          </p>
-        </div>
+      <form className="mt-5 grid gap-5 sm:grid-cols-2" onSubmit={(event) => void submit(event)}>
+        {fields.map((field) => {
+          const common = {
+            id: `setting-${field.key}`,
+            label: field.label,
+            value: draft[field.key] ?? "",
+            disabled: !canManage || saving,
+            onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+              setDraft((current) => ({ ...current, [field.key]: event.target.value })),
+          };
+          if (field.input === "textarea") {
+            return (
+              <div className="grid gap-1.5 sm:col-span-2" key={field.key}>
+                <Textarea {...common} />
+                {fieldErrors[field.key] && (
+                  <p className="text-sm text-danger">{fieldErrors[field.key]}</p>
+                )}
+              </div>
+            );
+          }
+          return (
+            <Input
+              {...common}
+              error={fieldErrors[field.key]}
+              key={field.key}
+              type={field.input === "email" ? "email" : field.input === "tel" ? "tel" : "text"}
+            />
+          );
+        })}
+
+        {canManage && (
+          <>
+            <div className="sm:col-span-2">
+              <Input
+                disabled={saving}
+                id="setting-store-reason"
+                label="Note for the change history (optional)"
+                maxLength={500}
+                onChange={(event) => setReason(event.target.value)}
+                value={reason}
+              />
+            </div>
+            {askPassword && (
+              <div className="sm:col-span-2">
+                <PasswordConfirmField
+                  id="setting-store-password"
+                  onChange={setPassword}
+                  value={password}
+                />
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+              <Button disabled={!dirty || saving} type="submit">
+                {saving ? "Saving..." : "Save store profile"}
+              </Button>
+              <Button
+                disabled={!dirty || saving}
+                onClick={() => {
+                  setDraft(saved);
+                  setFieldErrors({});
+                  setMessage(null);
+                }}
+                variant="outline"
+              >
+                Discard changes
+              </Button>
+              {message && (
+                <p
+                  className={`text-sm ${message.tone === "success" ? "text-success" : "text-danger"}`}
+                  role={message.tone === "danger" ? "alert" : "status"}
+                >
+                  {message.text}
+                </p>
+              )}
+            </div>
+          </>
+        )}
       </form>
     </Card>
   );

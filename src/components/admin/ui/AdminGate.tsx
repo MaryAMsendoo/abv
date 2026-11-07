@@ -24,7 +24,7 @@ function requiredPermissions(pathname: string): string[] {
   if (pathname.startsWith("/admin/customers")) return ["customers.read"];
   if (pathname.startsWith("/admin/reviews")) return ["reviews.manage"];
   if (pathname.startsWith("/admin/roles")) return ["staff.manage"];
-  if (pathname.startsWith("/admin/settings")) return ["delivery_zones.manage"];
+  if (pathname.startsWith("/admin/settings")) return ["settings.read", "delivery_zones.manage"];
   if (pathname.startsWith("/admin/reports")) return ["orders.read"];
   return [];
 }

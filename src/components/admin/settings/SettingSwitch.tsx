@@ -1,6 +1,7 @@
 type SettingSwitchProps = {
   checked: boolean;
   description: string;
+  disabled?: boolean;
   id: string;
   label: string;
   onCheckedChange: (next: boolean) => void;
@@ -9,6 +10,7 @@ type SettingSwitchProps = {
 export function SettingSwitch({
   checked,
   description,
+  disabled = false,
   id,
   label,
   onCheckedChange,
@@ -30,7 +32,8 @@ export function SettingSwitch({
         aria-checked={checked}
         aria-describedby={descriptionId}
         aria-labelledby={labelId}
-        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-copper ${
+        disabled={disabled}
+        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-copper disabled:cursor-not-allowed disabled:opacity-50 ${
           checked ? "border-transparent bg-foreground" : "border-border bg-white"
         }`}
         onClick={() => onCheckedChange(!checked)}

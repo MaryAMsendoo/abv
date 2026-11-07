@@ -1,0 +1,61 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { api } from "@/lib/api";
+import { storeContact } from "@/data/store-contact";
+
+/** Settings the Super Admin controls that any visitor may read. */
+export type PublicSettings = {
+  store_name: string;
+  support_email: string;
+  support_phone: string;
+  store_address: string;
+  product_reviews_enabled: boolean;
+};
+
+// Shown until the server answers (and if it cannot be reached).
+export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
+  store_name: "Attractions by Vera",
+  support_email: storeContact.email,
+  support_phone: storeContact.phone,
+  store_address: storeContact.address,
+  product_reviews_enabled: true,
+};
+
+let cached: PublicSettings | null = null;
+let pending: Promise<PublicSettings> | null = null;
+
+function load(): Promise<PublicSettings> {
+  pending ??= api<{ data: Partial<PublicSettings> }>("/settings/public")
+    .then(({ data }) => {
+      cached = { ...DEFAULT_PUBLIC_SETTINGS, ...data };
+      return cached;
+    })
+    .catch(() => {
+      pending = null; // try again on the next page that asks
+      return DEFAULT_PUBLIC_SETTINGS;
+    });
+  return pending;
+}
+
+/** Reads public settings once per page load and shares them. */
+export function usePublicSettings(): PublicSettings {
+  const [settings, setSettings] = useState<PublicSettings>(cached ?? DEFAULT_PUBLIC_SETTINGS);
+
+  useEffect(() => {
+    let active = true;
+    void load().then((next) => {
+      if (active) setSettings(next);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return settings;
+}
+
+/** "+234 803 785 8334" -> "+2348037858334" for tel: links. */
+export function phoneHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, "")}`;
+}

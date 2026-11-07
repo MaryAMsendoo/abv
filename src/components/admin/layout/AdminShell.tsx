@@ -11,7 +11,8 @@ type AdminNavigationItem = {
   href: string;
   label: string;
   icon: IconName;
-  permission: string;
+  /** Shown when the account has this permission (or any of these). */
+  permission: string | string[];
 };
 
 type AdminNavigationGroup = {
@@ -48,7 +49,12 @@ const navigationGroups: AdminNavigationGroup[] = [
     items: [
       { href: "/admin/reports", label: "Reports", icon: "chart", permission: "orders.read" },
       { href: "/admin/roles", label: "Roles", icon: "users", permission: "staff.manage" },
-      { href: "/admin/settings", label: "Settings", icon: "settings", permission: "delivery_zones.manage" },
+      {
+        href: "/admin/settings",
+        label: "Settings",
+        icon: "settings",
+        permission: ["settings.read", "delivery_zones.manage"],
+      },
     ],
   },
 ];
@@ -65,7 +71,11 @@ function AdminNavigation({
   return (
     <nav aria-label="Admin navigation" className="space-y-6 px-3 py-5">
       {navigationGroups.map((group) => {
-        const items = group.items.filter((item) => permissions.includes(item.permission));
+        const items = group.items.filter((item) =>
+          (Array.isArray(item.permission) ? item.permission : [item.permission]).some(
+            (permission) => permissions.includes(permission),
+          ),
+        );
         if (items.length === 0) return null;
 
         return (
