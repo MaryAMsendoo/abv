@@ -13,9 +13,16 @@ import { formatDateTime } from "@/data/admin/format";
 import { formatNaira } from "@/lib/currency";
 import {
   fetchAdminProductDetail,
+  replaceProductImages,
   updateRealProduct,
   type AdminProductDetail,
 } from "@/services/catalogApi";
+import {
+  draftsFromImages,
+  ProductImagesEditor,
+  readyImages,
+  type ProductImageDraft,
+} from "@/components/admin/products/ProductImagesEditor";
 
 type ProductDraft = {
   name: string;
@@ -50,6 +57,44 @@ export function ProductDetailPage({ productId }: { productId: string }) {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [photos, setPhotos] = useState<ProductImageDraft[]>([]);
+  const [savingPhotos, setSavingPhotos] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+
+  // Confirm a product that was just created (see ProductCreatePage).
+  useEffect(() => {
+    const created = new URLSearchParams(window.location.search).get("created");
+    if (created === "published") setNotice("Product created and published. It is now visible in the shop.");
+    if (created === "draft") setNotice("Product saved as a draft. Publish it when it's ready.");
+    if (created) window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
+  const savedPhotos = product ? JSON.stringify(product.images.map((image) => [image.url, image.altText])) : "";
+  const photosChanged =
+    !!product &&
+    (photos.some((photo) => photo.status !== "ready") ||
+      JSON.stringify(readyImages(photos).map((image) => [image.url, image.altText])) !== savedPhotos);
+
+  async function savePhotos() {
+    if (!product) return;
+    if (photos.some((photo) => photo.status === "uploading")) {
+      setPhotoError("Wait for the photos to finish uploading.");
+      return;
+    }
+    setSavingPhotos(true);
+    setPhotoError("");
+    try {
+      await replaceProductImages(product.id, readyImages(photos));
+      const refreshed = await fetchAdminProductDetail(product.id);
+      setProduct(refreshed);
+      setPhotos(draftsFromImages(refreshed.images));
+      setNotice("Photos saved.");
+    } catch (requestError) {
+      setPhotoError(requestError instanceof Error ? requestError.message : "Could not save the photos.");
+    } finally {
+      setSavingPhotos(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -60,6 +105,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
         if (!active) return;
         setProduct(record);
         setDraft(draftFrom(record));
+        setPhotos(draftsFromImages(record.images));
       })
       .catch((requestError: unknown) => {
         if (!active) return;
@@ -196,30 +242,47 @@ export function ProductDetailPage({ productId }: { productId: string }) {
         </div>
       </Card>
 
-      <section className="grid gap-4">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">Product images</h2>
-          <p className="text-sm text-muted">{product.images.length} images in display order.</p>
-        </div>
-        {product.images.length === 0 ? (
-          <p className="rounded-lg border border-border bg-white p-5 text-sm text-muted">No images are attached to this product.</p>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {product.images.map((image) => (
-              <Card className="overflow-hidden" key={image.id} padded={false}>
-                <img alt={image.altText} className="aspect-square w-full bg-surface object-contain p-3" src={image.url} />
-                <div className="grid gap-2 p-4">
-                  <p className="text-sm text-foreground">{image.altText || "No alt text"}</p>
-                  <div className="flex items-center justify-between gap-2 text-xs text-muted">
-                    <span>Position {image.displayOrder + 1}</span>
-                    {image.isPrimary && <Badge tone="brand">Primary</Badge>}
-                  </div>
-                </div>
-              </Card>
-            ))}
+      <Card>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">Photos</h2>
+            <p className="mt-1 text-sm text-muted">
+              Shoppers can browse all of these on the product page. The first is the main photo.
+            </p>
           </div>
+          {photosChanged && <Badge tone="warning">Unsaved changes</Badge>}
+        </div>
+        <div className="mt-5">
+          <ProductImagesEditor
+            disabled={savingPhotos}
+            images={photos}
+            productName={product.name}
+            setImages={setPhotos}
+          />
+        </div>
+        {photoError && (
+          <p className="mt-3 text-sm text-danger" role="alert">
+            {photoError}
+          </p>
         )}
-      </section>
+        <div className="mt-5 flex flex-wrap justify-end gap-3">
+          {photosChanged && (
+            <Button
+              disabled={savingPhotos}
+              onClick={() => {
+                setPhotos(draftsFromImages(product.images));
+                setPhotoError("");
+              }}
+              variant="outline"
+            >
+              Undo changes
+            </Button>
+          )}
+          <Button disabled={savingPhotos || !photosChanged} onClick={() => void savePhotos()}>
+            {savingPhotos ? "Saving photos..." : "Save photos"}
+          </Button>
+        </div>
+      </Card>
 
       <section className="grid gap-4">
         <div>

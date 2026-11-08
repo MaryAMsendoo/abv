@@ -15,15 +15,36 @@ import {
   type ProductFormErrors,
   type ProductFormValues,
 } from "@/components/admin/products/ProductForm";
+import {
+  readyImages,
+  type ProductImageDraft,
+} from "@/components/admin/products/ProductImagesEditor";
 import { createRealProduct, listRealCategories, type RealCategory } from "@/services/catalogApi";
+
+const FIELD_IDS: Record<string, string> = {
+  name: "product-name",
+  categoryId: "product-category",
+  price: "product-price",
+  images: "product-images-input",
+  onHand: "product-on-hand",
+  reorderPoint: "product-reorder",
+};
+
+/** Scrolls to the first field with a problem and focuses it if it can. */
+function showFirstError(field: string | undefined) {
+  const element = field ? document.getElementById(FIELD_IDS[field] ?? "") : null;
+  element?.closest("section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  element?.focus({ preventScroll: true });
+}
 
 export function ProductCreatePage() {
   const router = useRouter();
   const [categories, setCategories] = useState<RealCategory[]>([]);
   const [values, setValues] = useState<ProductFormValues>(emptyProductForm);
   const [errors, setErrors] = useState<ProductFormErrors>({});
+  const [images, setImages] = useState<ProductImageDraft[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<"draft" | "published" | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
 
@@ -54,14 +75,15 @@ export function ProductCreatePage() {
     setValues((current) => ({ ...current, ...next }));
   }
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const found = validateProductForm(values, true);
-    if (!values.categoryId) found.categoryId = "Choose a category.";
+  async function submit(publicationState: "draft" | "published") {
+    const found = validateProductForm(values, true, images);
     setErrors(found);
-    if (Object.keys(found).length) return;
+    if (Object.keys(found).length) {
+      showFirstError(Object.keys(found)[0]);
+      return;
+    }
 
-    setSaving(true);
+    setSaving(publicationState);
     setError("");
     try {
       const created = await createRealProduct({
@@ -70,14 +92,13 @@ export function ProductCreatePage() {
         description: values.description,
         categoryId: values.categoryId,
         price: values.price,
-        image: values.image,
-        imageAlt: values.imageAlt,
+        images: readyImages(images),
         groups: parseVariantGroups(values),
         onHand: values.onHand,
         reorderPoint: values.reorderPoint,
-        publicationState: "draft",
+        publicationState,
       });
-      router.push(`/admin/products/${created.product.id}`);
+      router.push(`/admin/products/${created.product.id}?created=${publicationState}`);
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -85,7 +106,7 @@ export function ProductCreatePage() {
           : "The product could not be created.",
       );
     } finally {
-      setSaving(false);
+      setSaving(null);
     }
   }
 
@@ -94,12 +115,12 @@ export function ProductCreatePage() {
       <PageHeading
         eyebrow="Store management"
         title="Create product"
-        description="Create a product in the live catalog. It will be saved as a draft until you publish it."
+        description="Fill in the details, add photos, then save it as a draft to finish later, or publish it straight to the shop."
         action={<ButtonLink href="/admin/products" variant="outline">Back to products</ButtonLink>}
       />
       <DataNotice>
-        Product details, uploaded imagery, variants, and opening stock are saved through the backend.
-        Later stock changes should be recorded from Inventory.
+        Only the name, category and price are required. Photos, variants and stock can be changed later
+        from the product page and Inventory.
       </DataNotice>
       {error && (
         <p className="rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">
@@ -122,23 +143,40 @@ export function ProductCreatePage() {
         />
       ) : (
         <Card>
-          <form className="grid gap-6" onSubmit={(event) => void submit(event)}>
+          <form
+            className="grid gap-6"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit("draft");
+            }}
+          >
             <ProductForm
               categories={categories.map(({ id, name, isVisible }) => ({
                 id,
                 name: isVisible ? name : `${name} (hidden)`,
               }))}
+              disabled={saving !== null}
               errors={errors}
+              images={images}
               includeStock
+              setImages={setImages}
               onAddGroup={() => patch({ groups: [...values.groups, { name: "", options: "" }] })}
               onChange={patch}
               onRemoveGroup={(index) => patch({ groups: values.groups.filter((_, position) => position !== index) })}
               values={values}
             />
-            <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-5">
+            <div className="sticky bottom-0 -mx-1 flex flex-wrap items-center justify-end gap-3 border-t border-border bg-white px-1 pb-1 pt-5">
+              {Object.keys(errors).length > 0 && (
+                <p className="mr-auto text-sm text-danger" role="alert">
+                  Check the highlighted fields above.
+                </p>
+              )}
               <ButtonLink href="/admin/products" variant="outline">Cancel</ButtonLink>
-              <Button disabled={saving} type="submit" variant="secondary">
-                {saving ? "Creating product…" : "Create draft product"}
+              <Button disabled={saving !== null} type="submit" variant="outline">
+                {saving === "draft" ? "Saving draft..." : "Save as draft"}
+              </Button>
+              <Button disabled={saving !== null} onClick={() => void submit("published")} type="button">
+                {saving === "published" ? "Publishing..." : "Save and publish"}
               </Button>
             </div>
           </form>

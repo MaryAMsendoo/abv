@@ -207,6 +207,34 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                 src={activeImage.url}
                 unoptimized
               />
+              {gallery.length > 1 && (
+                <>
+                  <button
+                    aria-label="Previous photo"
+                    className="absolute left-3 top-1/2 z-10 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-lg text-foreground shadow-sm hover:bg-white"
+                    onClick={() =>
+                      setActiveGalleryIndex((index) => (index - 1 + gallery.length) % gallery.length)
+                    }
+                    type="button"
+                  >
+                    ‹
+                  </button>
+                  <button
+                    aria-label="Next photo"
+                    className="absolute right-3 top-1/2 z-10 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-lg text-foreground shadow-sm hover:bg-white"
+                    onClick={() => setActiveGalleryIndex((index) => (index + 1) % gallery.length)}
+                    type="button"
+                  >
+                    ›
+                  </button>
+                  <span
+                    aria-live="polite"
+                    className="absolute bottom-3 right-3 z-10 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white tabular-nums"
+                  >
+                    {activeGalleryIndex + 1} / {gallery.length}
+                  </span>
+                </>
+              )}
             </div>
             {gallery.length > 1 && (
               <div className="mt-3 flex gap-2 overflow-x-auto pb-1">

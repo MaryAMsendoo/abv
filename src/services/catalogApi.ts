@@ -163,8 +163,8 @@ export type CreateProductInput = {
   brand?: string;
   categoryId: string;
   price: string; // naira, as typed in the form
-  image: string; // uploaded URL, or ""
-  imageAlt: string;
+  /** Uploaded photos in display order; the first is the main photo. */
+  images: { url: string; altText: string }[];
   groups: { name: string; options: string[] }[];
   onHand: string;
   reorderPoint: string;
@@ -205,9 +205,11 @@ export function buildCreateProductPayload(input: CreateProductInput) {
     ...(input.brand?.trim() ? { brand: input.brand.trim() } : {}),
     basePriceKobo: String(Math.round(Number(input.price) * 100)),
     publicationState: input.publicationState,
-    images: input.image
-      ? [{ url: input.image, altText: input.imageAlt.trim(), isPrimary: true }]
-      : [],
+    images: input.images.map((image, index) => ({
+      url: image.url,
+      altText: image.altText.trim() || input.name.trim(),
+      isPrimary: index === 0,
+    })),
     optionGroups: input.groups.map((group) => ({
       name: group.name,
       values: [...new Set(group.options)],
@@ -237,4 +239,24 @@ export function createRealProduct(input: CreateProductInput) {
     method: "POST",
     body: JSON.stringify(buildCreateProductPayload(input)),
   });
+}
+
+export type ProductImage = {
+  id: string;
+  url: string;
+  altText: string;
+  displayOrder: number;
+  isPrimary: boolean;
+};
+
+/** Replaces a product's photos in display order. The first is the main photo. */
+export async function replaceProductImages(
+  productId: string,
+  images: { url: string; altText: string }[],
+): Promise<ProductImage[]> {
+  const result = await api<{ images: ProductImage[] }>(`/admin/products/${productId}/images`, {
+    method: "PUT",
+    body: JSON.stringify({ images }),
+  });
+  return result.images;
 }
