@@ -35,6 +35,7 @@ const navigationGroups: AdminNavigationGroup[] = [
       { href: "/admin/customers", label: "Customers", icon: "users", permission: "customers.read" },
       { href: "/admin/payments", label: "Payments", icon: "shield", permission: "orders.read" },
       { href: "/admin/payments/bank-transfers", label: "Bank transfers", icon: "shield", permission: "payments.verify" },
+      { href: "/admin/payments/refunds", label: "Refunds", icon: "shield", permission: ["refunds.create", "refunds.approve"] },
     ],
   },
   {

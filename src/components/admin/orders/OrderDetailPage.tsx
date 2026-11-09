@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { formatDateTime } from "@/data/admin/format";
 import { useAuth } from "@/context/auth-context";
+import { OrderRefunds } from "@/components/admin/orders/OrderRefunds";
 import { formatNaira } from "@/lib/currency";
 import {
   collectAdminCodPayment,
@@ -342,6 +343,8 @@ export function OrderDetailPage() {
           rows={items}
         />
       </section>
+
+      <OrderRefunds onChanged={() => void reloadDetail()} orderId={detail.order.id} />
 
       <section>
         <h2 className="mb-3 text-lg font-semibold text-foreground">Order status history</h2>

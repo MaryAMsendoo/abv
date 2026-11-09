@@ -343,7 +343,7 @@ export type CustomerOrder = {
   userId: string;
   status: "pending" | "accepted" | "rejected" | "cancelled" | "on_transit" | "delivered";
   paymentMethod: "paystack" | "bank_transfer" | "cash_on_delivery";
-  paymentStatus: "unpaid" | "pending_verification" | "paid" | "failed";
+  paymentStatus: "unpaid" | "pending_verification" | "paid" | "failed" | "partially_refunded" | "refunded";
   /** Unpaid online orders are cancelled after this time. */
   paymentExpiresAt?: string | null;
   paidAt?: string | null;

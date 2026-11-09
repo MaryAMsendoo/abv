@@ -19,6 +19,7 @@ function requiredPermissions(pathname: string): string[] {
   }
   if (pathname.startsWith("/admin/inventory")) return ["inventory.read"];
   if (pathname.startsWith("/admin/payments/bank-transfers")) return ["payments.verify"];
+  if (pathname.startsWith("/admin/payments/refunds")) return ["refunds.create", "refunds.approve"];
   if (pathname.startsWith("/admin/orders") || pathname.startsWith("/admin/payments")) {
     return ["orders.read"];
   }
