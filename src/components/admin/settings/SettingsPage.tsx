@@ -7,6 +7,7 @@ import { PageHeading } from "@/components/ui/PageHeading";
 import { DeliverySettings } from "@/components/admin/settings/DeliverySettings";
 import { EmailSettings } from "@/components/admin/settings/EmailSettings";
 import { FeatureSettings } from "@/components/admin/settings/FeatureSettings";
+import { PaymentSettings } from "@/components/admin/settings/PaymentSettings";
 import { SettingsHistory } from "@/components/admin/settings/SettingsHistory";
 import { StoreProfileSettings } from "@/components/admin/settings/StoreProfileSettings";
 import { useAuth } from "@/context/auth-context";
@@ -55,7 +56,7 @@ export function SettingsPage() {
         description={
           canRead && !canManage && !loading
             ? "You can view these settings. Only a Super Admin can change them."
-            : "Store details, features and delivery rates. Every change is recorded."
+            : "Store details, features, payments and delivery rates. Every change is recorded."
         }
       />
 
@@ -74,6 +75,7 @@ export function SettingsPage() {
         <>
           <StoreProfileSettings canManage={canManage} onSaved={handleSaved} settings={settings} />
           <FeatureSettings canManage={canManage} onSaved={handleSaved} settings={settings} />
+          <PaymentSettings canManage={canManage} onSaved={handleSaved} settings={settings} />
           {canManage && <EmailSettings />}
         </>
       )}

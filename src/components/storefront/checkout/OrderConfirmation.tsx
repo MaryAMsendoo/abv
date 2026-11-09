@@ -176,9 +176,12 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
 
           {canRetryPaystack && (
             <div className="mt-6 rounded-lg border border-warning/30 bg-warning/5 p-5">
-              <h2 className="font-semibold text-foreground">Payment is not confirmed</h2>
+              <h2 className="font-semibold text-foreground">Payment is not confirmed yet</h2>
               <p className="mt-1 text-sm text-muted">
-                You can safely retry Paystack. Your order total remains the amount recorded when the order was placed.
+                {order.paymentExpiresAt
+                  ? `Please pay by ${new Date(order.paymentExpiresAt).toLocaleString("en-NG", { timeStyle: "short", dateStyle: "medium" })}. After that the order is cancelled and the items go back on sale.`
+                  : "You can safely try again. The total stays the amount recorded when the order was placed."}{" "}
+                If you already paid, wait a minute and refresh this page before paying again.
               </p>
               {paymentError && (
                 <p className="mt-3 text-sm text-danger" role="alert">{paymentError}</p>

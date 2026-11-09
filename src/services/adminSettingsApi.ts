@@ -1,10 +1,10 @@
 import { api } from "@/lib/api";
 
-export type SettingInput = "text" | "email" | "tel" | "textarea" | "boolean";
+export type SettingInput = "text" | "email" | "tel" | "textarea" | "boolean" | "number" | "choices";
 
 export type AdminSetting = {
   key: string;
-  group: "store" | "features" | string;
+  group: "store" | "features" | "payments" | string;
   label: string;
   description: string;
   input: SettingInput;
@@ -13,6 +13,10 @@ export type AdminSetting = {
   isDefault: boolean;
   sensitive: boolean;
   public: boolean;
+  /** For "number" settings. */
+  range?: { min: number; max: number; unit: string };
+  /** For "choices" settings. */
+  options?: { value: string; label: string }[];
   updatedAt: string | null;
   updatedByName: string | null;
 };

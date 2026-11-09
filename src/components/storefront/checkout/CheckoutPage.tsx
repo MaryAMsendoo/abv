@@ -12,6 +12,8 @@ import { PageHeading } from "@/components/ui/PageHeading";
 import { useAuth } from "@/context/auth-context";
 import { useStorefrontState } from "@/context/StorefrontState";
 import { formatNaira } from "@/lib/currency";
+import { ApiError } from "@/lib/api";
+import { usePublicSettings } from "@/lib/public-settings";
 import {
   createCheckoutOrder,
   fetchCustomerCart,
@@ -66,9 +68,10 @@ export function CheckoutPage() {
   const { account } = useAuth();
   const { cartItems, clearCart, isHydrated } = useStorefrontState();
 
-  const [paymentMethod, setPaymentMethod] = useState<
-    "paystack" | "cash_on_delivery"
-  >("paystack");
+  // Online payment only (decision D11). Direct bank transfer comes in 1.7.
+  const paymentMethod = "paystack" as const;
+  const settings = usePublicSettings();
+  const paymentWindowMinutes = settings.payment_window_minutes;
   const [selectedState, setSelectedState] = useState("");
   const [city, setCity] = useState("");
   const [deliveryFeeKobo, setDeliveryFeeKobo] = useState(0);
@@ -246,28 +249,22 @@ export function CheckoutPage() {
         idempotencyKey,
       });
 
-      if (paymentMethod === "paystack") {
-        const callbackUrl = `${window.location.origin}/checkout/verify?orderId=${encodeURIComponent(order.id)}`;
-        try {
-          const paystackInit = await initializePaystackPayment(order.id, callbackUrl);
-          clearCart();
-          window.location.assign(paystackInit.authorizationUrl);
-          return;
-        } catch {
-          clearCart();
-          router.replace(`/order-confirmation/${order.id}?payment=initialize-failed`);
-          return;
-        }
-      } else {
+      const callbackUrl = `${window.location.origin}/checkout/verify?orderId=${encodeURIComponent(order.id)}`;
+      try {
+        const paystackInit = await initializePaystackPayment(order.id, callbackUrl);
         clearCart();
-        router.push(`/order-confirmation/${order.id}`);
+        window.location.assign(paystackInit.authorizationUrl);
+        return;
+      } catch {
+        // The order exists and holds the stock; the customer can pay from
+        // the order page until the time to pay runs out.
+        clearCart();
+        router.replace(`/order-confirmation/${order.id}?payment=initialize-failed`);
+        return;
       }
     } catch (error) {
       console.error("Checkout submission failed", error);
-      if (
-        error instanceof Error &&
-        error.message === "Your cart total changed. Review the updated total and place the order again."
-      ) {
+      if (error instanceof ApiError && error.code === "CHECKOUT_TOTAL_CHANGED") {
         setCartReloadKey((key) => key + 1);
       }
       setErrorMessage(
@@ -471,29 +468,15 @@ export function CheckoutPage() {
                 className="text-xl font-semibold text-foreground"
                 id="payment-details-heading"
               >
-                2. Choose payment method
+                2. Payment
               </h2>
               <p className="mt-1 text-sm text-muted">
-                Select your preferred way to complete payment for this order.
+                All orders are paid online before they are prepared.
               </p>
 
               <div className="mt-5 grid gap-3">
                 {/* Paystack Option */}
-                <label
-                  className={`flex cursor-pointer items-start gap-4 rounded-lg border p-4 transition-all ${
-                    paymentMethod === "paystack"
-                      ? "border-brand-copper bg-brand-copper/5 shadow-sm"
-                      : "border-border hover:border-brand-copper/50"
-                  }`}
-                >
-                  <input
-                    checked={paymentMethod === "paystack"}
-                    className="mt-1 size-4 accent-[var(--brand-copper)]"
-                    name="paymentMethod"
-                    onChange={() => setPaymentMethod("paystack")}
-                    type="radio"
-                    value="paystack"
-                  />
+                <div className="flex items-start gap-4 rounded-lg border border-brand-copper bg-brand-copper/5 p-4 shadow-sm">
                   <div className="flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-foreground">
@@ -504,41 +487,12 @@ export function CheckoutPage() {
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-muted leading-relaxed">
-                      Pay securely with Debit Card (Mastercard, Visa, Verve), Bank Transfer, or USSD via Paystack.
+                      Pay securely on Paystack&apos;s page. Your items are held for {paymentWindowMinutes} minutes
+                      while you pay; unpaid orders are then cancelled automatically.
                     </p>
                   </div>
-                </label>
+                </div>
 
-                {/* Cash on delivery option */}
-                <label
-                  className={`flex cursor-pointer items-start gap-4 rounded-lg border p-4 transition-all ${
-                    paymentMethod === "cash_on_delivery"
-                      ? "border-brand-copper bg-brand-copper/5 shadow-sm"
-                      : "border-border hover:border-brand-copper/50"
-                  }`}
-                >
-                  <input
-                    checked={paymentMethod === "cash_on_delivery"}
-                    className="mt-1 size-4 accent-[var(--brand-copper)]"
-                    name="paymentMethod"
-                    onChange={() => setPaymentMethod("cash_on_delivery")}
-                    type="radio"
-                    value="cash_on_delivery"
-                  />
-                  <div className="flex-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-foreground">
-                        Cash on delivery
-                      </span>
-                      <span className="rounded bg-surface px-2 py-0.5 text-xs font-medium text-foreground">
-                        Pay when delivered
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-muted leading-relaxed">
-                      Pay the delivery agent in cash when your order arrives.
-                    </p>
-                  </div>
-                </label>
               </div>
             </section>
           </div>
@@ -647,15 +601,11 @@ export function CheckoutPage() {
             >
               {isSubmitting
                 ? "Processing order..."
-                : paymentMethod === "paystack"
-                  ? `Pay ${formatNaira(total)} with Paystack`
-                  : `Place order (${formatNaira(total)} due on delivery)`}
+                : `Pay ${formatNaira(total)} with Paystack`}
             </Button>
 
             <p className="mt-3 text-center text-xs leading-5 text-muted">
-              {paymentMethod === "paystack"
-                ? "You will be redirected to Paystack to complete your secure payment."
-                : "Pay the order total in cash when your delivery arrives."}
+              You will be taken to Paystack to pay securely.
             </p>
           </aside>
         </form>

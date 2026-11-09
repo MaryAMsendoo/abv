@@ -11,6 +11,8 @@ export type PublicSettings = {
   support_phone: string;
   store_address: string;
   product_reviews_enabled: boolean;
+  /** Minutes a new online order waits for payment. */
+  payment_window_minutes: number;
 };
 
 // Shown until the server answers (and if it cannot be reached).
@@ -20,6 +22,7 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   support_phone: storeContact.phone,
   store_address: storeContact.address,
   product_reviews_enabled: true,
+  payment_window_minutes: 30,
 };
 
 let cached: PublicSettings | null = null;

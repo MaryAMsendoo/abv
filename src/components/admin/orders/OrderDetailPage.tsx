@@ -139,6 +139,8 @@ export function OrderDetailPage() {
   const { order, statusHistory, paymentDetails } = detail;
   const items = order.items ?? [];
   const isPending = order.status === "pending";
+  // Nothing ships unpaid: online orders can be accepted only once paid.
+  const awaitingPayment = order.paymentMethod !== "cash_on_delivery" && order.paymentStatus !== "paid";
   const isAccepted = order.status === "accepted";
   const isOnTransit = order.status === "on_transit";
   const codCollectionAvailable =
@@ -180,10 +182,20 @@ export function OrderDetailPage() {
             placeholder="Record the reason or context for this action"
             value={note}
           />
+          {isPending && canDecide && awaitingPayment && (
+            <p className="mt-4 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-sm text-foreground">
+              Waiting for payment. This order can be accepted once the customer&apos;s payment is confirmed;
+              if it isn&apos;t paid in time it is cancelled automatically and its stock released.
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap gap-3">
             {isPending && canDecide && (
               <>
-                <Button disabled={saving} onClick={() => void transition("accepted")}>
+                <Button
+                  disabled={saving || awaitingPayment}
+                  onClick={() => void transition("accepted")}
+                  title={awaitingPayment ? "Waiting for the customer's payment" : undefined}
+                >
                   Accept order
                 </Button>
                 <Button disabled={saving} onClick={() => void transition("rejected")} variant="outline">

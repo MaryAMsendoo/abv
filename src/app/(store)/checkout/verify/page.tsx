@@ -1,98 +1,144 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Container } from "@/components/ui/Container";
 import { ButtonLink } from "@/components/ui/Button";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { verifyPaystackPayment } from "@/services/storefrontApi";
 
+/** How often, and how many times, to ask again while Paystack is processing. */
+const RETRY_MS = 4_000;
+const MAX_CHECKS = 15; // about a minute
+
+type State = "checking" | "paid" | "processing" | "not_completed" | "failed" | "problem" | "error";
+
+/** Checks before treating an unfinished ("abandoned") payment as not completed. */
+const NOT_COMPLETED_CHECKS = 3;
+
 function VerifyContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const [status, setStatus] = useState<"loading" | "success" | "error">("loading");
-  const [errorMessage, setErrorMessage] = useState("");
-
   const reference = searchParams.get("reference") || searchParams.get("trxref");
   const orderId = searchParams.get("orderId");
+  const [state, setState] = useState<State>(reference ? "checking" : "error");
+  const [message, setMessage] = useState(reference ? "" : "This page was opened without a payment reference.");
+  const started = useRef(false);
 
   useEffect(() => {
-    if (!reference) {
-      setStatus("error");
-      setErrorMessage("No transaction reference provided in payment callback.");
-      return;
-    }
+    if (!reference || started.current) return;
+    started.current = true;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-    let isMounted = true;
-
-    async function verify() {
+    async function check(attempt: number) {
       try {
-        const result = await verifyPaystackPayment(reference as string, orderId ?? undefined);
-        if (!isMounted) return;
-
-        if (result.verified && result.order) {
-          setStatus("success");
-          router.replace(`/order-confirmation/${result.order.id}`);
+        const result = await verifyPaystackPayment(reference as string);
+        if (cancelled) return;
+        if (result.paid && result.outcome !== "refund_required") {
+          setState("paid");
+          router.replace(`/order-confirmation/${result.orderId}`);
+          return;
+        }
+        if (result.outcome === "failed") {
+          setState("failed");
+          return;
+        }
+        if (result.outcome === "refund_required") {
+          setState("problem");
+          return;
+        }
+        if (result.outcome === "not_completed" && attempt >= NOT_COMPLETED_CHECKS) {
+          setState("not_completed");
+          return;
+        }
+        // Still processing (common for bank transfers): ask again shortly.
+        if (attempt < MAX_CHECKS) {
+          setState("checking");
+          timer = setTimeout(() => void check(attempt + 1), RETRY_MS);
         } else {
-          setStatus("error");
-          setErrorMessage("Payment verification was not successful. Please check your bank or contact support.");
+          setState("processing");
         }
       } catch (error) {
-        if (!isMounted) return;
-        setStatus("error");
-        setErrorMessage(
-          error instanceof Error ? error.message : "Failed to verify transaction.",
-        );
+        if (cancelled) return;
+        setState("error");
+        setMessage(error instanceof Error ? error.message : "We couldn't check your payment.");
       }
     }
 
-    void verify();
-
+    void check(1);
     return () => {
-      isMounted = false;
+      cancelled = true;
+      if (timer) clearTimeout(timer);
     };
-  }, [orderId, reference, router]);
+  }, [reference, router]);
 
-  if (status === "loading") {
+  const orderHref = orderId ? `/order-confirmation/${encodeURIComponent(orderId)}` : "/account/orders";
+
+  if (state === "checking" || state === "paid") {
     return (
-      <div className="mx-auto max-w-md text-center py-12">
+      <div className="mx-auto max-w-md py-12 text-center" role="status">
         <div className="inline-block size-10 animate-spin rounded-full border-4 border-brand-copper border-t-transparent" />
-        <h2 className="mt-4 text-lg font-semibold text-foreground">Verifying payment...</h2>
+        <h2 className="mt-4 text-lg font-semibold text-foreground">
+          {state === "paid" ? "Payment received" : "Confirming your payment..."}
+        </h2>
         <p className="mt-2 text-sm text-muted">
-          Please wait while we confirm your Paystack payment reference ({reference}).
+          {state === "paid"
+            ? "Taking you to your order..."
+            : "This usually takes a few seconds. Please keep this page open."}
         </p>
       </div>
     );
   }
 
-  if (status === "error") {
-    return (
-      <div className="mx-auto max-w-md rounded-lg border border-danger/30 bg-danger/5 p-6 text-center">
-        <h2 className="text-lg font-semibold text-danger">Payment Verification Failed</h2>
-        <p className="mt-2 text-sm text-foreground/80">{errorMessage}</p>
-        <div className="mt-6 flex justify-center gap-3">
-          <ButtonLink
-            href={
-              orderId
-                ? `/order-confirmation/${encodeURIComponent(orderId)}`
-                : "/account/orders"
-            }
-            variant="secondary"
-          >
-            View order status
-          </ButtonLink>
-          <ButtonLink href="/shop" variant="outline">
-            Browse shop
-          </ButtonLink>
-        </div>
-      </div>
-    );
-  }
+  const content: Record<Exclude<State, "checking" | "paid">, { title: string; body: string; tone: "warning" | "danger" }> = {
+    processing: {
+      title: "Your payment is still being processed",
+      body: "Paystack hasn't confirmed it yet. You don't need to pay again: we'll keep checking, and your order page will update and we'll email you once it's confirmed.",
+      tone: "warning",
+    },
+    not_completed: {
+      title: "The payment wasn't completed",
+      body: "It looks like the Paystack page was closed before paying. Nothing was taken. You can pay from your order page before the time to pay runs out.",
+      tone: "warning",
+    },
+    failed: {
+      title: "The payment didn't go through",
+      body: "No money was taken for this attempt. You can try again from your order page before the time to pay runs out.",
+      tone: "danger",
+    },
+    problem: {
+      title: "We received your payment, but there's a problem with the order",
+      body: "Our team has been told and will contact you about a refund. You don't need to do anything.",
+      tone: "warning",
+    },
+    error: {
+      title: "We couldn't check your payment",
+      body: message || "Please open your order page to see its latest status.",
+      tone: "danger",
+    },
+  };
+  const view = content[state];
 
   return (
-    <div className="mx-auto max-w-md text-center py-12">
-      <h2 className="text-lg font-semibold text-success">Payment Confirmed!</h2>
-      <p className="mt-2 text-sm text-muted">Redirecting you to your order confirmation...</p>
+    <div
+      className={`mx-auto max-w-md rounded-lg border p-6 text-center ${
+        view.tone === "danger" ? "border-danger/30 bg-danger/5" : "border-brand-copper/40 bg-brand-copper/5"
+      }`}
+      role="status"
+    >
+      <h2 className={`text-lg font-semibold ${view.tone === "danger" ? "text-danger" : "text-foreground"}`}>
+        {view.title}
+      </h2>
+      <p className="mt-2 text-sm leading-6 text-foreground/80">{view.body}</p>
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <ButtonLink href={orderHref} variant="secondary">
+          View my order
+        </ButtonLink>
+        <ButtonLink href="/shop" variant="outline">
+          Keep shopping
+        </ButtonLink>
+      </div>
     </div>
   );
 }
@@ -102,15 +148,9 @@ export default function CheckoutVerifyPage() {
     <main className="flex-1 py-12" id="main-content">
       <Container>
         <div className="mb-8">
-          <PageHeading eyebrow="Payment confirmation" title="Order Payment" />
+          <PageHeading eyebrow="Payment" title="Your payment" />
         </div>
-        <Suspense
-          fallback={
-            <div className="text-center py-12 text-sm text-muted">
-              Loading verification...
-            </div>
-          }
-        >
+        <Suspense fallback={<div className="py-12 text-center text-sm text-muted">Loading...</div>}>
           <VerifyContent />
         </Suspense>
       </Container>

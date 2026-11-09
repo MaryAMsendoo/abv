@@ -344,6 +344,9 @@ export type CustomerOrder = {
   status: "pending" | "accepted" | "rejected" | "cancelled" | "on_transit" | "delivered";
   paymentMethod: "paystack" | "bank_transfer" | "cash_on_delivery";
   paymentStatus: "unpaid" | "pending_verification" | "paid" | "failed";
+  /** Unpaid online orders are cancelled after this time. */
+  paymentExpiresAt?: string | null;
+  paidAt?: string | null;
   currency: string;
   subtotalKobo: number;
   deliveryFeeKobo: number;
@@ -393,9 +396,9 @@ export async function createCheckoutOrder(
 export async function initializePaystackPayment(
   orderId: string,
   callbackUrl?: string,
-): Promise<{ authorizationUrl: string; accessCode: string; reference: string }> {
+): Promise<{ authorizationUrl: string; reference: string; expiresAt: string | null }> {
   const { data } = await api<{
-    data: { authorizationUrl: string; accessCode: string; reference: string };
+    data: { authorizationUrl: string; reference: string; expiresAt: string | null };
   }>("/payments/paystack/initialize", {
     method: "POST",
     body: JSON.stringify({ orderId, callbackUrl }),
@@ -403,15 +406,27 @@ export async function initializePaystackPayment(
   return data;
 }
 
-export async function verifyPaystackPayment(
-  reference: string,
-  orderId?: string,
-): Promise<{ verified: boolean; order?: CustomerOrder }> {
-  const { data } = await api<{
-    data: { verified: boolean; order?: CustomerOrder };
-  }>("/payments/paystack/verify", {
+export type PaymentCheck = {
+  orderId: string;
+  paid: boolean;
+  paymentStatus: string;
+  orderStatus: string;
+  /** "pending": Paystack is still processing, ask again shortly. */
+  outcome:
+    | "paid"
+    | "already_paid"
+    | "pending"
+    | "not_completed"
+    | "failed"
+    | "refund_required"
+    | "unknown_reference";
+};
+
+/** Asks the store to confirm a Paystack payment with Paystack. */
+export async function verifyPaystackPayment(reference: string): Promise<PaymentCheck> {
+  const { data } = await api<{ data: PaymentCheck }>("/payments/paystack/verify", {
     method: "POST",
-    body: JSON.stringify({ reference, orderId }),
+    body: JSON.stringify({ reference }),
   });
   return data;
 }
