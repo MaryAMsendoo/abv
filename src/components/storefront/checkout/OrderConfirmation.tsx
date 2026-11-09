@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { BankTransferPanel } from "@/components/storefront/checkout/BankTransferPanel";
 import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
@@ -173,6 +174,10 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
               </div>
             </dl>
           </div>
+
+          {order.paymentMethod === "bank_transfer" && (
+            <BankTransferPanel onChanged={() => setReloadKey((key) => key + 1)} orderId={order.id} />
+          )}
 
           {canRetryPaystack && (
             <div className="mt-6 rounded-lg border border-warning/30 bg-warning/5 p-5">

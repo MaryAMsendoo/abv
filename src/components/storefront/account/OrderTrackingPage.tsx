@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { BankTransferPanel } from "@/components/storefront/checkout/BankTransferPanel";
 import { useEffect, useState } from "react";
 import { formatNaira } from "@/lib/currency";
 import type { OrderStatus } from "@/types/order";
@@ -235,8 +236,11 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
           )}
         </section>
 
-        {/* Uploaded Receipt Details if Bank Transfer */}
-        {receiptUrl && (
+        {/* Direct bank transfer: details, deadline, receipts (private links) */}
+        {liveOrder.paymentMethod === "bank_transfer" && <BankTransferPanel orderId={liveOrder.id} />}
+
+        {/* Receipt link saved by the old flow (orders before Phase 1.7) */}
+        {receiptUrl && liveOrder.paymentMethod !== "bank_transfer" && (
           <section className="mt-6 rounded-lg border border-border bg-white p-5 sm:p-7 shadow-sm">
             <h2 className="text-lg font-semibold text-foreground">Payment Receipt</h2>
             <p className="mt-1 text-xs text-muted">

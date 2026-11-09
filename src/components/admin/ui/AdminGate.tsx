@@ -18,6 +18,7 @@ function requiredPermissions(pathname: string): string[] {
     return ["catalog.manage"];
   }
   if (pathname.startsWith("/admin/inventory")) return ["inventory.read"];
+  if (pathname.startsWith("/admin/payments/bank-transfers")) return ["payments.verify"];
   if (pathname.startsWith("/admin/orders") || pathname.startsWith("/admin/payments")) {
     return ["orders.read"];
   }

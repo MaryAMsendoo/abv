@@ -13,6 +13,9 @@ export type PublicSettings = {
   product_reviews_enabled: boolean;
   /** Minutes a new online order waits for payment. */
   payment_window_minutes: number;
+  /** Direct bank transfer offered at checkout. */
+  bank_transfer_enabled: boolean;
+  bank_transfer_hours: number;
 };
 
 // Shown until the server answers (and if it cannot be reached).
@@ -23,6 +26,8 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   store_address: storeContact.address,
   product_reviews_enabled: true,
   payment_window_minutes: 30,
+  bank_transfer_enabled: false,
+  bank_transfer_hours: 24,
 };
 
 let cached: PublicSettings | null = null;

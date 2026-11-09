@@ -1,6 +1,14 @@
 import { api } from "@/lib/api";
 
-export type SettingInput = "text" | "email" | "tel" | "textarea" | "boolean" | "number" | "choices";
+export type SettingInput =
+  | "text"
+  | "email"
+  | "tel"
+  | "textarea"
+  | "boolean"
+  | "number"
+  | "choices"
+  | "bank_account";
 
 export type AdminSetting = {
   key: string;

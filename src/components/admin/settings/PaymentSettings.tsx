@@ -9,6 +9,13 @@ import { PasswordConfirmField } from "@/components/admin/settings/PasswordConfir
 import { useSettingsSave } from "@/components/admin/settings/useSettingsSave";
 import type { AdminSetting } from "@/services/adminSettingsApi";
 
+type BankValue = { bankName: string; accountName: string; accountNumber: string };
+
+function bankComplete(value: unknown): boolean {
+  const bank = value as BankValue | null;
+  return Boolean(bank && bank.bankName.trim() && bank.accountName.trim() && /^[0-9]{10}$/.test(bank.accountNumber));
+}
+
 type Props = {
   settings: AdminSetting[];
   canManage: boolean;
@@ -100,6 +107,71 @@ export function PaymentSettings({ settings, canManage, onSaved }: Props) {
                   {field.range ? ` Allowed: ${field.range.min} to ${field.range.max} ${field.range.unit}.` : ""}
                 </p>
               </div>
+            );
+          }
+          if (field.input === "boolean") {
+            const on = draft[field.key] === true;
+            return (
+              <label className="flex max-w-2xl cursor-pointer items-start gap-3" key={field.key}>
+                <input
+                  checked={on}
+                  className="mt-1 size-4"
+                  disabled={!canManage || saving}
+                  onChange={(event) => setDraft((current) => ({ ...current, [field.key]: event.target.checked }))}
+                  type="checkbox"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-foreground">{field.label}</span>
+                  <span className="block text-xs leading-5 text-muted">{field.description}</span>
+                  {field.key === "bank_transfer_enabled" && on && !bankComplete(draft.abv_bank_details) && (
+                    <span className="mt-1 block text-xs font-medium text-danger">
+                      Add ABV&apos;s bank account below, or customers won&apos;t be able to choose bank transfer.
+                    </span>
+                  )}
+                </span>
+              </label>
+            );
+          }
+          if (field.input === "bank_account") {
+            const value = (draft[field.key] as BankValue | null) ?? { bankName: "", accountName: "", accountNumber: "" };
+            const update = (patch: Partial<BankValue>) =>
+              setDraft((current) => ({ ...current, [field.key]: { ...value, ...patch } }));
+            const errorText = Object.entries(fieldErrors)
+              .filter(([key]) => key.includes(field.key))
+              .map(([, message]) => message)[0];
+            return (
+              <fieldset className="grid max-w-2xl gap-3 rounded-md border border-border p-4" key={field.key}>
+                <legend className="px-1 text-sm font-medium text-foreground">{field.label}</legend>
+                <p className="text-xs leading-5 text-muted">{field.description}</p>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <Input
+                    disabled={!canManage || saving}
+                    id="bank-name"
+                    label="Bank"
+                    onChange={(event) => update({ bankName: event.target.value })}
+                    placeholder="e.g. Zenith Bank"
+                    value={value.bankName}
+                  />
+                  <Input
+                    disabled={!canManage || saving}
+                    id="bank-account-name"
+                    label="Account name"
+                    onChange={(event) => update({ accountName: event.target.value })}
+                    value={value.accountName}
+                  />
+                  <Input
+                    disabled={!canManage || saving}
+                    id="bank-account-number"
+                    inputMode="numeric"
+                    label="Account number"
+                    maxLength={10}
+                    onChange={(event) => update({ accountNumber: event.target.value.replace(/[^0-9]/g, "") })}
+                    placeholder="10 digits"
+                    value={value.accountNumber}
+                  />
+                </div>
+                {errorText && <p className="text-sm text-danger">{errorText}</p>}
+              </fieldset>
             );
           }
           if (field.input === "choices") {

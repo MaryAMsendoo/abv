@@ -319,7 +319,7 @@ export type CheckoutOrderInput = {
   city: string;
   state: string;
   postalCode?: string;
-  paymentMethod: "paystack" | "cash_on_delivery";
+  paymentMethod: "paystack" | "bank_transfer";
   expectedTotalKobo: number;
   idempotencyKey: string;
 };

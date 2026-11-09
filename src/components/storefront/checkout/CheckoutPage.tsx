@@ -68,9 +68,10 @@ export function CheckoutPage() {
   const { account } = useAuth();
   const { cartItems, clearCart, isHydrated } = useStorefrontState();
 
-  // Online payment only (decision D11). Direct bank transfer comes in 1.7.
-  const paymentMethod = "paystack" as const;
+  // Online payment or direct bank transfer; no cash on delivery.
   const settings = usePublicSettings();
+  const [chosenMethod, setChosenMethod] = useState<"paystack" | "bank_transfer">("paystack");
+  const paymentMethod = settings.bank_transfer_enabled ? chosenMethod : "paystack";
   const paymentWindowMinutes = settings.payment_window_minutes;
   const [selectedState, setSelectedState] = useState("");
   const [city, setCity] = useState("");
@@ -248,6 +249,13 @@ export function CheckoutPage() {
         ...request,
         idempotencyKey,
       });
+
+      if (paymentMethod === "bank_transfer") {
+        // The order page shows the bank details and takes the receipt.
+        clearCart();
+        router.push(`/order-confirmation/${order.id}`);
+        return;
+      }
 
       const callbackUrl = `${window.location.origin}/checkout/verify?orderId=${encodeURIComponent(order.id)}`;
       try {
@@ -476,7 +484,21 @@ export function CheckoutPage() {
 
               <div className="mt-5 grid gap-3">
                 {/* Paystack Option */}
-                <div className="flex items-start gap-4 rounded-lg border border-brand-copper bg-brand-copper/5 p-4 shadow-sm">
+                <label
+                  className={`flex cursor-pointer items-start gap-4 rounded-lg border p-4 transition-all ${
+                    paymentMethod === "paystack"
+                      ? "border-brand-copper bg-brand-copper/5 shadow-sm"
+                      : "border-border hover:border-brand-copper/50"
+                  }`}
+                >
+                  <input
+                    checked={paymentMethod === "paystack"}
+                    className="mt-1 size-4 accent-[var(--brand-copper)]"
+                    name="paymentMethod"
+                    onChange={() => setChosenMethod("paystack")}
+                    type="radio"
+                    value="paystack"
+                  />
                   <div className="flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-foreground">
@@ -491,7 +513,38 @@ export function CheckoutPage() {
                       while you pay; unpaid orders are then cancelled automatically.
                     </p>
                   </div>
-                </div>
+                </label>
+
+                {settings.bank_transfer_enabled && (
+                  <label
+                    className={`flex cursor-pointer items-start gap-4 rounded-lg border p-4 transition-all ${
+                      paymentMethod === "bank_transfer"
+                        ? "border-brand-copper bg-brand-copper/5 shadow-sm"
+                        : "border-border hover:border-brand-copper/50"
+                    }`}
+                  >
+                    <input
+                      checked={paymentMethod === "bank_transfer"}
+                      className="mt-1 size-4 accent-[var(--brand-copper)]"
+                      name="paymentMethod"
+                      onChange={() => setChosenMethod("bank_transfer")}
+                      type="radio"
+                      value="bank_transfer"
+                    />
+                    <div className="flex-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-foreground">Direct bank transfer</span>
+                        <span className="rounded bg-surface px-2 py-0.5 text-xs font-medium text-foreground">
+                          Checked by our team
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-muted leading-relaxed">
+                        Transfer to ABV&apos;s account and upload the receipt within {settings.bank_transfer_hours} hours.
+                        We prepare your order once our team has confirmed the money arrived.
+                      </p>
+                    </div>
+                  </label>
+                )}
 
               </div>
             </section>
@@ -601,11 +654,15 @@ export function CheckoutPage() {
             >
               {isSubmitting
                 ? "Processing order..."
-                : `Pay ${formatNaira(total)} with Paystack`}
+                : paymentMethod === "bank_transfer"
+                  ? `Place order and pay ${formatNaira(total)} by transfer`
+                  : `Pay ${formatNaira(total)} with Paystack`}
             </Button>
 
             <p className="mt-3 text-center text-xs leading-5 text-muted">
-              You will be taken to Paystack to pay securely.
+              {paymentMethod === "bank_transfer"
+                ? "Next you'll see ABV's bank details and can upload your receipt."
+                : "You will be taken to Paystack to pay securely."}
             </p>
           </aside>
         </form>
