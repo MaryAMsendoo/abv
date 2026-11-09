@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
+import { SignedInDevices } from "@/components/account/SignedInDevices";
 import { useAuth } from "@/context/auth-context";
 import {
   beginMfaSetup,
@@ -201,6 +202,8 @@ export function SecurityPage() {
           </div>
         </Card>
       )}
+
+      <SignedInDevices />
     </div>
   );
 }

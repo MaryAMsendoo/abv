@@ -33,6 +33,11 @@ const dashboardCards = [
     description: "Review cancelled orders.",
   },
   {
+    href: "/account/security",
+    label: "Security",
+    description: "See where you're signed in and sign out other devices.",
+  },
+  {
     href: "/wishlist",
     label: "Wishlist",
     description: "Return to products you saved for later.",

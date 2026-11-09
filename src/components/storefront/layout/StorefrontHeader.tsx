@@ -26,6 +26,7 @@ const accountMenuLinks = [
   { href: "/account/orders", label: "My Orders" },
   { href: "/account/profile", label: "Profile" },
   { href: "/account/addresses", label: "Address Book" },
+  { href: "/account/security", label: "Security" },
 ];
 
 function getQuickLinkLabel(label: string, count: number) {

@@ -6,6 +6,7 @@ const accountLinks = [
   { href: "/account/addresses", label: "Address book" },
   { href: "/account/orders", label: "Order history" },
   { href: "/account/cancellations", label: "Cancellations" },
+  { href: "/account/security", label: "Security" },
 ];
 
 type AccountNavigationProps = {
