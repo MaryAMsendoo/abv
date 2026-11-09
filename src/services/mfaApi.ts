@@ -1,0 +1,36 @@
+import { api } from "@/lib/api";
+
+export type MfaStatus = { enabled: boolean; enabledAt: string | null; recoveryCodesLeft: number };
+
+export async function fetchMfaStatus(): Promise<MfaStatus> {
+  const { data } = await api<{ data: MfaStatus }>("/auth/mfa");
+  return data;
+}
+
+export async function beginMfaSetup(): Promise<{ secret: string; otpauthUrl: string; qrSvg: string }> {
+  const { data } = await api<{ data: { secret: string; otpauthUrl: string; qrSvg: string } }>("/auth/mfa/setup", {
+    method: "POST",
+  });
+  return data;
+}
+
+export async function confirmMfaSetup(code: string): Promise<string[]> {
+  const { data } = await api<{ data: { recoveryCodes: string[] } }>("/auth/mfa/confirm", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+  return data.recoveryCodes;
+}
+
+/** Proves a code now, so money and staff actions are allowed for 15 minutes. */
+export async function verifyMfaCode(code: string): Promise<void> {
+  await api("/auth/mfa/verify", { method: "POST", body: JSON.stringify({ code }) });
+}
+
+export async function disableMfa(password: string, code: string): Promise<void> {
+  await api("/auth/mfa/disable", { method: "POST", body: JSON.stringify({ password, code }) });
+}
+
+export async function resetStaffMfa(staffId: string): Promise<void> {
+  await api(`/admin/staff/${encodeURIComponent(staffId)}/mfa`, { method: "DELETE" });
+}

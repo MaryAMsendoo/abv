@@ -295,6 +295,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <span className="hidden max-w-48 truncate text-sm font-medium text-foreground sm:inline">
                   {account.fullName}
                 </span>
+                <Link
+                  className="min-h-10 inline-flex items-center rounded-full border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface"
+                  href="/admin/security"
+                >
+                  Security
+                </Link>
                 <button
                   className="min-h-10 rounded-full border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface"
                   onClick={async () => {
@@ -316,6 +322,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
         <main className="w-full flex-1 p-4 sm:p-6 lg:p-8" id="admin-main-content">
           {logoutError && <p className="mb-4 text-sm text-danger" role="alert">{logoutError}</p>}
+          {account?.roles.includes("admin") && account.mfaEnabled === false && pathname !== "/admin/security" && (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3">
+              <p className="text-sm text-foreground">
+                <span className="font-semibold">Set up two-step login.</span> Refunds, bank transfer approvals, money
+                settings and staff changes need it.
+              </p>
+              <Link
+                className="inline-flex min-h-9 items-center rounded-md bg-brand-copper px-3 text-sm font-semibold text-white"
+                href="/admin/security"
+              >
+                Set it up
+              </Link>
+            </div>
+          )}
           {children}
         </main>
       </div>

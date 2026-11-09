@@ -1,5 +1,6 @@
 import { AdminShell } from "@/components/admin/layout/AdminShell";
 import { AdminGate } from "@/components/admin/ui/AdminGate";
+import { StepUpProvider } from "@/components/admin/security/StepUpProvider";
 
 export default function AdminLayout({
   children,
@@ -7,8 +8,10 @@ export default function AdminLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <AdminShell>
-      <AdminGate>{children}</AdminGate>
-    </AdminShell>
+    <StepUpProvider>
+      <AdminShell>
+        <AdminGate>{children}</AdminGate>
+      </AdminShell>
+    </StepUpProvider>
   );
 }

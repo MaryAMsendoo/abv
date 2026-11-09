@@ -24,6 +24,8 @@ import {
   type StaffRoleConfiguration,
   type StaffStatus,
 } from "@/services/staffApi";
+import { resetStaffMfa } from "@/services/mfaApi";
+import { useStepUp } from "@/components/admin/security/StepUpProvider";
 
 /** What staff see: "Super Admin" (role key admin) and "Sub admin" (role key manager). */
 export const ROLE_LABEL: Record<StaffRole, string> = { admin: "Super Admin", manager: "Sub admin" };
@@ -34,6 +36,7 @@ function dateLabel(value: string) {
 
 export function RolesPage() {
   const { account } = useAuth();
+  const stepUp = useStepUp();
   const [overview, setOverview] = useState<StaffOverview | null>(null);
   const [configuration, setConfiguration] = useState<StaffRoleConfiguration | null>(null);
   const [fullName, setFullName] = useState("");
@@ -73,7 +76,7 @@ export function RolesPage() {
     setError("");
     setNotice("");
     try {
-      await action();
+      await stepUp(action);
       setNotice(success);
       await load();
     } catch (requestError) {
@@ -294,6 +297,22 @@ export function RolesPage() {
                     <p className="border-t border-border pt-3 text-sm text-muted">
                       Every permission, including staff, settings, reviews and refunds.
                     </p>
+                  )}
+                  {member.id !== account?.id && (
+                    <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3 text-xs text-muted">
+                      <span>Lost their phone?</span>
+                      <button
+                        className="font-semibold text-foreground underline underline-offset-2 hover:text-brand-copper disabled:opacity-50"
+                        disabled={saving}
+                        onClick={() => {
+                          if (!window.confirm(`Reset two-step login for ${member.fullName}? They'll sign in with their password and set it up again.`)) return;
+                          void run(() => resetStaffMfa(member.id), `Two-step login was reset for ${member.fullName}. They've been emailed.`);
+                        }}
+                        type="button"
+                      >
+                        Reset two-step login
+                      </button>
+                    </div>
                   )}
                 </Card>
               );

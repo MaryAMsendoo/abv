@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { updateAdminSettings, type AdminSetting } from "@/services/adminSettingsApi";
+import { useStepUp } from "@/components/admin/security/StepUpProvider";
 
 export type SaveOutcome =
   | { status: "saved"; changedKeys: string[]; settings: AdminSetting[] }
@@ -15,6 +16,7 @@ export type SaveOutcome =
  */
 export function useSettingsSave() {
   const [saving, setSaving] = useState(false);
+  const stepUp = useStepUp();
 
   async function save(
     changes: Record<string, unknown>,
@@ -22,11 +24,12 @@ export function useSettingsSave() {
   ): Promise<SaveOutcome> {
     setSaving(true);
     try {
-      const result = await updateAdminSettings({
+      // Money settings need a recent authenticator code (Phase 2.3).
+      const result = await stepUp(() => updateAdminSettings({
         changes,
         ...(options.reason?.trim() ? { reason: options.reason.trim() } : {}),
         ...(options.confirmPassword ? { confirmPassword: options.confirmPassword } : {}),
-      });
+      }));
       return { status: "saved", ...result };
     } catch (error) {
       if (error instanceof ApiError && error.code === "PASSWORD_CONFIRMATION_REQUIRED") {

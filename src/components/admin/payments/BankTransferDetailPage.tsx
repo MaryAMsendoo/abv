@@ -11,6 +11,7 @@ import { TRANSFER_STATUS } from "@/components/admin/payments/BankTransfersPage";
 import { useAuth } from "@/context/auth-context";
 import { formatDateTime } from "@/data/admin/format";
 import { formatNaira } from "@/lib/currency";
+import { useStepUp } from "@/components/admin/security/StepUpProvider";
 import {
   approveBankTransfer,
   fetchBankTransfer,
@@ -22,6 +23,7 @@ import {
 /** One transfer: receipts, and approve (with the bank reference) or reject. */
 export function BankTransferDetailPage({ transferId }: { transferId: string }) {
   const { account } = useAuth();
+  const stepUp = useStepUp();
   const [transfer, setTransfer] = useState<StaffBankTransfer | null>(null);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
@@ -56,7 +58,7 @@ export function BankTransferDetailPage({ transferId }: { transferId: string }) {
     setActionError("");
     setNotice("");
     try {
-      const result = await approveBankTransfer(transferId, bankReference.trim());
+      const result = await stepUp(() => approveBankTransfer(transferId, bankReference.trim()));
       setNotice(
         result === "approved"
           ? "Approved. The order is now paid and can be accepted."
@@ -75,7 +77,7 @@ export function BankTransferDetailPage({ transferId }: { transferId: string }) {
     setActionError("");
     setNotice("");
     try {
-      await rejectBankTransfer(transferId, reason.trim());
+      await stepUp(() => rejectBankTransfer(transferId, reason.trim()));
       setNotice("Rejected. The order was cancelled, its stock released, and the customer emailed.");
       setRejecting(false);
       await load();

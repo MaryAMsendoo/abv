@@ -19,6 +19,8 @@ export type Account = {
   permissions: string[];
   /** False until the customer uses the link in their verification email. */
   emailVerified?: boolean;
+  /** Two-step login is on (staff). */
+  mfaEnabled?: boolean;
 };
 
 type AuthContextValue = {

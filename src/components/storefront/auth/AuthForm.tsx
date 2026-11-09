@@ -20,6 +20,39 @@ export function AuthForm({ mode }: AuthFormProps) {
   const { setAccount } = useAuth();
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // Two-step login: after a correct password, the code from the app.
+  const [challenge, setChallenge] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+
+  function goOn() {
+    const returnUrl = searchParams.get("returnUrl");
+    const safeDest = returnUrl && returnUrl.startsWith("/") && !returnUrl.startsWith("//") ? returnUrl : "/account";
+    router.push(safeDest);
+    router.refresh();
+  }
+
+  async function submitCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!challenge) return;
+    setError("");
+    setSubmitting(true);
+    try {
+      const { account } = await api<{ account: Account }>("/auth/login/mfa", {
+        method: "POST",
+        body: JSON.stringify({ challenge, code: mfaCode.trim() }),
+      });
+      setAccount(account);
+      goOn();
+    } catch (err) {
+      if (err instanceof Error && /expired|sign in again/i.test(err.message)) {
+        setChallenge(null);
+        setMfaCode("");
+      }
+      setError(err instanceof Error ? err.message : "That code didn't work. Try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -47,19 +80,16 @@ export function AuthForm({ mode }: AuthFormProps) {
           }
         : { email, password };
 
-      const { account } = await api<{ account: Account }>(
+      const result = await api<{ account?: Account; mfaRequired?: boolean; challenge?: string }>(
         isRegistration ? "/auth/register" : "/auth/login",
         { method: "POST", body: JSON.stringify(body) },
       );
-
-      setAccount(account);
-
-      // fall back to /account
-      const returnUrl = searchParams.get("returnUrl");
-      const safeDest =
-        returnUrl && returnUrl.startsWith("/") ? returnUrl : "/account";
-      router.push(safeDest);
-      router.refresh();
+      if (result.mfaRequired && result.challenge) {
+        setChallenge(result.challenge);
+        return;
+      }
+      if (result.account) setAccount(result.account);
+      goOn();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong. Please try again.",
@@ -112,6 +142,45 @@ export function AuthForm({ mode }: AuthFormProps) {
                 : "Enter your email and password to sign in."}
             </p>
 
+            {challenge ? (
+              <form className="mt-7 grid gap-5" onSubmit={(event) => void submitCode(event)}>
+                <p className="text-sm leading-6 text-muted">
+                  Two-step login is on. Enter the 6-digit code from your authenticator app, or one of your recovery
+                  codes.
+                </p>
+                <Input
+                  autoComplete="one-time-code"
+                  autoFocus
+                  id="auth-mfa-code"
+                  inputMode="numeric"
+                  label="Code"
+                  maxLength={12}
+                  onChange={(event) => setMfaCode(event.target.value)}
+                  placeholder="123456"
+                  required
+                  value={mfaCode}
+                />
+                {error && (
+                  <p className="text-sm text-danger" role="alert">
+                    {error}
+                  </p>
+                )}
+                <Button className="w-full" disabled={submitting || mfaCode.trim().length < 6} type="submit">
+                  {submitting ? "Checking..." : "Continue"}
+                </Button>
+                <button
+                  className="text-center text-sm text-muted underline underline-offset-4"
+                  onClick={() => {
+                    setChallenge(null);
+                    setMfaCode("");
+                    setError("");
+                  }}
+                  type="button"
+                >
+                  Use a different account
+                </button>
+              </form>
+            ) : (
             <form className="mt-7 grid gap-5" onSubmit={handleSubmit}>
               {isRegistration && (
                 <>
@@ -194,6 +263,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                     : "Log in"}
               </Button>
             </form>
+            )}
 
             <p className="mt-6 text-center text-sm text-muted">
               {isRegistration ? "Already have an account?" : "New to ABV?"}{" "}

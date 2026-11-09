@@ -8,6 +8,7 @@ import { Input, Textarea } from "@/components/ui/Input";
 import { useAuth } from "@/context/auth-context";
 import { formatDateTime } from "@/data/admin/format";
 import { formatNaira } from "@/lib/currency";
+import { useStepUp } from "@/components/admin/security/StepUpProvider";
 import {
   approveRefund,
   cancelRefund,
@@ -22,6 +23,7 @@ import {
 /** Refunds for one order: what was paid, what can still go back, and actions. */
 export function OrderRefunds({ orderId, onChanged }: { orderId: string; onChanged?: () => void }) {
   const { account } = useAuth();
+  const stepUp = useStepUp();
   const permissions = account?.permissions ?? [];
   const canCreate = permissions.includes("refunds.create");
   const canApprove = permissions.includes("refunds.approve");
@@ -52,7 +54,7 @@ export function OrderRefunds({ orderId, onChanged }: { orderId: string; onChange
     setError("");
     setNotice("");
     try {
-      await action();
+      await stepUp(action);
       setNotice(success);
       await load();
       onChanged?.();
