@@ -50,6 +50,7 @@ const navigationGroups: AdminNavigationGroup[] = [
     label: "Insights & setup",
     items: [
       { href: "/admin/reports", label: "Reports", icon: "chart", permission: "orders.read" },
+      { href: "/admin/finance", label: "Finance", icon: "chart", permission: "finance.read" },
       { href: "/admin/roles", label: "Roles", icon: "users", permission: "staff.manage" },
       {
         href: "/admin/settings",
