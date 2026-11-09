@@ -184,7 +184,7 @@ export function BankTransferPanel({ orderId, onChanged }: { orderId: string; onC
                   onClick={() => void openReceipt(receipt.id)}
                   type="button"
                 >
-                  Receipt {index + 1} · {new Date(receipt.uploadedAt).toLocaleDateString("en-NG")}
+                  {transfer.receipts.length > 1 ? `Receipt ${index + 1}` : "View your receipt"} · {new Date(receipt.uploadedAt).toLocaleDateString("en-NG")}
                 </button>
               </li>
             ))}
@@ -215,10 +215,10 @@ export function BankTransferPanel({ orderId, onChanged }: { orderId: string; onC
           />
           <div className="flex flex-wrap items-center gap-3">
             <Button disabled={uploading} onClick={() => fileInput.current?.click()}>
-              {uploading ? "Uploading..." : transfer.receipts.length === 0 ? "Upload receipt" : "Add another receipt"}
+              {uploading ? "Uploading..." : "Upload receipt"}
             </Button>
             <span className="text-xs text-muted">
-              A screenshot from your bank app is fine. Up to {transfer.maxReceipts} images, 5 MB each.
+              A screenshot from your bank app is fine (JPEG, PNG or WebP, up to 5 MB). You only need to upload it once.
             </span>
           </div>
         </div>
