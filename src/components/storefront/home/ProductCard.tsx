@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { Icon } from "@/components/shared/Icon";
 import { useStorefrontState } from "@/context/StorefrontState";
+import { usePublicSettings } from "@/lib/public-settings";
 import { formatNaira } from "@/lib/currency";
 import type { Product } from "@/types/product";
 
@@ -24,6 +25,7 @@ function getDiscount(product: Product) {
 
 export function ProductCard({ product }: ProductCardProps) {
   const { wishlistIds, toggleWishlist } = useStorefrontState();
+  const wishlistEnabled = usePublicSettings().wishlist_enabled;
   const discount = getDiscount(product);
   const fullStars = Math.round(product.rating);
   const isWishlisted = wishlistIds.includes(product.id);
@@ -64,6 +66,7 @@ export function ProductCard({ product }: ProductCardProps) {
             </Badge>
           )}
         </Link>
+        {wishlistEnabled && (
         <button
           aria-label={
             isWishlisted
@@ -80,6 +83,7 @@ export function ProductCard({ product }: ProductCardProps) {
             name="heart"
           />
         </button>
+        )}
       </div>
       <div className="pt-3">
         <Link

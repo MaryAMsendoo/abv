@@ -11,6 +11,8 @@ export type PublicSettings = {
   support_phone: string;
   store_address: string;
   product_reviews_enabled: boolean;
+  /** Heart buttons and the wishlist page. */
+  wishlist_enabled: boolean;
   /** Minutes a new online order waits for payment. */
   payment_window_minutes: number;
   /** Direct bank transfer offered at checkout. */
@@ -28,6 +30,7 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   support_phone: storeContact.phone,
   store_address: storeContact.address,
   product_reviews_enabled: true,
+  wishlist_enabled: true,
   payment_window_minutes: 30,
   bank_transfer_enabled: false,
   bank_transfer_hours: 24,

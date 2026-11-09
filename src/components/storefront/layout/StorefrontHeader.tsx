@@ -1,5 +1,6 @@
 "use client";
 
+import { usePublicSettings } from "@/lib/public-settings";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -48,6 +49,8 @@ export function StorefrontHeader() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { cartItems, isHydrated, wishlistIds } = useStorefrontState();
   const { account, loading, logout } = useAuth();
+  const wishlistEnabled = usePublicSettings().wishlist_enabled;
+  const visibleQuickLinks = quickLinks.filter((item) => wishlistEnabled || item.href !== "/wishlist");
   const isStaff = account?.roles?.some(
     (role) => role === "admin" || role === "manager",
   );
@@ -167,7 +170,7 @@ export function StorefrontHeader() {
 
           <div className="flex items-center gap-4">
             {/* Wishlist + Cart icons */}
-            {quickLinks.map((item) => (
+            {visibleQuickLinks.map((item) => (
               <Link
                 aria-label={getQuickLinkLabel(
                   item.label,

@@ -3,14 +3,8 @@ import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { FooterContact } from "@/components/storefront/layout/FooterContact";
 import { FooterAccountPrompt } from "@/components/storefront/layout/FooterAccountPrompt";
+import { FooterAccountLinks } from "@/components/storefront/layout/FooterAccountLinks";
 
-const accountLinks = [
-  { href: "/account", label: "My Account" },
-  { href: "/login", label: "Login / Register" },
-  { href: "/cart", label: "Cart" },
-  { href: "/wishlist", label: "Wishlist" },
-  { href: "/shop", label: "Shop" },
-];
 
 const supportLinks = [
   { href: "/about", label: "About Us" },
@@ -44,15 +38,7 @@ export function StorefrontFooter() {
 
         <nav aria-label="Account links">
           <h2 className="text-lg font-semibold">Account</h2>
-          <ul className="mt-4 grid gap-2.5 text-sm text-white/80">
-            {accountLinks.map((item) => (
-              <li key={item.href}>
-                <Link className="hover:text-brand-gold" href={item.href} prefetch={false}>
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <FooterAccountLinks />
         </nav>
 
         <nav aria-label="Support links">

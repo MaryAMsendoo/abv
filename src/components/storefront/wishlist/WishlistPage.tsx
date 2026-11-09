@@ -8,6 +8,7 @@ import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { fetchStoreProducts, toProductCard } from "@/services/storefrontApi";
+import { usePublicSettings } from "@/lib/public-settings";
 import type { Product } from "@/types/product";
 
 const PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,6 +20,7 @@ const PRODUCT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  */
 export function WishlistPage() {
   const { isHydrated, wishlistIds, pruneWishlist } = useStorefrontState();
+  const wishlistEnabled = usePublicSettings().wishlist_enabled;
   const [products, setProducts] = useState<Product[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -61,7 +63,15 @@ export function WishlistPage() {
           eyebrow="Saved for later"
           title="Your wishlist"
         />
-        {error ? (
+        {!wishlistEnabled ? (
+          <div className="mt-8">
+            <EmptyState
+              action={<ButtonLink href="/shop" variant="secondary">Explore products</ButtonLink>}
+              description="Saving products is switched off for now. Anything you saved is kept for later."
+              title="The wishlist is unavailable"
+            />
+          </div>
+        ) : error ? (
           <div className="mt-8">
             <EmptyState
               action={<Button onClick={() => setAttempt((count) => count + 1)} variant="outline">Try again</Button>}

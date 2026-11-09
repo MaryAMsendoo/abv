@@ -4,12 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo } from "react";
 import { useStorefrontState } from "@/context/StorefrontState";
-import { products } from "@/data/products";
 import { formatNaira } from "@/lib/currency";
-import {
-  calculateSubtotal,
-  SAMPLE_DELIVERY_FEE,
-} from "@/lib/order-pricing";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -24,9 +19,9 @@ export function CartPage() {
     backendCart,
   } = useStorefrontState();
 
-  // When the backend cart is available (user is signed in), use it as the
-  // source of truth for display. Otherwise fall back to local state matched
-  // against the static product catalogue.
+  // Signed in: the server cart is the source of truth. Guests: the items
+  // saved on this device, each carrying the name, photo and price it was
+  // added with (the server re-prices everything at checkout).
   const lines = useMemo(() => {
     if (backendCart) {
       return backendCart.items.map((item) => ({
@@ -45,19 +40,19 @@ export function CartPage() {
     }
 
     return cartItems.flatMap((item) => {
-      const product = products.find((entry) => entry.id === item.productId);
-      if (!product && !item.name) return [];
+      // Items saved before prices were stored can't be shown reliably.
+      if (!item.name || !item.slug || item.priceKobo === undefined) return [];
       return [
         {
           key: item.key,
           productId: item.variantId ?? item.productId,
           quantity: item.quantity,
           variants: item.variants,
-          name: item.name ?? product!.name,
-          slug: item.slug ?? product!.slug,
-          image: item.image ?? product!.image,
-          imageAlt: item.imageAlt ?? product!.imageAlt,
-          unitPriceKobo: item.priceKobo ?? product!.price * 100,
+          name: item.name,
+          slug: item.slug,
+          image: item.image ?? "/assets/abv-logo.png",
+          imageAlt: item.imageAlt ?? item.name,
+          unitPriceKobo: item.priceKobo,
           availableStock: item.availableQuantity ?? Infinity,
         },
       ];
@@ -66,8 +61,7 @@ export function CartPage() {
 
   const subtotal = backendCart
     ? Number(backendCart.subtotalKobo) / 100
-    : calculateSubtotal(cartItems);
-  const total = subtotal + (lines.length > 0 ? SAMPLE_DELIVERY_FEE : 0);
+    : lines.reduce((sum, line) => sum + (line.unitPriceKobo / 100) * line.quantity, 0);
 
   return (
     <main className="flex-1 py-8 sm:py-12" id="main-content">

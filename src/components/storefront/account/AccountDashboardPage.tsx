@@ -9,6 +9,7 @@ import { Container } from "@/components/ui/Container";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { useAuth } from "@/context/auth-context";
 import { useStorefrontState } from "@/context/StorefrontState";
+import { usePublicSettings } from "@/lib/public-settings";
 import { fetchCustomerOrders, type CustomerOrder } from "@/services/storefrontApi";
 
 const dashboardCards = [
@@ -47,6 +48,7 @@ const dashboardCards = [
 export function AccountDashboardPage() {
   const { account } = useAuth();
   const { isHydrated, wishlistIds } = useStorefrontState();
+  const wishlistEnabled = usePublicSettings().wishlist_enabled;
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
   const [isLoadingOrders, setIsLoadingOrders] = useState(true);
   const [ordersError, setOrdersError] = useState("");
@@ -122,7 +124,7 @@ export function AccountDashboardPage() {
                   label: "Active orders",
                   value: ordersError ? "—" : activeOrders,
                 },
-                { label: "Saved products", value: wishlistIds.length },
+                ...(wishlistEnabled ? [{ label: "Saved products", value: wishlistIds.length }] : []),
               ].map(({ label, value }) => (
                 <div
                   className="rounded-lg border border-border bg-white p-5 shadow-xs"
@@ -144,7 +146,9 @@ export function AccountDashboardPage() {
                 Account shortcuts
               </h2>
               <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-                {dashboardCards.map((card) => (
+                {dashboardCards
+                  .filter((card) => wishlistEnabled || card.href !== "/wishlist")
+                  .map((card) => (
                   <li key={card.href}>
                     <Link
                       className="block h-full rounded-lg border border-border bg-white p-5 transition-colors hover:border-brand-copper hover:shadow-xs"

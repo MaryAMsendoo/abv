@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/shared/Icon";
 import { useStorefrontState } from "@/context/StorefrontState";
+import { usePublicSettings } from "@/lib/public-settings";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { formatNaira } from "@/lib/currency";
@@ -32,6 +33,7 @@ function resolveSelectedVariant(
 export function ProductDetails({ product, detail }: ProductDetailsProps) {
   const router = useRouter();
   const { addToCart, toggleWishlist, wishlistIds } = useStorefrontState();
+  const wishlistEnabled = usePublicSettings().wishlist_enabled;
 
   // Resolved display values
   const name = detail?.name ?? product!.name;
@@ -478,6 +480,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
               >
                 {outOfStock ? "Out of stock" : isAddingToCart ? "Adding…" : "Add to cart"}
               </Button>
+              {wishlistEnabled && (
               <Button
                 aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
                 aria-pressed={isWishlisted}
@@ -497,6 +500,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                   name="heart"
                 />
               </Button>
+              )}
             </div>
             <Button
               className="mt-3 w-full sm:w-auto"

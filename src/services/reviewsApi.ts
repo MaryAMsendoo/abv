@@ -84,14 +84,16 @@ export async function fetchAdminReviews(params: {
   status?: ReviewStatus;
   q?: string;
   page?: number;
-}): Promise<ReviewPage<AdminProductReview>> {
+}): Promise<ReviewPage<AdminProductReview> & { statusCounts?: Record<ReviewStatus, number> }> {
   const query = new URLSearchParams({
     page: String(params.page ?? 1),
     limit: "20",
   });
   if (params.status) query.set("status", params.status);
   if (params.q) query.set("q", params.q);
-  return api<ReviewPage<AdminProductReview>>(`/admin/reviews?${query.toString()}`);
+  return api<ReviewPage<AdminProductReview> & { statusCounts?: Record<ReviewStatus, number> }>(
+    `/admin/reviews?${query.toString()}`,
+  );
 }
 
 export async function moderateAdminReview(
