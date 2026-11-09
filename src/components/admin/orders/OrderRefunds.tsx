@@ -73,16 +73,13 @@ export function OrderRefunds({ orderId, onChanged }: { orderId: string; onChange
   const amountValid = Number.isFinite(amountKobo) && amountKobo > 0 && amountKobo <= summary.refundableKobo;
 
   function actionsFor(refund: Refund) {
-    const mine = refund.createdById === account?.id;
     return (
       <div className="flex flex-wrap items-center gap-2">
-        {refund.status === "pending_approval" && canApprove && !mine && (
+        {/* Only refunds recorded before 9 Nov 2026 can still be waiting. */}
+        {refund.status === "pending_approval" && canApprove && (
           <Button disabled={busy} onClick={() => void run(() => approveRefund(refund.id), "Refund approved and sent.")}>
-            Approve
+            Approve and send
           </Button>
-        )}
-        {refund.status === "pending_approval" && mine && (
-          <span className="text-xs text-muted">Waiting for someone else to approve</span>
         )}
         {refund.status === "pending_approval" && (canApprove || canCreate) && (
           <Button
@@ -185,20 +182,27 @@ export function OrderRefunds({ orderId, onChanged }: { orderId: string; onChange
                 onChange={(event) => setReason(event.target.value)}
                 value={reason}
               />
-              <p className="text-xs text-muted">Someone with approval rights, other than you, must approve it before money moves.</p>
+              <p className="text-xs text-muted">
+                {summary.paymentMethod === "bank_transfer"
+                  ? "The refund is recorded now; pay it from ABV's bank and then mark it as paid here."
+                  : "The money is sent back through Paystack as soon as you confirm. This can't be undone."}
+              </p>
               <div className="flex flex-wrap gap-3">
                 <Button
                   disabled={busy || !amountValid || reason.trim().length < 3}
-                  onClick={() =>
+                  onClick={() => {
+                    if (!window.confirm(`Refund ${formatNaira(amountKobo / 100)} to the customer now?`)) return;
                     void run(async () => {
                       await startRefund(orderId, amountKobo, reason.trim());
                       setOpen(false);
                       setAmount("");
                       setReason("");
-                    }, "Refund started. It's waiting for approval.")
-                  }
+                    }, summary.paymentMethod === "bank_transfer"
+                      ? "Refund recorded. Pay it from ABV's bank, then mark it as paid."
+                      : "Refund sent to Paystack. The customer has been emailed.");
+                  }}
                 >
-                  Start refund
+                  Refund now
                 </Button>
                 <Button onClick={() => setOpen(false)} variant="outline">Cancel</Button>
               </div>

@@ -13,7 +13,7 @@ import { fetchRefunds, REFUND_STATUS, type Refund, type RefundStatus } from "@/s
 
 const FILTERS: Array<{ value: "" | RefundStatus; label: string }> = [
   { value: "", label: "All" },
-  { value: "pending_approval", label: "Waiting for approval" },
+  { value: "pending_approval", label: "Waiting for approval (older)" },
   { value: "needs_attention", label: "Needs attention" },
   { value: "awaiting_bank_payment", label: "To pay from the bank" },
   { value: "processing", label: "With Paystack" },
@@ -58,7 +58,7 @@ export function RefundsPage() {
       <PageHeading
         eyebrow="Payments"
         title="Refunds"
-        description="Refunds waiting for approval, bank refunds to pay, and anything Paystack couldn't finish. Open an order to act on its refund."
+        description="Every refund, with bank refunds to pay and anything Paystack couldn't finish listed first. Refunds are started by the Super Admin from the order page."
       />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="w-full max-w-xs">
