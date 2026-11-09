@@ -1,337 +1,238 @@
 "use client";
 
-import { useState } from "react";
-import type { FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/Input";
-import type { AdminCouponRecord, AdminCouponScope } from "@/data/admin/types";
-
-export type CouponFormValues = {
-  code: string;
-  description: string;
-  discountType: "percent" | "fixed";
-  value: string;
-  minimumSpend: string;
-  scope: AdminCouponScope;
-  scopeTarget: string;
-  startsAt: string;
-  endsAt: string;
-  usageLimit: string;
-};
-
-export type CouponFormErrors = Partial<Record<keyof CouponFormValues, string>>;
-
-export const emptyCouponForm: CouponFormValues = {
-  code: "",
-  description: "",
-  discountType: "percent",
-  value: "",
-  minimumSpend: "0",
-  scope: "all-products",
-  scopeTarget: "",
-  startsAt: "",
-  endsAt: "",
-  usageLimit: "100",
-};
-
-const SCOPES: AdminCouponScope[] = ["all-products", "category", "single-product"];
-
-const SCOPE_OPTIONS: Record<AdminCouponScope, string> = {
-  "all-products": "All products",
-  category: "One category",
-  "single-product": "One product",
-};
-
-export function couponToFormValues(coupon: AdminCouponRecord): CouponFormValues {
-  return {
-    code: coupon.code,
-    description: coupon.description,
-    discountType: coupon.discountType,
-    value: String(coupon.value),
-    minimumSpend: String(coupon.minimumSpend),
-    scope: coupon.scope,
-    scopeTarget: coupon.scopeTarget ?? "",
-    startsAt: coupon.startsAt.slice(0, 10),
-    endsAt: coupon.endsAt.slice(0, 10),
-    usageLimit: String(coupon.usageLimit),
-  };
-}
-
-export function couponIdForCode(code: string, takenIds: string[]) {
-  const suffix =
-    code
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "NEW";
-
-  const first = `cpn-${suffix}`;
-  if (!takenIds.includes(first)) return first;
-
-  let offset = 2;
-  while (takenIds.includes(`cpn-${suffix}-${offset}`)) offset += 1;
-
-  return `cpn-${suffix}-${offset}`;
-}
-
-export function validateCouponForm(
-  values: CouponFormValues,
-  takenCodes: string[],
-): CouponFormErrors {
-  const errors: CouponFormErrors = {};
-  const code = values.code.trim().toUpperCase();
-  const value = Number(values.value);
-  const minimumSpend = Number(values.minimumSpend);
-  const usageLimit = Number(values.usageLimit);
-
-  if (!code) {
-    errors.code = "Enter a coupon code.";
-  } else if (takenCodes.includes(code)) {
-    errors.code = "Another coupon already uses this code.";
-  }
-
-  if (!values.description.trim()) errors.description = "Say what the coupon is for.";
-
-  if (!Number.isFinite(value) || value <= 0) {
-    errors.value = "Enter a discount above zero.";
-  } else if (values.discountType === "percent" && value > 100) {
-    errors.value = "A percentage discount cannot be more than 100.";
-  }
-
-  if (!Number.isFinite(minimumSpend) || minimumSpend < 0) {
-    errors.minimumSpend = "The minimum spend must be zero or more.";
-  }
-
-  if (values.scope !== "all-products" && !values.scopeTarget) {
-    errors.scopeTarget =
-      values.scope === "category" ? "Choose a category." : "Choose a product.";
-  }
-
-  if (!values.startsAt) errors.startsAt = "Pick a start date.";
-  if (!values.endsAt) errors.endsAt = "Pick an end date.";
-  if (values.startsAt && values.endsAt && values.endsAt <= values.startsAt) {
-    errors.endsAt = "The end date must be after the start date.";
-  }
-
-  if (!Number.isInteger(usageLimit) || usageLimit < 1) {
-    errors.usageLimit = "Set a usage limit of one redemption or more.";
-  }
-
-  return errors;
-}
-
-export function couponFromForm(
-  values: CouponFormValues,
-  options: { existing?: AdminCouponRecord; takenIds: string[] },
-): AdminCouponRecord {
-  const code = values.code.trim().toUpperCase();
-
-  return {
-    id: options.existing?.id ?? couponIdForCode(code, options.takenIds),
-    code,
-    description: values.description.trim(),
-    discountType: values.discountType,
-    value: Number(values.value),
-    minimumSpend: Number(values.minimumSpend),
-    scope: values.scope,
-    scopeTarget: values.scope === "all-products" ? undefined : values.scopeTarget,
-    startsAt: `${values.startsAt}T00:00:00.000Z`,
-    endsAt: `${values.endsAt}T23:59:00.000Z`,
-    redemptions: options.existing?.redemptions ?? 0,
-    usageLimit: Number(values.usageLimit),
-    active: options.existing?.active ?? false,
-  };
-}
+import type { RealAdminProduct, RealCategory } from "@/services/catalogApi";
+import type { CouponInput, CouponScope, StaffCoupon } from "@/services/couponsApi";
 
 type CouponEditorProps = {
-  categories: { id: string; name: string }[];
-  existing: AdminCouponRecord | null;
-  products: { id: string; name: string }[];
-  takenCodes: string[];
-  takenIds: string[];
+  existing: StaffCoupon | null;
+  categories: RealCategory[];
+  products: RealAdminProduct[];
+  busy: boolean;
+  error: string;
+  onSave: (input: CouponInput) => void;
   onCancel: () => void;
-  onSave: (coupon: AdminCouponRecord) => void;
 };
 
-export function CouponEditor({
-  categories,
-  existing,
-  products,
-  takenCodes,
-  takenIds,
-  onCancel,
-  onSave,
-}: CouponEditorProps) {
-  const [values, setValues] = useState<CouponFormValues>(() =>
-    existing ? couponToFormValues(existing) : emptyCouponForm,
-  );
-  const [errors, setErrors] = useState<CouponFormErrors>({});
+/** "2026-11-09T14:30" for a datetime-local input, in the browser's time zone. */
+function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  const offset = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
 
-  function update(patch: Partial<CouponFormValues>) {
-    setValues((current) => ({ ...current, ...patch }));
-  }
+function fromLocalInput(value: string): string | null {
+  return value ? new Date(value).toISOString() : null;
+}
 
-  function changeScope(next: AdminCouponScope) {
-    setValues((current) => ({
-      ...current,
-      scope: next,
-      scopeTarget: current.scope === next ? current.scopeTarget : "",
-    }));
-  }
+function nairaToKobo(value: string): number | null {
+  const trimmed = value.trim();
+  return /^[0-9]{1,9}$/.test(trimmed) ? Number(trimmed) * 100 : null;
+}
+
+function koboToNaira(value: number | null): string {
+  return value === null ? "" : String(Math.round(value / 100));
+}
+
+export function CouponEditor({ existing, categories, products, busy, error, onSave, onCancel }: CouponEditorProps) {
+  const [code, setCode] = useState(existing?.code ?? "");
+  const [description, setDescription] = useState(existing?.description ?? "");
+  const [discountType, setDiscountType] = useState<"percent" | "fixed">(existing?.discountType ?? "percent");
+  const [percentOff, setPercentOff] = useState(existing?.percentOff ? String(existing.percentOff) : "10");
+  const [amountOff, setAmountOff] = useState(koboToNaira(existing?.amountOffKobo ?? null));
+  const [maxDiscount, setMaxDiscount] = useState(koboToNaira(existing?.maxDiscountKobo ?? null));
+  const [minimum, setMinimum] = useState(existing ? koboToNaira(existing.minimumSubtotalKobo) : "");
+  const [scope, setScope] = useState<CouponScope>(existing?.scope ?? "all");
+  const [categoryId, setCategoryId] = useState(existing?.categoryId ?? "");
+  const [productIds, setProductIds] = useState<string[]>(existing?.products.map((product) => product.id) ?? []);
+  const [productSearch, setProductSearch] = useState("");
+  const [startsAt, setStartsAt] = useState(toLocalInput(existing?.startsAt ?? null));
+  const [endsAt, setEndsAt] = useState(toLocalInput(existing?.endsAt ?? null));
+  const [usageLimit, setUsageLimit] = useState(existing?.usageLimit ? String(existing.usageLimit) : "");
+  const [perCustomer, setPerCustomer] = useState(String(existing?.perCustomerLimit ?? 1));
+  const [isActive, setIsActive] = useState(existing?.isActive ?? true);
+  const [formError, setFormError] = useState("");
+
+  const matchingProducts = useMemo(() => {
+    const needle = productSearch.trim().toLowerCase();
+    return products
+      .filter((product) => product.publicationState !== "archived")
+      .filter((product) => !needle || product.name.toLowerCase().includes(needle))
+      .slice(0, 30);
+  }, [productSearch, products]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const nextErrors = validateCouponForm(values, takenCodes);
-    setErrors(nextErrors);
-
-    if (Object.keys(nextErrors).length > 0) return;
-
-    onSave(couponFromForm(values, { existing: existing ?? undefined, takenIds }));
+    setFormError("");
+    const percent = Number(percentOff);
+    if (discountType === "percent" && !(Number.isInteger(percent) && percent >= 1 && percent <= 90)) {
+      setFormError("The percentage must be a whole number from 1 to 90.");
+      return;
+    }
+    if (discountType === "fixed" && !nairaToKobo(amountOff)) {
+      setFormError("Enter the amount off in naira.");
+      return;
+    }
+    onSave({
+      code: code.trim(),
+      description: description.trim(),
+      discountType,
+      percentOff: discountType === "percent" ? percent : null,
+      amountOffKobo: discountType === "fixed" ? nairaToKobo(amountOff) : null,
+      maxDiscountKobo: discountType === "percent" ? nairaToKobo(maxDiscount) : null,
+      minimumSubtotalKobo: nairaToKobo(minimum) ?? 0,
+      scope,
+      categoryId: scope === "category" ? categoryId || null : null,
+      productIds: scope === "products" ? productIds : [],
+      startsAt: fromLocalInput(startsAt),
+      endsAt: fromLocalInput(endsAt),
+      usageLimit: usageLimit.trim() ? Number(usageLimit) : null,
+      perCustomerLimit: Math.max(1, Number(perCustomer) || 1),
+      isActive,
+    });
   }
 
-  const targets = values.scope === "category" ? categories : products;
+  const shown = formError || error;
 
   return (
     <Card>
-      <h2 className="text-lg font-semibold text-foreground">
-        {existing ? `Edit ${existing.code}` : "Add a coupon"}
-      </h2>
-      <p className="mt-2 text-sm leading-6 text-muted">
-        Saving records the coupon for management only. It is not applied at checkout, and
-        {existing
-          ? " redemptions stay as they are."
-          : " new coupons start inactive with zero redemptions."}
-        Dates cover whole days: the window starts at 00:00 and ends at 23:59, in UTC.
-      </p>
+      <form className="grid gap-6" onSubmit={submit}>
+        <div>
+          <h2 className="text-lg font-semibold text-foreground">{existing ? `Edit ${existing.code}` : "New coupon"}</h2>
+          <p className="mt-1 text-sm text-muted">
+            Customers type the code at checkout. The discount comes off the items, never the delivery fee, and is
+            rounded down to whole naira. Saving asks for your authenticator code.
+          </p>
+        </div>
 
-      <form className="mt-5 grid gap-5" onSubmit={submit}>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <Input
-            error={errors.code}
+            autoComplete="off"
             id="coupon-code"
             label="Code"
-            onChange={(event) => update({ code: event.target.value })}
-            placeholder="VERA10"
+            maxLength={30}
+            onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+            placeholder="e.g. VERA10"
             required
-            value={values.code}
+            value={code}
           />
-          <Input
-            error={errors.usageLimit}
-            id="coupon-usage-limit"
-            label="Usage limit"
-            min="1"
-            onChange={(event) => update({ usageLimit: event.target.value })}
-            step="1"
-            type="number"
-            value={values.usageLimit}
-          />
+          <label className="inline-flex min-h-11 items-center gap-2 self-end text-sm text-foreground">
+            <input checked={isActive} id="coupon-active" onChange={(event) => setIsActive(event.target.checked)} type="checkbox" />
+            Customers can use this code
+          </label>
+          <div className="sm:col-span-2">
+            <Textarea
+              id="coupon-description"
+              label="Note for customers (optional)"
+              maxLength={200}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Shown when the code is applied, e.g. 10% off your first order"
+              value={description}
+            />
+          </div>
         </div>
 
-        <Textarea
-          id="coupon-description"
-          label="Internal note"
-          onChange={(event) => update({ description: event.target.value })}
-          value={values.description}
-        />
-        {errors.description && (
-          <p className="-mt-3 text-sm text-danger">{errors.description}</p>
-        )}
-
-        <div className="grid gap-5 sm:grid-cols-3">
+        <fieldset className="grid gap-4 sm:grid-cols-3">
+          <legend className="mb-2 text-sm font-semibold text-foreground">Discount</legend>
           <Select
-            id="coupon-discount-type"
-            label="Discount type"
-            onChange={(event) =>
-              update({
-                discountType: event.target.value === "fixed" ? "fixed" : "percent",
-              })
-            }
-            value={values.discountType}
+            id="coupon-type"
+            label="Type"
+            onChange={(event) => setDiscountType(event.target.value === "fixed" ? "fixed" : "percent")}
+            value={discountType}
           >
-            <option value="percent">Percentage</option>
-            <option value="fixed">Fixed amount</option>
+            <option value="percent">Percentage off</option>
+            <option value="fixed">Naira amount off</option>
           </Select>
-          <Input
-            error={errors.value}
-            id="coupon-value"
-            label={values.discountType === "percent" ? "Discount (%)" : "Discount (NGN)"}
-            min="0"
-            onChange={(event) => update({ value: event.target.value })}
-            required
-            step={values.discountType === "percent" ? "1" : "500"}
-            type="number"
-            value={values.value}
-          />
-          <Input
-            error={errors.minimumSpend}
-            id="coupon-minimum"
-            label="Minimum spend (NGN)"
-            min="0"
-            onChange={(event) => update({ minimumSpend: event.target.value })}
-            step="500"
-            type="number"
-            value={values.minimumSpend}
-          />
-        </div>
+          {discountType === "percent" ? (
+            <>
+              <Input id="coupon-percent" inputMode="numeric" label="Percent off (1–90)" onChange={(event) => setPercentOff(event.target.value)} value={percentOff} />
+              <Input id="coupon-max" inputMode="numeric" label="Most it can take off, ₦ (optional)" onChange={(event) => setMaxDiscount(event.target.value)} value={maxDiscount} />
+            </>
+          ) : (
+            <Input id="coupon-amount" inputMode="numeric" label="Amount off, ₦" onChange={(event) => setAmountOff(event.target.value)} value={amountOff} />
+          )}
+        </fieldset>
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <fieldset className="grid gap-4 sm:grid-cols-2">
+          <legend className="mb-2 text-sm font-semibold text-foreground">Applies to</legend>
           <Select
             id="coupon-scope"
-            label="Scope"
-            onChange={(event) => changeScope(event.target.value as AdminCouponScope)}
-            value={values.scope}
+            label="Items"
+            onChange={(event) => setScope(event.target.value as CouponScope)}
+            value={scope}
           >
-            {SCOPES.map((scope) => (
-              <option key={scope} value={scope}>
-                {SCOPE_OPTIONS[scope]}
-              </option>
-            ))}
+            <option value="all">Everything in the cart</option>
+            <option value="category">One category</option>
+            <option value="products">Chosen products</option>
           </Select>
-          {values.scope !== "all-products" && (
-            <div className="grid gap-1.5">
-              <Select
-                id="coupon-scope-target"
-                label={values.scope === "category" ? "Category" : "Product"}
-                onChange={(event) => update({ scopeTarget: event.target.value })}
-                value={values.scopeTarget}
-              >
-                <option value="">Choose one</option>
-                {targets.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.name}
-                  </option>
+          {scope === "category" && (
+            <Select id="coupon-category" label="Category" onChange={(event) => setCategoryId(event.target.value)} value={categoryId}>
+              <option value="">Choose a category</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </Select>
+          )}
+          {scope === "products" && (
+            <div className="grid gap-2 sm:col-span-2">
+              <Input
+                id="coupon-product-search"
+                label={`Products (${productIds.length} chosen)`}
+                onChange={(event) => setProductSearch(event.target.value)}
+                placeholder="Search products"
+                value={productSearch}
+              />
+              <ul className="grid max-h-56 gap-1 overflow-y-auto rounded-md border border-border p-2 text-sm">
+                {matchingProducts.map((product) => (
+                  <li key={product.id}>
+                    <label className="flex items-center gap-2">
+                      <input
+                        checked={productIds.includes(product.id)}
+                        onChange={(event) =>
+                          setProductIds((current) =>
+                            event.target.checked ? [...current, product.id] : current.filter((id) => id !== product.id),
+                          )
+                        }
+                        type="checkbox"
+                      />
+                      {product.name}
+                      <span className="text-xs text-muted">· {product.categoryName}</span>
+                    </label>
+                  </li>
                 ))}
-              </Select>
-              {errors.scopeTarget && (
-                <p className="text-sm text-danger">{errors.scopeTarget}</p>
-              )}
+                {matchingProducts.length === 0 && <li className="text-muted">No products match.</li>}
+              </ul>
             </div>
           )}
-        </div>
-
-        <div className="grid gap-5 sm:grid-cols-2">
           <Input
-            error={errors.startsAt}
-            id="coupon-starts"
-            label="Starts on"
-            onChange={(event) => update({ startsAt: event.target.value })}
-            type="date"
-            value={values.startsAt}
+            id="coupon-minimum"
+            inputMode="numeric"
+            label="Minimum cart value, ₦ (optional)"
+            onChange={(event) => setMinimum(event.target.value)}
+            value={minimum}
           />
-          <Input
-            error={errors.endsAt}
-            id="coupon-ends"
-            label="Ends on"
-            onChange={(event) => update({ endsAt: event.target.value })}
-            type="date"
-            value={values.endsAt}
-          />
-        </div>
+        </fieldset>
 
+        <fieldset className="grid gap-4 sm:grid-cols-2">
+          <legend className="mb-2 text-sm font-semibold text-foreground">When and how often</legend>
+          <Input id="coupon-starts" label="Starts (empty: now)" onChange={(event) => setStartsAt(event.target.value)} type="datetime-local" value={startsAt} />
+          <Input id="coupon-ends" label="Ends (empty: no end)" onChange={(event) => setEndsAt(event.target.value)} type="datetime-local" value={endsAt} />
+          <Input id="coupon-limit" inputMode="numeric" label="Total uses (empty: no limit)" onChange={(event) => setUsageLimit(event.target.value)} value={usageLimit} />
+          <Input id="coupon-per-customer" inputMode="numeric" label="Uses per customer" onChange={(event) => setPerCustomer(event.target.value)} value={perCustomer} />
+        </fieldset>
+
+        {shown && <p className="text-sm text-danger" role="alert">{shown}</p>}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit">{existing ? "Save coupon" : "Create coupon"}</Button>
-          <Button onClick={onCancel} variant="outline">
+          <Button disabled={busy || code.trim().length < 3} type="submit">
+            {busy ? "Saving…" : existing ? "Save changes" : "Create coupon"}
+          </Button>
+          <Button onClick={onCancel} type="button" variant="outline">
             Cancel
           </Button>
         </div>

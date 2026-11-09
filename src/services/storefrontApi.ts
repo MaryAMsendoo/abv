@@ -373,6 +373,7 @@ export type CheckoutOrderInput = {
   paymentMethod: "paystack" | "bank_transfer";
   expectedTotalKobo: number;
   idempotencyKey: string;
+  couponCode?: string;
 };
 
 export type CustomerOrderItem = {
@@ -402,6 +403,7 @@ export type CustomerOrder = {
   subtotalKobo: number;
   deliveryFeeKobo: number;
   discountKobo: number;
+  couponCode?: string | null;
   totalKobo: number;
   recipientNameSnapshot: string;
   recipientPhoneSnapshot: string;

@@ -327,6 +327,14 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
               <dt className="text-muted">Delivery fee</dt>
               <dd className="font-medium text-foreground">{formatNaira(deliveryFee)}</dd>
             </div>
+            {liveOrder.discountKobo > 0 && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">
+                  Coupon{liveOrder.couponCode ? <> <span className="font-mono">{liveOrder.couponCode}</span></> : null}
+                </dt>
+                <dd className="font-medium text-success">-{formatNaira(liveOrder.discountKobo / 100)}</dd>
+              </div>
+            )}
             <div className="mt-2 flex justify-between gap-4 border-t border-border pt-3 text-base">
               <dt className="font-bold text-foreground">Total</dt>
               <dd className="font-bold text-brand-copper text-lg">{formatNaira(total)}</dd>

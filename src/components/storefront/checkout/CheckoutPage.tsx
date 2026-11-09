@@ -12,6 +12,8 @@ import { PageHeading } from "@/components/ui/PageHeading";
 import { useAuth } from "@/context/auth-context";
 import { useStorefrontState } from "@/context/StorefrontState";
 import { formatNaira } from "@/lib/currency";
+import { previewCoupon } from "@/services/couponsApi";
+import { CouponField, type AppliedCoupon } from "@/components/storefront/checkout/CouponField";
 import { ApiError } from "@/lib/api";
 import { usePublicSettings } from "@/lib/public-settings";
 import {
@@ -88,11 +90,35 @@ export function CheckoutPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
+  const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
+  const [couponNotice, setCouponNotice] = useState("");
   const subtotalKobo = Number(checkoutCart?.subtotalKobo ?? 0);
-  const totalKobo = subtotalKobo + deliveryFeeKobo;
+  const discountKobo = coupon?.discountKobo ?? 0;
+  const totalKobo = subtotalKobo + deliveryFeeKobo - discountKobo;
   const deliveryFee = deliveryFeeKobo / 100;
   const subtotal = subtotalKobo / 100;
   const total = totalKobo / 100;
+
+  // When the cart changes (reloaded after a price change), work the coupon
+  // out again against the new cart, or take it off if it no longer applies.
+  const appliedCode = coupon?.code;
+  const cartSubtotal = checkoutCart?.subtotalKobo;
+  useEffect(() => {
+    if (!appliedCode || cartSubtotal === undefined) return;
+    let active = true;
+    previewCoupon(appliedCode)
+      .then((fresh) => {
+        if (active) setCoupon(fresh);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setCoupon(null);
+        setCouponNotice(error instanceof Error ? `Coupon removed: ${error.message}` : "Coupon removed.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [appliedCode, cartSubtotal]);
 
   useEffect(() => {
     let active = true;
@@ -236,6 +262,7 @@ export function CheckoutPage() {
         state: selectedState,
         paymentMethod,
         expectedTotalKobo: totalKobo,
+        ...(coupon ? { couponCode: coupon.code } : {}),
       };
       const fingerprint = JSON.stringify(request);
       if (idempotencyRef.current?.fingerprint !== fingerprint) {
@@ -274,6 +301,11 @@ export function CheckoutPage() {
       console.error("Checkout submission failed", error);
       if (error instanceof ApiError && error.code === "CHECKOUT_TOTAL_CHANGED") {
         setCartReloadKey((key) => key + 1);
+      }
+      // The code stopped working between applying it and paying (expired,
+      // used up): take it off so the customer sees the real total.
+      if (error instanceof ApiError && error.code?.startsWith("COUPON_")) {
+        setCoupon(null);
       }
       setErrorMessage(
         error instanceof Error
@@ -619,6 +651,14 @@ export function CheckoutPage() {
                   {formatNaira(deliveryFee)}
                 </dd>
               </div>
+              {coupon && (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-muted">
+                    Coupon <span className="font-mono">{coupon.code}</span>
+                  </dt>
+                  <dd className="font-medium text-success">-{formatNaira(discountKobo / 100)}</dd>
+                </div>
+              )}
               <div className="mt-2 flex justify-between gap-4 border-t border-border pt-4 text-base">
                 <dt className="font-bold text-foreground">Total</dt>
                 <dd className="font-bold text-foreground text-lg text-brand-copper">
@@ -626,6 +666,21 @@ export function CheckoutPage() {
                 </dd>
               </div>
             </dl>
+
+            <CouponField
+              applied={coupon}
+              disabled={isSubmitting}
+              onApply={async (code) => {
+                setCouponNotice("");
+                setCoupon(await previewCoupon(code));
+              }}
+              onRemove={() => setCoupon(null)}
+            />
+            {couponNotice && (
+              <p className="mt-2 text-xs text-muted" role="status">
+                {couponNotice}
+              </p>
+            )}
 
             {deliveryQuoteError && (
               <div className="mt-4 rounded-md border border-danger/30 bg-danger/5 p-3 text-xs text-danger" role="alert">

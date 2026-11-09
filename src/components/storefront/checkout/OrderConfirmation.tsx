@@ -250,6 +250,14 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
                 <dt className="text-muted">Delivery fee</dt>
                 <dd className="font-medium text-foreground">{formatNaira(order.deliveryFeeKobo / 100)}</dd>
               </div>
+              {order.discountKobo > 0 && (
+                <div className="flex justify-between">
+                  <dt className="text-muted">
+                    Coupon{order.couponCode ? <> <span className="font-mono">{order.couponCode}</span></> : null}
+                  </dt>
+                  <dd className="font-medium text-success">-{formatNaira(order.discountKobo / 100)}</dd>
+                </div>
+              )}
               <div className="mt-2 flex justify-between border-t border-border pt-3 text-base">
                 <dt className="font-bold text-foreground">Total due</dt>
                 <dd className="text-lg font-bold text-brand-copper">{formatNaira(order.totalKobo / 100)}</dd>

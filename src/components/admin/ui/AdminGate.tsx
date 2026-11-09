@@ -29,6 +29,7 @@ function requiredPermissions(pathname: string): string[] {
   if (pathname.startsWith("/admin/settings")) return ["settings.read", "delivery_zones.manage"];
   if (pathname.startsWith("/admin/reports")) return ["orders.read"];
   if (pathname.startsWith("/admin/finance")) return ["finance.read"];
+  if (pathname.startsWith("/admin/coupons")) return ["coupons.manage"];
   return [];
 }
 
@@ -73,12 +74,12 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Coupons and promotions still run on demo data; they arrive in Phase 3.
-  if (pathname.startsWith("/admin/coupons") || pathname.startsWith("/admin/promotions")) {
+  // Promotions still run on demo data until Phase 3.2 finishes them.
+  if (pathname.startsWith("/admin/promotions")) {
     return (
       <AdminMessage
         action={<ButtonLink href="/admin" variant="outline">Back to dashboard</ButtonLink>}
-        description="Coupons and promotions are coming in a later update. Until then, no discounts are offered on the store."
+        description="Homepage promotions are coming in the next update."
         title="Coming soon"
       />
     );

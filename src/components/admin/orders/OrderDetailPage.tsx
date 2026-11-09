@@ -262,7 +262,7 @@ export function OrderDetailPage() {
             </div>
             {order.discountKobo > 0 && (
               <div className="flex items-center justify-between gap-4">
-                <dt className="text-muted">Discount</dt>
+                <dt className="text-muted">Discount{order.couponCode ? ` (${order.couponCode})` : ""}</dt>
                 <dd className="tabular-nums text-foreground">−{formatNaira(order.discountKobo / 100)}</dd>
               </div>
             )}
