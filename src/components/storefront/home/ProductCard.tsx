@@ -45,7 +45,16 @@ export function ProductCard({ product }: ProductCardProps) {
             src={product.image}
             unoptimized
           />
-          {discount && (
+          {product.inStock === false ? (
+            <Badge className="absolute left-3 top-3 rounded-sm px-2.5 py-1.5" tone="neutral">
+              Sold out
+            </Badge>
+          ) : product.isNew && !discount ? (
+            <Badge className="absolute left-3 top-3 rounded-sm px-2.5 py-1.5" tone="brand">
+              New
+            </Badge>
+          ) : null}
+          {discount && product.inStock !== false && (
             <Badge
               aria-label={`${discount}% off`}
               className="absolute left-3 top-3 rounded-sm bg-brand-copper px-2.5 py-1.5 text-white"

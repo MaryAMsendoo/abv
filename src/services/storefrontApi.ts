@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import type { Product } from "@/types/product";
 
 // --- Types ---
 
@@ -24,6 +25,9 @@ export type PublicProductSummary = {
   imageUrl: string | null;
   rating: number;
   reviewCount: number;
+  isFeatured: boolean;
+  isNew: boolean;
+  inStock: boolean;
   createdAt: string;
   startingPriceNaira: number;
 };
@@ -120,16 +124,26 @@ export async function fetchStoreCategories(): Promise<PublicCategory[]> {
   return categories;
 }
 
+export type ProductSort = "newest" | "price_asc" | "price_desc";
+
 export async function fetchStoreProducts(params?: {
   category?: string;
   search?: string;
-  sort?: "newest" | "price_asc" | "price_desc";
+  sort?: ProductSort;
+  /** Whole naira. */
+  minPrice?: number;
+  /** Whole naira. */
+  maxPrice?: number;
+  inStock?: boolean;
   limit?: number;
   cursor?: string;
 }): Promise<{ products: PublicProductSummary[]; nextCursor: string | null }> {
   const query = new URLSearchParams();
   if (params?.category) query.set("category", params.category);
   if (params?.search) query.set("q", params.search);
+  if (params?.minPrice !== undefined) query.set("minPriceKobo", String(params.minPrice * 100));
+  if (params?.maxPrice !== undefined) query.set("maxPriceKobo", String(params.maxPrice * 100));
+  if (params?.inStock) query.set("inStock", "true");
   if (params?.sort) query.set("sort", params.sort);
   if (params?.limit) query.set("limit", String(params.limit));
   if (params?.cursor) query.set("cursor", params.cursor);
@@ -142,11 +156,48 @@ export async function fetchStoreProducts(params?: {
   }>(endpoint);
 
   return {
-    products: response.products.map((p) => ({
-      ...p,
-      startingPriceNaira: Math.round(Number(p.priceKobo) / 100),
-    })),
+    products: response.products.map(withNaira),
     nextCursor: response.page.nextCursor,
+  };
+}
+
+function withNaira(p: Omit<PublicProductSummary, "startingPriceNaira">): PublicProductSummary {
+  return { ...p, startingPriceNaira: Math.round(Number(p.priceKobo) / 100) };
+}
+
+export type ProductHighlights = {
+  featured: PublicProductSummary[];
+  newArrivals: PublicProductSummary[];
+  bestSellers: PublicProductSummary[];
+};
+
+/** Homepage sections: staff-flagged featured and new, and real best sellers. */
+export async function fetchProductHighlights(): Promise<ProductHighlights> {
+  type Raw = Omit<PublicProductSummary, "startingPriceNaira">;
+  const data = await api<{ featured: Raw[]; newArrivals: Raw[]; bestSellers: Raw[] }>("/products/highlights");
+  return {
+    featured: data.featured.map(withNaira),
+    newArrivals: data.newArrivals.map(withNaira),
+    bestSellers: data.bestSellers.map(withNaira),
+  };
+}
+
+/** Turns an API product into what the product cards show. */
+export function toProductCard(p: PublicProductSummary): Product {
+  return {
+    id: p.id,
+    name: p.name,
+    slug: p.slug,
+    description: p.description,
+    categoryId: p.category.slug,
+    price: p.startingPriceNaira,
+    image: p.imageUrl ?? "/assets/abv-logo.png",
+    imageAlt: p.name,
+    rating: p.rating,
+    reviewCount: p.reviewCount,
+    featured: p.isFeatured,
+    isNew: p.isNew,
+    inStock: p.inStock,
   };
 }
 

@@ -7,76 +7,46 @@ import { PromotionSection } from "@/components/storefront/home/PromotionSection"
 import { ServiceHighlights } from "@/components/storefront/home/ServiceHighlights";
 import { NewArrivalsSection } from "@/components/storefront/home/NewArrivalsSection";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { fetchStoreCategories, fetchStoreProducts, type PublicCategory } from "@/services/storefrontApi";
+import {
+  fetchProductHighlights,
+  fetchStoreCategories,
+  fetchStoreProducts,
+  toProductCard,
+  type ProductHighlights,
+  type PublicCategory,
+} from "@/services/storefrontApi";
 import type { Product } from "@/types/product";
 
 export const dynamic = "force-dynamic";
 
-function apiToProduct(p: {
-  id: string;
-  name: string;
-  slug: string;
-  description: string;
-  startingPriceNaira: number;
-  imageUrl: string | null;
-  category: { name: string; slug: string };
-  rating: number;
-  reviewCount: number;
-}): Product {
-  return {
-    id: p.id,
-    name: p.name,
-    slug: p.slug,
-    description: p.description,
-    categoryId: p.category.slug,
-    price: p.startingPriceNaira,
-    image: p.imageUrl ?? "/assets/abv-logo.png",
-    imageAlt: p.name,
-    rating: p.rating,
-    reviewCount: p.reviewCount,
-    featured: false,
-    isNew: false,
-  };
-}
-
+/**
+ * Every section shows real catalogue data and hides itself when empty:
+ * Featured and New arrivals follow the flags staff set on each product,
+ * Best sellers count real paid orders from the last 90 days.
+ */
 export default async function StorefrontHomePage() {
-  // Only real catalogue products are shown. The demo products in
-  // data/products.ts are no longer used as a stand-in.
-  let allProducts: Product[] = [];
-  let unavailable = false;
-  try {
-    const result = await fetchStoreProducts({ limit: 12, sort: "newest" });
-    allProducts = result.products.map(apiToProduct);
-  } catch {
-    unavailable = true;
-  }
-  const hasProducts = allProducts.length > 0;
-  // Real, visible categories only (no made-up ones if the API is down).
-  let categories: PublicCategory[] = [];
-  try {
-    categories = await fetchStoreCategories();
-  } catch {
-    categories = [];
-  }
+  const [latestResult, highlightsResult, categoriesResult] = await Promise.allSettled([
+    fetchStoreProducts({ limit: 12, sort: "newest" }),
+    fetchProductHighlights(),
+    fetchStoreCategories(),
+  ]);
 
-  const featuredProducts = allProducts.filter((p) => p.featured).slice(0, 8);
-  const newProducts = allProducts.filter((p) => p.isNew).slice(0, 6);
-  // If no featured/new products yet, show all for a non-empty homepage
-  const flashSales = featuredProducts.length > 0 ? featuredProducts : allProducts.slice(0, 8);
-  const bestSellers = allProducts.slice(0, 8);
+  const unavailable = latestResult.status === "rejected";
+  const latest: Product[] = latestResult.status === "fulfilled" ? latestResult.value.products.map(toProductCard) : [];
+  const empty: ProductHighlights = { featured: [], newArrivals: [], bestSellers: [] };
+  const highlights = highlightsResult.status === "fulfilled" ? highlightsResult.value : empty;
+  const categories: PublicCategory[] = categoriesResult.status === "fulfilled" ? categoriesResult.value : [];
+
+  const featured = highlights.featured.map(toProductCard);
+  const bestSellers = highlights.bestSellers.map(toProductCard);
+  const newArrivals = highlights.newArrivals.map(toProductCard);
+  const hasProducts = latest.length > 0;
 
   return (
     <main className="flex-1" id="main-content">
       <Container wide>
         <HeroSection categories={categories} />
-        {hasProducts ? (
-          <ProductCollection
-            eyebrow="Today's selection"
-            id="featured-products"
-            products={flashSales}
-            title="Featured"
-          />
-        ) : (
+        {!hasProducts && (
           <section aria-label="Products" className="py-8 sm:py-10">
             <EmptyState
               description={
@@ -88,26 +58,24 @@ export default async function StorefrontHomePage() {
             />
           </section>
         )}
+        {featured.length > 0 && (
+          <ProductCollection eyebrow="Picked for you" id="featured-products" products={featured} title="Featured" />
+        )}
         <CategoryBrowser initial={categories} />
-        {hasProducts && (
+        {bestSellers.length > 0 && (
           <ProductCollection
-            eyebrow="This month"
+            eyebrow="Last 90 days"
             id="best-sellers"
             products={bestSellers}
-            title="Best selling products"
+            title="Best sellers"
           />
         )}
         <EyewearBanner />
         {hasProducts && (
-          <ProductCollection
-            eyebrow="Our products"
-            id="our-products"
-            products={allProducts}
-            title="Explore our products"
-          />
+          <ProductCollection eyebrow="Just added" id="our-products" products={latest} title="Latest products" />
         )}
         <PromotionSection />
-        <NewArrivalsSection products={newProducts.length > 0 ? newProducts : allProducts.slice(0, 4)} />
+        <NewArrivalsSection products={newArrivals.slice(0, 6)} />
         <ServiceHighlights />
       </Container>
     </main>

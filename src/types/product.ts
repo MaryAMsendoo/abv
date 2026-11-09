@@ -18,4 +18,6 @@ export type Product = {
   variants?: ProductVariantGroup[];
   featured?: boolean;
   isNew?: boolean;
+  /** False when every variant is sold out. */
+  inStock?: boolean;
 };

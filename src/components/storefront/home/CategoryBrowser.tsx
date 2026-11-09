@@ -44,7 +44,7 @@ export function CategoryBrowser({ initial = [] }: { initial?: PublicCategory[] }
                   ? "border-brand-copper bg-brand-copper text-white hover:bg-[#9e4e22]"
                   : "border-border bg-white text-foreground hover:border-brand-copper hover:text-brand-copper"
               }`}
-              href={`/shop?category=${category.slug}`}
+              href={`/categories/${category.slug}`}
               prefetch={false}
             >
               <Icon

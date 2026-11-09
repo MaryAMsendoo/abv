@@ -173,7 +173,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
             <li>
               <Link
                 className="hover:text-brand-copper"
-                href={categorySlug ? `/shop?category=${categorySlug}` : "/shop"}
+                href={categorySlug ? `/categories/${categorySlug}` : "/shop"}
                 prefetch={false}
               >
                 {categoryName ?? "Shop"}

@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { StoreBreadcrumb } from "@/components/storefront/layout/StoreBreadcrumb";
 import { Container } from "@/components/ui/Container";
-import { categories } from "@/data/categories";
+import type { PublicCategory } from "@/services/storefrontApi";
 
 const experienceSteps = [
   {
@@ -25,7 +25,7 @@ const experienceSteps = [
   },
 ];
 
-export function AboutPage() {
+export function AboutPage({ categories }: { categories: PublicCategory[] }) {
   return (
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container wide>
@@ -66,6 +66,7 @@ export function AboutPage() {
           </div>
         </section>
 
+        {categories.length > 0 && (
         <section className="mt-16 sm:mt-20">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-copper">
             What you can explore
@@ -81,7 +82,7 @@ export function AboutPage() {
               <li key={category.id}>
                 <Link
                   className="flex min-h-16 items-center justify-between rounded-lg border border-border bg-white px-5 py-4 font-medium text-foreground transition-colors hover:border-brand-copper hover:text-brand-copper"
-                  href={`/shop?category=${encodeURIComponent(category.id)}`}
+                  href={`/categories/${category.slug}`}
                 >
                   {category.name}
                   <span aria-hidden="true" className="text-brand-copper">
@@ -92,6 +93,7 @@ export function AboutPage() {
             ))}
           </ul>
         </section>
+        )}
 
         <section
           className="mt-16 rounded-lg bg-surface-subtle px-5 py-8 sm:mt-20 sm:px-8 sm:py-10"

@@ -14,7 +14,7 @@ export function NewArrivalsSection({ products }: NewArrivalsSectionProps) {
       <div className="mb-5">
         <p className="flex items-center gap-2 text-sm font-medium text-brand-copper">
           <span aria-hidden="true" className="h-6 w-1.5 rounded-full bg-brand-copper" />
-          Featured
+          Fresh in
         </p>
         <h2 className="mt-2 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
           New arrivals
