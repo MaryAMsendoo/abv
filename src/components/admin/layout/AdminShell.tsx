@@ -32,6 +32,7 @@ const navigationGroups: AdminNavigationGroup[] = [
       { href: "/admin/categories", label: "Categories", icon: "layers", permission: "catalog.manage" },
       { href: "/admin/inventory", label: "Inventory", icon: "chart", permission: "inventory.read" },
       { href: "/admin/orders", label: "Orders", icon: "cart", permission: "orders.read" },
+      { href: "/admin/orders/problems", label: "Order problems", icon: "cart", permission: "orders.read" },
       { href: "/admin/customers", label: "Customers", icon: "users", permission: "customers.read" },
       { href: "/admin/payments", label: "Payments", icon: "shield", permission: "orders.read" },
       { href: "/admin/payments/bank-transfers", label: "Bank transfers", icon: "shield", permission: "payments.verify" },

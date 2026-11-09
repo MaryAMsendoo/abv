@@ -20,11 +20,30 @@ type Props = {
   settings: AdminSetting[];
   canManage: boolean;
   onSaved: (settings: AdminSetting[]) => void;
+  /** Which settings group this section edits (default: payments). */
+  group?: "payments" | "orders";
 };
 
+const SECTION = {
+  payments: {
+    title: "Payments",
+    description:
+      "How long customers have to pay, and what they can pay with. Orders already placed keep the rules they were placed with.",
+    saved: "Payment settings saved. They apply to orders placed from now on.",
+    save: "Save payment settings",
+  },
+  orders: {
+    title: "Orders",
+    description: "Cancellations, problem reports and the minimum order. Changes apply from now on.",
+    saved: "Order settings saved.",
+    save: "Save order settings",
+  },
+} as const;
+
 /** Payment rules: time to pay, and which Paystack methods checkout offers. */
-export function PaymentSettings({ settings, canManage, onSaved }: Props) {
-  const fields = settings.filter((setting) => setting.group === "payments");
+export function PaymentSettings({ settings, canManage, onSaved, group = "payments" }: Props) {
+  const section = SECTION[group];
+  const fields = settings.filter((setting) => setting.group === group);
   const { save, saving } = useSettingsSave();
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const [reason, setReason] = useState("");
@@ -66,19 +85,18 @@ export function PaymentSettings({ settings, canManage, onSaved }: Props) {
     setNeedsPassword(false);
     setPassword("");
     setReason("");
-    setNotice("Payment settings saved. They apply to orders placed from now on.");
+    setNotice(section.saved);
     onSaved(outcome.settings);
   }
 
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-foreground">Payments</h2>
+        <h2 className="text-lg font-semibold text-foreground">{section.title}</h2>
         <Badge tone="neutral">{canManage ? "Applies to new orders" : "View only"}</Badge>
       </div>
       <p className="mt-2 text-sm leading-6 text-muted">
-        How long customers have to pay, and what they can pay with on Paystack. Orders already placed keep
-        the rules they were placed with.
+        {section.description}
       </p>
 
       <div className="mt-5 grid gap-6">
@@ -221,21 +239,21 @@ export function PaymentSettings({ settings, canManage, onSaved }: Props) {
       {canManage && dirty && (
         <div className="mt-6 grid gap-3 border-t border-border pt-5">
           <Input
-            id="payment-settings-reason"
+            id={`${group}-settings-reason`}
             label="Reason for the change (optional, kept in the history)"
             maxLength={500}
             onChange={(event) => setReason(event.target.value)}
             value={reason}
           />
           {needsPassword && (
-            <PasswordConfirmField id="payment-settings-password" onChange={setPassword} value={password} />
+            <PasswordConfirmField id={`${group}-settings-password`} onChange={setPassword} value={password} />
           )}
           <div className="flex flex-wrap gap-3">
             <Button
               disabled={saving || (needsPassword && !password)}
               onClick={() => void submit(needsPassword ? password : undefined)}
             >
-              {saving ? "Saving..." : "Save payment settings"}
+              {saving ? "Saving..." : section.save}
             </Button>
             <Button
               disabled={saving}

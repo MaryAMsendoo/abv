@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { BankTransferPanel } from "@/components/storefront/checkout/BankTransferPanel";
+import { OrderProblemPanel } from "@/components/storefront/account/OrderProblemPanel";
+import { usePublicSettings } from "@/lib/public-settings";
 import { useEffect, useState } from "react";
 import { formatNaira } from "@/lib/currency";
 import type { OrderStatus } from "@/types/order";
@@ -39,6 +41,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const settings = usePublicSettings();
   const [isCancelling, setIsCancelling] = useState(false);
   const [actionError, setActionError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -120,6 +123,11 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
   const recipientAddress = `${liveOrder.streetSnapshot}${liveOrder.apartmentSnapshot ? `, ${liveOrder.apartmentSnapshot}` : ""}, ${liveOrder.citySnapshot}, ${liveOrder.stateSnapshot}`;
 
   const isPending = status === "pending";
+  // Customers may cancel until ABV accepts; paid orders are refunded in full.
+  // A transfer still being checked is handled by the store instead.
+  const canCancel =
+    isPending && settings.customer_cancellation_enabled && paymentStatus !== "pending_verification";
+  const paidOnline = paymentStatus === "paid";
 
   async function handleCancel() {
     setIsCancelling(true);
@@ -197,7 +205,9 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
             >
               <p className="font-semibold text-danger">Cancel this order?</p>
               <p className="mt-1 text-muted">
-                Only pending orders can be cancelled. Once cancelled, reserved stock is released.
+                {paidOnline
+                  ? `You'll get a full refund of ${formatNaira(total)}, back the way you paid. Card refunds usually take 5 to 10 working days to reach you.`
+                  : "The order will be cancelled and nothing will be charged."}
               </p>
               {actionError && (
                 <p className="mt-2 text-danger" role="alert">{actionError}</p>
@@ -223,7 +233,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
             </div>
           )}
 
-          {isPending && !confirmingCancel && (
+          {canCancel && !confirmingCancel && (
             <div className="mt-5 flex flex-wrap gap-3">
               <Button
                 className="!min-h-9 !px-3 !text-xs"
@@ -235,6 +245,8 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
             </div>
           )}
         </section>
+
+        {status === "delivered" && <OrderProblemPanel orderId={liveOrder.id} />}
 
         {/* Direct bank transfer: details, deadline, receipts (private links) */}
         {liveOrder.paymentMethod === "bank_transfer" && <BankTransferPanel orderId={liveOrder.id} />}

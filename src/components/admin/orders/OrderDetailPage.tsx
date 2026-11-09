@@ -169,8 +169,8 @@ export function OrderDetailPage() {
         </p>
       )}
 
-      {(isPending && canDecide) || (isAccepted && canFulfill) ||
-      (isOnTransit && canFulfill) || codCollectionAvailable ? (
+      {(isPending && canDecide) || (isAccepted && (canFulfill || canDecide)) ||
+      (isOnTransit && (canFulfill || canDecide)) || codCollectionAvailable ? (
         <Card>
           <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
             Order actions
@@ -212,6 +212,22 @@ export function OrderDetailPage() {
             {isOnTransit && canFulfill && (
               <Button disabled={saving} onClick={() => void transition("delivered")}>
                 Mark delivered
+              </Button>
+            )}
+            {(isAccepted || isOnTransit) && canDecide && (
+              <Button
+                disabled={saving}
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      "Cancel this order? Its stock goes back on sale and the customer is emailed. Any refund is decided and sent separately by the Super Admin from the Refunds section below.",
+                    )
+                  ) return;
+                  void transition("cancelled");
+                }}
+                variant="outline"
+              >
+                Cancel order
               </Button>
             )}
             {codCollectionAvailable && (

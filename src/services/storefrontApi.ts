@@ -459,3 +459,28 @@ export async function attachCustomerReceipt(
   });
   return data;
 }
+
+export type OrderProblems = {
+  canReport: boolean;
+  reportUntil: string | null;
+  problems: {
+    id: string;
+    message: string;
+    status: "open" | "resolved";
+    resolution: string | null;
+    reportedAt: string;
+    resolvedAt: string | null;
+  }[];
+};
+
+export async function fetchOrderProblems(orderId: string): Promise<OrderProblems> {
+  const { data } = await api<{ data: OrderProblems }>(`/account/orders/${orderId}/problems`);
+  return data;
+}
+
+export async function reportOrderProblem(orderId: string, message: string): Promise<void> {
+  await api(`/account/orders/${orderId}/problems`, {
+    method: "POST",
+    body: JSON.stringify({ message }),
+  });
+}

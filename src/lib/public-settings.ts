@@ -16,6 +16,9 @@ export type PublicSettings = {
   /** Direct bank transfer offered at checkout. */
   bank_transfer_enabled: boolean;
   bank_transfer_hours: number;
+  customer_cancellation_enabled: boolean;
+  problem_report_days: number;
+  minimum_order_naira: number;
 };
 
 // Shown until the server answers (and if it cannot be reached).
@@ -28,6 +31,9 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   payment_window_minutes: 30,
   bank_transfer_enabled: false,
   bank_transfer_hours: 24,
+  customer_cancellation_enabled: true,
+  problem_report_days: 7,
+  minimum_order_naira: 0,
 };
 
 let cached: PublicSettings | null = null;

@@ -76,6 +76,7 @@ export function SettingsPage() {
           <StoreProfileSettings canManage={canManage} onSaved={handleSaved} settings={settings} />
           <FeatureSettings canManage={canManage} onSaved={handleSaved} settings={settings} />
           <PaymentSettings canManage={canManage} onSaved={handleSaved} settings={settings} />
+          <PaymentSettings canManage={canManage} group="orders" onSaved={handleSaved} settings={settings} />
           {canManage && <EmailSettings />}
         </>
       )}
