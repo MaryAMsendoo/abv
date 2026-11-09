@@ -8,13 +8,14 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Select } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
-import { DataNotice } from "@/components/admin/ui/DataNotice";
+import { PermissionPicker } from "@/components/admin/roles/PermissionPicker";
 import {
   createStaffInvitation,
   fetchStaffOverview,
   fetchStaffRoleConfiguration,
+  permissionLabel,
   revokeStaffInvitation,
-  updateManagerPermissions,
+  updateStaffPermissions,
   updateStaffRole,
   updateStaffStatus,
   type InvitationDelivery,
@@ -24,8 +25,11 @@ import {
   type StaffStatus,
 } from "@/services/staffApi";
 
-function expiryLabel(value: string) {
-  return new Date(value).toLocaleString();
+/** What staff see: "Super Admin" (role key admin) and "Sub admin" (role key manager). */
+export const ROLE_LABEL: Record<StaffRole, string> = { admin: "Super Admin", manager: "Sub admin" };
+
+function dateLabel(value: string) {
+  return new Date(value).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function RolesPage() {
@@ -36,153 +40,75 @@ export function RolesPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<StaffRole>("manager");
+  const [invitePermissions, setInvitePermissions] = useState<string[]>([]);
   const [delivery, setDelivery] = useState<InvitationDelivery | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [selectedPermissions, setSelectedPermissions] = useState<string[]>([]);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editPermissions, setEditPermissions] = useState<string[]>([]);
 
-  const loadData = useCallback(async () => {
-    const [staffData, roleData] = await Promise.all([
-      fetchStaffOverview(),
-      fetchStaffRoleConfiguration(),
-    ]);
+  const load = useCallback(async () => {
+    const [staffData, roleData] = await Promise.all([fetchStaffOverview(), fetchStaffRoleConfiguration()]);
     setOverview(staffData);
     setConfiguration(roleData);
-    setSelectedPermissions(
-      roleData.roles.find((item) => item.name === "manager")?.permissions ?? [],
-    );
   }, []);
 
   useEffect(() => {
-    let active = true;
-    Promise.all([fetchStaffOverview(), fetchStaffRoleConfiguration()])
-      .then(([staffData, roleData]) => {
-        if (!active) return;
-        setOverview(staffData);
-        setConfiguration(roleData);
-        setSelectedPermissions(
-          roleData.roles.find((item) => item.name === "manager")?.permissions ?? [],
-        );
-      })
+    load()
       .catch((requestError: unknown) => {
-        if (active) {
-          setError(
-            requestError instanceof Error
-              ? requestError.message
-              : "Staff and role settings could not be loaded.",
-          );
-        }
+        setError(requestError instanceof Error ? requestError.message : "Staff could not be loaded.");
       })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+      .finally(() => setLoading(false));
+  }, [load]);
 
-  const adminCount = useMemo(
+  const superAdminCount = useMemo(
     () => overview?.staff.filter((member) => member.role === "admin" && member.status === "active").length ?? 0,
     [overview],
   );
 
-  async function refresh() {
-    await loadData();
-  }
-
-  async function inviteStaff(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    setNotice("");
-    setDelivery(null);
-    try {
-      const result = await createStaffInvitation({
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        role,
-      });
-      setDelivery(result.delivery);
-      setNotice(
-        result.delivery.status === "sent"
-          ? `Invitation email sent to ${result.invitation.email}.`
-          : `The invitation for ${result.invitation.email} was created, but was not emailed. Share the one-time setup link below before it expires.`,
-      );
-      setFullName("");
-      setEmail("");
-      setPhone("");
-      await refresh();
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "The staff invitation could not be created.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function savePermissions() {
-    setSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      await updateManagerPermissions(selectedPermissions);
-      setNotice("Manager permissions saved.");
-      await refresh();
-    } catch (requestError) {
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Manager permissions could not be saved.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function runStaffAction(action: () => Promise<void>, successMessage: string) {
+  async function run(action: () => Promise<void>, success: string) {
     setSaving(true);
     setError("");
     setNotice("");
     try {
       await action();
-      setNotice(successMessage);
-      await refresh();
+      setNotice(success);
+      await load();
     } catch (requestError) {
-      setError(
-        requestError instanceof Error ? requestError.message : "The staff change failed.",
-      );
+      setError(requestError instanceof Error ? requestError.message : "That change didn't save.");
     } finally {
       setSaving(false);
     }
   }
 
-  function togglePermission(code: string) {
-    setSelectedPermissions((current) =>
-      current.includes(code)
-        ? current.filter((value) => value !== code)
-        : [...current, code].sort(),
-    );
+  async function inviteStaff(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setDelivery(null);
+    await run(async () => {
+      const result = await createStaffInvitation({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        role,
+        ...(role === "manager" ? { permissionCodes: invitePermissions } : {}),
+      });
+      setDelivery(result.delivery);
+      setFullName("");
+      setEmail("");
+      setPhone("");
+      setInvitePermissions([]);
+    }, "Invitation created.");
   }
 
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
         eyebrow="Access control"
-        title="Staff & roles"
-        description="Invite staff to fixed roles, manage active accounts, and control the manager permission set."
+        title="Staff & permissions"
+        description="The Super Admin can do everything. Each sub admin can do only what you give them."
       />
-
-      <DataNotice>
-        Only admins with staff-management access can use this page. Admin permissions are fixed;
-        the manager role cannot receive <code>staff.manage</code> or <code>reviews.manage</code>.
-        At least one active admin is always protected.
-      </DataNotice>
 
       {error && (
         <p className="rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">
@@ -190,21 +116,19 @@ export function RolesPage() {
         </p>
       )}
       {notice && (
-        <p className="rounded-md border border-success/30 bg-success/5 px-4 py-3 text-sm text-success" role="status">
+        <p className="rounded-md border border-success/30 bg-success/5 px-4 py-3 text-sm text-foreground" role="status">
           {notice}
+          {delivery?.status === "sent" && " The setup link was emailed."}
         </p>
       )}
       {delivery?.status === "manual_link" && (
         <Card>
           <h2 className="font-semibold text-foreground">One-time setup link</h2>
-          <p className="mt-1 break-all text-sm text-muted">
-            Share this link directly with the invited staff member. It expires after 24 hours and
-            will not be shown again.
+          <p className="mt-1 text-sm text-muted">
+            The invitation wasn&apos;t emailed. Send this link to the person yourself. It works once and expires after
+            24 hours, and won&apos;t be shown again.
           </p>
-          <a
-            className="mt-3 block break-all text-sm font-medium text-brand-copper underline"
-            href={delivery.invitationUrl}
-          >
+          <a className="mt-3 block break-all text-sm font-medium text-brand-copper underline" href={delivery.invitationUrl}>
             {delivery.invitationUrl}
           </a>
         </Card>
@@ -213,50 +137,35 @@ export function RolesPage() {
       <section className="grid gap-4">
         <div>
           <h2 className="text-xl font-semibold text-foreground">Invite staff</h2>
-          <p className="mt-1 text-sm text-muted">
-            Invite an admin or manager. Setup links expire after 24 hours and are single-use.
-          </p>
+          <p className="mt-1 text-sm text-muted">The setup link works once and expires after 24 hours.</p>
         </div>
         <Card>
-          <form className="grid gap-4 sm:grid-cols-2" onSubmit={inviteStaff}>
-            <Input
-              autoComplete="name"
-              id="staff-full-name"
-              label="Full name"
-              maxLength={120}
-              onChange={(event) => setFullName(event.target.value)}
-              required
-              value={fullName}
-            />
-            <Input
-              autoComplete="email"
-              id="staff-email"
-              label="Email"
-              onChange={(event) => setEmail(event.target.value)}
-              required
-              type="email"
-              value={email}
-            />
-            <Input
-              autoComplete="tel"
-              id="staff-phone"
-              label="Phone"
-              maxLength={32}
-              onChange={(event) => setPhone(event.target.value)}
-              required
-              type="tel"
-              value={phone}
-            />
-            <Select
-              id="staff-role"
-              label="Role"
-              onChange={(event) => setRole(event.target.value as StaffRole)}
-              value={role}
-            >
-              <option value="manager">Manager</option>
-              <option value="admin">Admin</option>
-            </Select>
-            <div className="sm:col-span-2">
+          <form className="grid gap-5" onSubmit={(event) => void inviteStaff(event)}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input autoComplete="name" id="staff-full-name" label="Full name" maxLength={120} onChange={(event) => setFullName(event.target.value)} required value={fullName} />
+              <Input autoComplete="email" id="staff-email" label="Email" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />
+              <Input autoComplete="tel" id="staff-phone" label="Phone" maxLength={32} onChange={(event) => setPhone(event.target.value)} required type="tel" value={phone} />
+              <Select id="staff-role" label="Role" onChange={(event) => setRole(event.target.value as StaffRole)} value={role}>
+                <option value="manager">Sub admin: only what you choose</option>
+                <option value="admin">Super Admin: everything</option>
+              </Select>
+            </div>
+            {role === "manager" && configuration && (
+              <PermissionPicker
+                configuration={configuration}
+                disabled={saving}
+                idPrefix="invite"
+                onChange={setInvitePermissions}
+                selected={invitePermissions}
+              />
+            )}
+            {role === "admin" && (
+              <p className="rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-sm text-foreground">
+                A Super Admin can change settings, refund orders and manage staff, including you. Only invite people you
+                fully trust.
+              </p>
+            )}
+            <div>
               <Button disabled={saving} type="submit" variant="secondary">
                 {saving ? "Creating invitation…" : "Create invitation"}
               </Button>
@@ -267,127 +176,128 @@ export function RolesPage() {
 
       <section className="grid gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-foreground">Fixed role permissions</h2>
+          <h2 className="text-xl font-semibold text-foreground">Staff</h2>
           <p className="mt-1 text-sm text-muted">
-            Admin access is locked. Choose which operational permissions are granted to managers.
-          </p>
-        </div>
-        {loading || !configuration ? (
-          <Card><p aria-live="polite" className="text-sm text-muted">Loading role permissions…</p></Card>
-        ) : (
-          <>
-            <Card className="grid gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-semibold text-foreground">Admin</h3>
-                  <p className="text-sm text-muted">Fixed full access; only admins can manage staff.</p>
-                </div>
-                <Badge tone="brand">
-                  {configuration.roles.find((item) => item.name === "admin")?.memberCount ?? 0} members
-                </Badge>
-              </div>
-              <p className="text-sm text-muted">
-                {configuration.roles.find((item) => item.name === "admin")?.permissions.length ?? 0} permissions, locked
-              </p>
-            </Card>
-            <Card className="grid gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-semibold text-foreground">Manager</h3>
-                  <p className="text-sm text-muted">
-                    {configuration.roles.find((item) => item.name === "manager")?.memberCount ?? 0} staff members
-                  </p>
-                </div>
-                <Button disabled={saving} onClick={() => void savePermissions()} variant="secondary">
-                  Save manager permissions
-                </Button>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {configuration.permissions.map((permission) => {
-                  const locked = permission.adminOnly;
-                  return (
-                    <label className="flex items-start gap-3 rounded-md border border-border p-3" key={permission.code}>
-                      <input
-                        checked={locked || selectedPermissions.includes(permission.code)}
-                        disabled={saving || locked}
-                        onChange={() => togglePermission(permission.code)}
-                        type="checkbox"
-                      />
-                      <span>
-                        <span className="block text-sm font-semibold text-foreground">{permission.code}</span>
-                        <span className="block text-xs leading-5 text-muted">
-                          {permission.description}{locked ? " Admin-only." : ""}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </Card>
-          </>
-        )}
-      </section>
-
-      <section className="grid gap-4">
-        <div>
-          <h2 className="text-xl font-semibold text-foreground">Staff accounts</h2>
-          <p className="mt-1 text-sm text-muted">
-            Disabling an account revokes all active sessions. There must always be an active admin.
+            Switching someone to Disabled signs them out everywhere. There is always at least one active Super Admin.
           </p>
         </div>
         {loading ? (
-          <Card><p aria-live="polite" className="text-sm text-muted">Loading staff accounts…</p></Card>
+          <Card><p aria-live="polite" className="text-sm text-muted">Loading staff…</p></Card>
         ) : !overview?.staff.length ? (
-          <EmptyState description="Invite an admin or manager to get started." title="No staff accounts" />
+          <EmptyState description="Invite a sub admin to get started." title="No staff yet" />
         ) : (
           <div className="grid gap-3">
-            {overview.staff.map((member) => (
-              <Card className="grid gap-4 sm:grid-cols-[1fr_auto_auto]" key={member.id}>
-                <div>
-                  <p className="font-semibold text-foreground">{member.fullName}</p>
-                  <p className="text-sm text-muted">{member.email} · {member.phone}</p>
-                  <p className="mt-1 text-xs text-muted">Added {expiryLabel(member.createdAt)}</p>
-                </div>
-                <Select
-                  aria-label={`Role for ${member.fullName}`}
-                  id={`staff-role-${member.id}`}
-                  label="Role"
-                  disabled={saving || (member.role === "admin" && adminCount <= 1)}
-                  onChange={(event) => {
-                    const nextRole = event.target.value as StaffRole;
-                    if (nextRole !== member.role) {
-                      void runStaffAction(
-                        () => updateStaffRole(member.id, nextRole),
-                        `${member.fullName} is now ${nextRole}.`,
-                      );
-                    }
-                  }}
-                  value={member.role}
-                >
-                  <option value="manager">Manager</option>
-                  <option value="admin">Admin</option>
-                </Select>
-                <Select
-                  aria-label={`Status for ${member.fullName}`}
-                  id={`staff-status-${member.id}`}
-                  label="Status"
-                  disabled={saving || member.id === account?.id || (member.role === "admin" && adminCount <= 1)}
-                  onChange={(event) => {
-                    const nextStatus = event.target.value as StaffStatus;
-                    if (nextStatus !== member.status) {
-                      void runStaffAction(
-                        () => updateStaffStatus(member.id, nextStatus),
-                        `${member.fullName} was ${nextStatus}.`,
-                      );
-                    }
-                  }}
-                  value={member.status}
-                >
-                  <option value="active">Active</option>
-                  <option value="disabled">Disabled</option>
-                </Select>
-              </Card>
-            ))}
+            {overview.staff.map((member) => {
+              const isSub = member.role === "manager";
+              const isEditing = editing === member.id;
+              return (
+                <Card className="grid gap-4" key={member.id}>
+                  <div className="grid gap-4 sm:grid-cols-[1fr_auto_auto]">
+                    <div>
+                      <p className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
+                        {member.fullName}
+                        <Badge tone={isSub ? "neutral" : "brand"}>{ROLE_LABEL[member.role]}</Badge>
+                        {member.status === "disabled" && <Badge tone="danger">Disabled</Badge>}
+                      </p>
+                      <p className="text-sm text-muted">{member.email} · {member.phone}</p>
+                      <p className="mt-1 text-xs text-muted">Added {dateLabel(member.createdAt)}</p>
+                    </div>
+                    <Select
+                      aria-label={`Role for ${member.fullName}`}
+                      disabled={saving || (member.role === "admin" && superAdminCount <= 1)}
+                      id={`staff-role-${member.id}`}
+                      label="Role"
+                      onChange={(event) => {
+                        const nextRole = event.target.value as StaffRole;
+                        if (nextRole === member.role) return;
+                        const warning =
+                          nextRole === "admin"
+                            ? `Make ${member.fullName} a Super Admin? They will be able to do everything, including managing staff.`
+                            : `Make ${member.fullName} a sub admin? They will lose all access until you choose their permissions.`;
+                        if (!window.confirm(warning)) return;
+                        void run(() => updateStaffRole(member.id, nextRole), `${member.fullName} is now a ${ROLE_LABEL[nextRole]}.`);
+                      }}
+                      value={member.role}
+                    >
+                      <option value="manager">Sub admin</option>
+                      <option value="admin">Super Admin</option>
+                    </Select>
+                    <Select
+                      aria-label={`Status for ${member.fullName}`}
+                      disabled={saving || member.id === account?.id || (member.role === "admin" && superAdminCount <= 1)}
+                      id={`staff-status-${member.id}`}
+                      label="Status"
+                      onChange={(event) => {
+                        const nextStatus = event.target.value as StaffStatus;
+                        if (nextStatus === member.status) return;
+                        void run(
+                          () => updateStaffStatus(member.id, nextStatus),
+                          nextStatus === "disabled"
+                            ? `${member.fullName} is disabled and has been signed out everywhere.`
+                            : `${member.fullName} is active again.`,
+                        );
+                      }}
+                      value={member.status}
+                    >
+                      <option value="active">Active</option>
+                      <option value="disabled">Disabled</option>
+                    </Select>
+                  </div>
+
+                  {isSub ? (
+                    <div className="border-t border-border pt-3">
+                      {isEditing && configuration ? (
+                        <div className="grid gap-4">
+                          <PermissionPicker
+                            configuration={configuration}
+                            disabled={saving}
+                            idPrefix={`edit-${member.id}`}
+                            onChange={setEditPermissions}
+                            selected={editPermissions}
+                          />
+                          <div className="flex flex-wrap gap-3">
+                            <Button
+                              disabled={saving}
+                              onClick={() =>
+                                void run(async () => {
+                                  await updateStaffPermissions(member.id, editPermissions);
+                                  setEditing(null);
+                                }, `${member.fullName}'s permissions were saved.`)
+                              }
+                            >
+                              Save permissions
+                            </Button>
+                            <Button onClick={() => setEditing(null)} variant="outline">Cancel</Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <p className="max-w-3xl text-sm text-muted">
+                            {member.permissions.length === 0
+                              ? "No permissions yet: this person can sign in but can't use any admin section."
+                              : `Can: ${member.permissions.map(permissionLabel).join(", ")}.`}
+                          </p>
+                          <Button
+                            disabled={saving}
+                            onClick={() => {
+                              setEditing(member.id);
+                              setEditPermissions(member.permissions);
+                            }}
+                            variant="outline"
+                          >
+                            Edit permissions
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="border-t border-border pt-3 text-sm text-muted">
+                      Every permission, including staff, settings, reviews and refunds.
+                    </p>
+                  )}
+                </Card>
+              );
+            })}
           </div>
         )}
       </section>
@@ -395,30 +305,27 @@ export function RolesPage() {
       <section className="grid gap-4">
         <div>
           <h2 className="text-xl font-semibold text-foreground">Pending invitations</h2>
-          <p className="mt-1 text-sm text-muted">Unaccepted invitations expire after 24 hours.</p>
+          <p className="mt-1 text-sm text-muted">Invitations nobody has accepted yet. They expire after 24 hours.</p>
         </div>
         {loading ? (
           <Card><p aria-live="polite" className="text-sm text-muted">Loading invitations…</p></Card>
         ) : !overview?.invitations.length ? (
-          <EmptyState description="New invitations will appear here until accepted or expired." title="No pending invitations" />
+          <EmptyState description="New invitations appear here until they're accepted or expire." title="No pending invitations" />
         ) : (
           <div className="grid gap-3">
             {overview.invitations.map((invitation) => (
               <Card className="flex flex-wrap items-center justify-between gap-4" key={invitation.id}>
                 <div>
                   <p className="font-semibold text-foreground">{invitation.fullName}</p>
-                  <p className="text-sm text-muted">{invitation.email} · {invitation.role}</p>
-                  <p className="text-xs text-muted">Expires {expiryLabel(invitation.expiresAt)}</p>
+                  <p className="text-sm text-muted">{invitation.email} · {ROLE_LABEL[invitation.role]}</p>
+                  <p className="text-xs text-muted">Expires {dateLabel(invitation.expiresAt)}</p>
                 </div>
                 <Button
                   disabled={saving}
-                  onClick={() => void runStaffAction(
-                    () => revokeStaffInvitation(invitation.id),
-                    `Invitation for ${invitation.email} revoked.`,
-                  )}
+                  onClick={() => void run(() => revokeStaffInvitation(invitation.id), `Invitation for ${invitation.email} cancelled.`)}
                   variant="outline"
                 >
-                  Revoke invitation
+                  Cancel invitation
                 </Button>
               </Card>
             ))}

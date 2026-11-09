@@ -11,6 +11,8 @@ export type StaffAccount = {
   status: StaffStatus;
   role: StaffRole;
   createdAt: string;
+  /** What this person can do (a Super Admin has every permission). */
+  permissions: string[];
 };
 
 export type StaffInvitation = {
@@ -36,8 +38,10 @@ export type StaffRoleConfiguration = {
   permissions: Array<{
     code: string;
     description: string;
+    /** Super Admin only: can never be given to a sub admin. */
     adminOnly: boolean;
   }>;
+  presets: Array<{ id: string; label: string; description: string; permissions: string[] }>;
 };
 
 export type InvitationDelivery =
@@ -56,13 +60,38 @@ export async function fetchStaffRoleConfiguration(): Promise<StaffRoleConfigurat
   return api<StaffRoleConfiguration>("/admin/roles");
 }
 
-export async function updateManagerPermissions(
-  permissionCodes: string[],
-): Promise<void> {
-  await api<void>("/admin/roles/manager/permissions", {
-    method: "PATCH",
-    body: JSON.stringify({ permissionCodes }),
-  });
+/** Replaces one sub admin's permissions. */
+export async function updateStaffPermissions(staffId: string, permissionCodes: string[]): Promise<string[]> {
+  const { data } = await api<{ data: { permissions: string[] } }>(
+    `/admin/staff/${encodeURIComponent(staffId)}/permissions`,
+    { method: "PUT", body: JSON.stringify({ permissionCodes }) },
+  );
+  return data.permissions;
+}
+
+/** Plain-language names for permission codes. */
+export const PERMISSION_LABELS: Record<string, string> = {
+  "catalog.manage": "Products, photos and categories",
+  "inventory.read": "View stock",
+  "inventory.adjust": "Adjust stock",
+  "orders.read": "View orders",
+  "orders.decide": "Accept, reject or cancel orders",
+  "orders.fulfill": "Dispatch and mark orders delivered",
+  "orders.cod.collect": "Record cash collected (old cash-on-delivery orders)",
+  "customers.read": "View customers",
+  "delivery_zones.manage": "Delivery fees by state",
+  "payments.verify": "Check bank transfers",
+  "finance.read": "Finance page",
+  "settings.read": "View settings",
+  "settings.manage": "Change settings",
+  "staff.manage": "Staff and permissions",
+  "reviews.manage": "Moderate reviews",
+  "refunds.create": "Refund orders",
+  "refunds.approve": "Record bank refunds",
+};
+
+export function permissionLabel(code: string): string {
+  return PERMISSION_LABELS[code] ?? code;
 }
 
 export async function createStaffInvitation(input: {
@@ -70,6 +99,8 @@ export async function createStaffInvitation(input: {
   email: string;
   phone: string;
   role: StaffRole;
+  /** A sub admin's starting permissions. */
+  permissionCodes?: string[];
 }): Promise<{
   invitation: { id: string; email: string; role: StaffRole; expiresAt: string };
   delivery: InvitationDelivery;
