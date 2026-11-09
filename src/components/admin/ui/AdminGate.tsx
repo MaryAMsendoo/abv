@@ -73,6 +73,17 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // Coupons and promotions still run on demo data; they arrive in Phase 3.
+  if (pathname.startsWith("/admin/coupons") || pathname.startsWith("/admin/promotions")) {
+    return (
+      <AdminMessage
+        action={<ButtonLink href="/admin" variant="outline">Back to dashboard</ButtonLink>}
+        description="Coupons and promotions are coming in a later update. Until then, no discounts are offered on the store."
+        title="Coming soon"
+      />
+    );
+  }
+
   const required = requiredPermissions(pathname);
   if (
     required.length === 0 ||
@@ -98,6 +109,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     !pathname.startsWith("/admin/orders") &&
     !pathname.startsWith("/admin/payments") &&
     !pathname.startsWith("/admin/reports") &&
+    !pathname.startsWith("/admin/finance") &&
     !/^\/admin\/products\/[^/]+$/.test(pathname)
   ) {
     return (

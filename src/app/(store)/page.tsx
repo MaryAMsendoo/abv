@@ -7,7 +7,7 @@ import { PromotionSection } from "@/components/storefront/home/PromotionSection"
 import { ServiceHighlights } from "@/components/storefront/home/ServiceHighlights";
 import { NewArrivalsSection } from "@/components/storefront/home/NewArrivalsSection";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { fetchStoreProducts } from "@/services/storefrontApi";
+import { fetchStoreCategories, fetchStoreProducts, type PublicCategory } from "@/services/storefrontApi";
 import type { Product } from "@/types/product";
 
 export const dynamic = "force-dynamic";
@@ -51,6 +51,13 @@ export default async function StorefrontHomePage() {
     unavailable = true;
   }
   const hasProducts = allProducts.length > 0;
+  // Real, visible categories only (no made-up ones if the API is down).
+  let categories: PublicCategory[] = [];
+  try {
+    categories = await fetchStoreCategories();
+  } catch {
+    categories = [];
+  }
 
   const featuredProducts = allProducts.filter((p) => p.featured).slice(0, 8);
   const newProducts = allProducts.filter((p) => p.isNew).slice(0, 6);
@@ -61,13 +68,13 @@ export default async function StorefrontHomePage() {
   return (
     <main className="flex-1" id="main-content">
       <Container wide>
-        <HeroSection />
+        <HeroSection categories={categories} />
         {hasProducts ? (
           <ProductCollection
             eyebrow="Today's selection"
             id="featured-products"
             products={flashSales}
-            title="Flash sales"
+            title="Featured"
           />
         ) : (
           <section aria-label="Products" className="py-8 sm:py-10">
@@ -81,7 +88,7 @@ export default async function StorefrontHomePage() {
             />
           </section>
         )}
-        <CategoryBrowser />
+        <CategoryBrowser initial={categories} />
         {hasProducts && (
           <ProductCollection
             eyebrow="This month"

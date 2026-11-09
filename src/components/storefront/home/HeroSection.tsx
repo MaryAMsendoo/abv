@@ -1,10 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "@/components/shared/Icon";
-import { categories } from "@/data/categories";
 import { ButtonLink } from "@/components/ui/Button";
 
-export function HeroSection() {
+/** `categories` are the store's real, visible categories (from the page). */
+export function HeroSection({ categories }: { categories: { id: string; name: string; slug: string }[] }) {
   return (
     <section
       aria-label="Featured collections"
@@ -40,12 +40,12 @@ export function HeroSection() {
             Attractions by Vera
           </p>
           <h1 className="mt-4 max-w-sm text-3xl font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[2.75rem]">
-            Up to 10% off
+            Pieces chosen
             <br />
-            Voucher
+            with care
           </h1>
           <p className="mt-3 max-w-xs text-sm leading-6 text-white/75">
-            A little something to make your next find even more special.
+            Bags, shoes, eyewear and more, delivered across Nigeria.
           </p>
           <ButtonLink
             className="mt-6 min-h-10 px-5"
@@ -58,7 +58,7 @@ export function HeroSection() {
         <Link
           aria-label="Discover the designer duffle bag"
           className="absolute inset-y-0 right-0 hidden w-[54%] items-center justify-center overflow-hidden sm:flex"
-          href="/products/designer-duffle-bag"
+          href="/shop"
           prefetch={false}
         >
           <Image

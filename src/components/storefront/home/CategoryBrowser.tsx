@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "@/components/shared/Icon";
-import { categories as defaultCategories } from "@/data/categories";
 import { SectionHeading } from "@/components/storefront/home/SectionHeading";
 import { fetchStoreCategories, type PublicCategory } from "@/services/storefrontApi";
 
@@ -19,10 +18,9 @@ const CATEGORY_ICONS: Record<string, IconName> = {
 
 const DEFAULT_ICON: IconName = "layers";
 
-export function CategoryBrowser() {
-  const [categories, setCategories] = useState<PublicCategory[]>(
-    defaultCategories.map((c) => ({ ...c, description: "", isVisible: true })),
-  );
+export function CategoryBrowser({ initial = [] }: { initial?: PublicCategory[] }) {
+  // Starts from the categories the page already loaded; never shows made-up ones.
+  const [categories, setCategories] = useState<PublicCategory[]>(initial);
 
   useEffect(() => {
     fetchStoreCategories()
@@ -31,6 +29,8 @@ export function CategoryBrowser() {
       })
       .catch(() => {});
   }, []);
+
+  if (categories.length === 0) return null;
 
   return (
     <section aria-labelledby="category-heading" className="border-y border-border py-8 sm:py-10">

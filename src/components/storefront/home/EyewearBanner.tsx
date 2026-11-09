@@ -25,14 +25,14 @@ export function EyewearBanner() {
         <p className="mt-2 max-w-xs text-sm leading-6 text-white/70">
           Find a frame that brings your look together.
         </p>
-        <ButtonLink className="mt-5 min-h-10" href="/products/classic-sunglasses" variant="secondary">
+        <ButtonLink className="mt-5 min-h-10" href="/shop" variant="secondary">
           Discover
         </ButtonLink>
       </div>
       <Link
         aria-label="Discover classic sunglasses"
         className="absolute inset-y-0 right-0 flex w-[48%] items-center justify-center"
-        href="/products/classic-sunglasses"
+        href="/shop"
         prefetch={false}
       >
         <Image

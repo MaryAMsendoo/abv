@@ -7,7 +7,7 @@ export function PromotionSection() {
     <section aria-label="Featured collections" className="grid gap-3 sm:grid-cols-2">
       <Link
         className="group relative flex min-h-64 overflow-hidden bg-[#101010] sm:min-h-72"
-        href="/products/designer-duffle-bag"
+        href="/shop"
         prefetch={false}
       >
         <Image
@@ -35,7 +35,7 @@ export function PromotionSection() {
       <div className="grid gap-3">
         <Link
           className="group relative flex min-h-44 overflow-hidden bg-[#151515] sm:min-h-0"
-          href="/shop?category=women"
+          href="/shop"
           prefetch={false}
         >
           <Image
@@ -59,7 +59,7 @@ export function PromotionSection() {
 
         <Link
           className="group relative flex min-h-44 overflow-hidden bg-[#111820] sm:min-h-0"
-          href="/products/blue-running-shoe"
+          href="/shop"
           prefetch={false}
         >
           <Image

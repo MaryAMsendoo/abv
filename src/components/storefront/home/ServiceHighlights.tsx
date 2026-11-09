@@ -1,28 +1,28 @@
+"use client";
+
 import { Icon, type IconName } from "@/components/shared/Icon";
+import { usePublicSettings } from "@/lib/public-settings";
 
-const highlights: {
-  title: string;
-  description: string;
-  icon: IconName;
-}[] = [
-  {
-    title: "Free and fast delivery",
-    description: "Free delivery for orders over NGN 140,000",
-    icon: "package",
-  },
-  {
-    title: "24/7 customer service",
-    description: "Friendly customer support",
-    icon: "users",
-  },
-  {
-    title: "Money back guarantee",
-    description: "Returns within 30 days",
-    icon: "shield",
-  },
-];
-
+/** Promises the store actually keeps; the problem window follows Settings. */
 export function ServiceHighlights() {
+  const settings = usePublicSettings();
+  const highlights: { title: string; description: string; icon: IconName }[] = [
+    {
+      title: "Delivery across Nigeria",
+      description: "The delivery fee for your state is shown before you pay",
+      icon: "package",
+    },
+    {
+      title: "Secure payment",
+      description: "Pay with Paystack or by bank transfer",
+      icon: "shield",
+    },
+    {
+      title: "Help after delivery",
+      description: `Report a problem within ${settings.problem_report_days} days and our team will help`,
+      icon: "users",
+    },
+  ];
   return (
     <section aria-label="Shopping benefits" className="grid gap-8 py-10 sm:grid-cols-3 sm:gap-4 sm:py-12">
       {highlights.map((highlight) => (

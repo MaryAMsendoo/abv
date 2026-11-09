@@ -30,28 +30,15 @@ export function StorefrontFooter() {
               width={400}
             />
           </Link>
-          <h2 className="mt-5 text-lg font-semibold">Subscribe</h2>
-          <p className="mt-2 text-sm text-white/80">Get 10% off your first order</p>
-          <form action="#" className="mt-4 flex max-w-sm">
-            <label className="sr-only" htmlFor="newsletter-email">
-              Email address for newsletter
-            </label>
-            <input
-              autoComplete="email"
-              className="min-w-0 flex-1 rounded-l-md border border-white/70 bg-transparent px-3 py-2.5 text-sm text-white placeholder:text-white/50 focus:border-brand-gold"
-              id="newsletter-email"
-              name="email"
-              placeholder="Enter your email"
-              type="email"
-            />
-            <button
-              aria-label="Subscribe to newsletter"
-              className="rounded-r-md border border-l-0 border-white/70 px-4 text-brand-gold hover:bg-white/10"
-              type="submit"
-            >
-              <span aria-hidden="true">→</span>
-            </button>
-          </form>
+          <p className="mt-5 max-w-xs text-sm leading-6 text-white/80">
+            Fashion and accessories from Makurdi, delivered across Nigeria.
+          </p>
+          <Link
+            className="mt-4 inline-flex text-sm font-semibold text-brand-gold underline underline-offset-4 hover:text-white"
+            href="/register"
+          >
+            Create an account to track your orders
+          </Link>
         </div>
 
         <div>
