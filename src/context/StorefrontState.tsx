@@ -54,6 +54,11 @@ type StorefrontState = {
   clearCart: () => void;
   toggleWishlist: (productId: string) => void;
   removeFromWishlist: (productId: string) => void;
+  /**
+   * Keeps only these saved products on this device, dropping ones that no
+   * longer exist in the shop, so the heart count matches the wishlist page.
+   */
+  pruneWishlist: (keep: string[]) => void;
   addAddress: (details: AddressDetails) => CustomerAddress;
   updateAddress: (addressId: string, details: AddressDetails) => boolean;
   removeAddress: (addressId: string) => boolean;
@@ -415,6 +420,14 @@ export function StorefrontStateProvider({
     [backendWishlist],
   );
 
+  const pruneWishlist = useCallback((keep: string[]) => {
+    const allowed = new Set(keep);
+    setWishlistIds((current) => {
+      const next = current.filter((id) => allowed.has(id));
+      return next.length === current.length ? current : next;
+    });
+  }, []);
+
   // ─── Addresses ────────────────────────────────────────────────────────────
   const addAddress = useCallback(
     (details: AddressDetails) => {
@@ -510,6 +523,7 @@ export function StorefrontStateProvider({
       clearCart,
       toggleWishlist,
       removeFromWishlist,
+      pruneWishlist,
       addAddress,
       updateAddress,
       removeAddress,
@@ -518,6 +532,7 @@ export function StorefrontStateProvider({
     [
       addToCart,
       addAddress,
+      pruneWishlist,
       addresses,
       backendCart,
       backendWishlist,

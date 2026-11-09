@@ -32,6 +32,18 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** Set once anyone signs in on this device; see hasHadAccount(). */
+const HAS_ACCOUNT_KEY = "abv-has-account";
+
+/** True if someone has signed in or registered on this device before. */
+export function hasHadAccount(): boolean {
+  try {
+    return window.localStorage.getItem(HAS_ACCOUNT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,6 +54,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => setAccount(null)) // 401 just means "not signed in"
       .finally(() => setLoading(false));
   }, []);
+
+  // Remember that this device has had an account, so first-visit prompts
+  // ("Create an account") stay hidden even after signing out.
+  useEffect(() => {
+    if (!account) return;
+    try {
+      window.localStorage.setItem(HAS_ACCOUNT_KEY, "1");
+    } catch {
+      // Private mode or storage blocked: the prompt may show again; harmless.
+    }
+  }, [account]);
 
   const logout = useCallback(async () => {
     try {

@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Container } from "@/components/ui/Container";
 import { FooterContact } from "@/components/storefront/layout/FooterContact";
+import { FooterAccountPrompt } from "@/components/storefront/layout/FooterAccountPrompt";
 
 const accountLinks = [
   { href: "/account", label: "My Account" },
@@ -33,12 +34,7 @@ export function StorefrontFooter() {
           <p className="mt-5 max-w-xs text-sm leading-6 text-white/80">
             Fashion and accessories from Makurdi, delivered across Nigeria.
           </p>
-          <Link
-            className="mt-4 inline-flex text-sm font-semibold text-brand-gold underline underline-offset-4 hover:text-white"
-            href="/register"
-          >
-            Create an account to track your orders
-          </Link>
+          <FooterAccountPrompt />
         </div>
 
         <div>

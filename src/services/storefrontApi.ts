@@ -137,6 +137,8 @@ export async function fetchStoreProducts(params?: {
   /** Whole naira. */
   maxPrice?: number;
   inStock?: boolean;
+  /** Only these products (up to 50), e.g. a saved wishlist. */
+  ids?: string[];
   limit?: number;
   cursor?: string;
 }): Promise<{ products: PublicProductSummary[]; nextCursor: string | null }> {
@@ -146,6 +148,7 @@ export async function fetchStoreProducts(params?: {
   if (params?.minPrice !== undefined) query.set("minPriceKobo", String(params.minPrice * 100));
   if (params?.maxPrice !== undefined) query.set("maxPriceKobo", String(params.maxPrice * 100));
   if (params?.inStock) query.set("inStock", "true");
+  if (params?.ids?.length) query.set("ids", params.ids.slice(0, 50).join(","));
   if (params?.sort) query.set("sort", params.sort);
   if (params?.limit) query.set("limit", String(params.limit));
   if (params?.cursor) query.set("cursor", params.cursor);
