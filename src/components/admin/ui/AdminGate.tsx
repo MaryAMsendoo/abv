@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ButtonLink } from "@/components/ui/Button";
 import { useAuth } from "@/context/auth-context";
@@ -96,33 +95,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (
-    pathname !== "/admin" &&
-    !pathname.startsWith("/admin/products") &&
-    !pathname.startsWith("/admin/categories") &&
-    !pathname.startsWith("/admin/settings") &&
-    !pathname.startsWith("/admin/customers") &&
-    !pathname.startsWith("/admin/reviews") &&
-    !pathname.startsWith("/admin/roles") &&
-    !pathname.startsWith("/admin/inventory") &&
-    !pathname.startsWith("/admin/orders") &&
-    !pathname.startsWith("/admin/payments") &&
-    !pathname.startsWith("/admin/reports") &&
-    !pathname.startsWith("/admin/finance") &&
-    !/^\/admin\/products\/[^/]+$/.test(pathname)
-  ) {
-    return (
-      <AdminMessage
-        description="Demo data is disabled. This section will become available when its production API integration is complete."
-        title="Production data is not connected yet"
-        action={
-          <Link className="text-sm font-semibold text-brand-copper underline" href="/admin/settings">
-            Manage live delivery rates
-          </Link>
-        }
-      />
-    );
-  }
-
+  // Every section listed in requiredPermissions runs on live data; a path
+  // not listed there is refused above, so no separate "live" list is needed.
   return <>{children}</>;
 }
