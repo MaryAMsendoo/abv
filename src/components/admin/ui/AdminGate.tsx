@@ -30,6 +30,7 @@ function requiredPermissions(pathname: string): string[] {
   if (pathname.startsWith("/admin/reports")) return ["orders.read"];
   if (pathname.startsWith("/admin/finance")) return ["finance.read"];
   if (pathname.startsWith("/admin/coupons")) return ["coupons.manage"];
+  if (pathname.startsWith("/admin/promotions")) return ["promotions.manage"];
   return [];
 }
 
@@ -70,17 +71,6 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
         action={<ButtonLink href="/login">Sign in</ButtonLink>}
         description="Sign in with an authorized staff account to access store administration."
         title="Staff sign-in required"
-      />
-    );
-  }
-
-  // Promotions still run on demo data until Phase 3.2 finishes them.
-  if (pathname.startsWith("/admin/promotions")) {
-    return (
-      <AdminMessage
-        action={<ButtonLink href="/admin" variant="outline">Back to dashboard</ButtonLink>}
-        description="Homepage promotions are coming in the next update."
-        title="Coming soon"
       />
     );
   }

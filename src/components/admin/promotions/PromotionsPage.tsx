@@ -1,238 +1,353 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Image from "next/image";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Input, Select } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
-import { Select } from "@/components/ui/Input";
-import { DataTable } from "@/components/admin/ui/DataTable";
-import { DataNotice } from "@/components/admin/ui/DataNotice";
-import { FilterBar } from "@/components/admin/ui/FilterBar";
-import { Pagination, paginate } from "@/components/admin/ui/Pagination";
-import { useAdminState } from "@/context/AdminState";
-import { formatDate } from "@/data/admin/format";
-import type { AdminPromotionRecord } from "@/data/admin/types";
+import { formatDateTime } from "@/data/admin/format";
+import { listRealCategories, listRealProducts, type RealAdminProduct, type RealCategory } from "@/services/catalogApi";
+import { fetchCoupons, type StaffCoupon } from "@/services/couponsApi";
+import {
+  createPromotion,
+  deletePromotion,
+  fetchPromotions,
+  updatePromotion,
+  uploadPromotionImage,
+  type Placement,
+  type PromotionInput,
+  type StaffPromotion,
+} from "@/services/promotionsApi";
 
-const PAGE_SIZE = 6;
-const ALL = "all";
-
-const CHANNEL_LABEL: Record<AdminPromotionRecord["channel"], string> = {
-  banner: "Banner",
-  "product-badge": "Product badge",
-  newsletter: "Newsletter",
+const PLACEMENT_LABEL: Record<Placement, string> = {
+  wide: "Full-width banner",
+  tile: "Promotion tile",
 };
 
-const UNDEFINED_RULES = [
-  "Discount stacking — no rule decides whether two campaigns combine.",
-  "Scheduling semantics — the dates below are stored labels; nothing starts or stops a campaign.",
-  "Eligibility — no rule says which customer, product, or basket a promotion applies to.",
-  "Storefront application — no banner, badge, or newsletter reads these records when it renders.",
-];
+type LinkKind = "shop" | "category" | "product";
 
-export function PromotionsPage() {
-  const { promotions, togglePromotionActive } = useAdminState();
-  const [term, setTerm] = useState("");
-  const [channel, setChannel] = useState<string>(ALL);
-  const [status, setStatus] = useState<string>(ALL);
-  const [page, setPage] = useState(1);
+function parseLink(path: string): { kind: LinkKind; target: string } {
+  if (path.startsWith("/categories/")) return { kind: "category", target: path.slice("/categories/".length) };
+  if (path.startsWith("/products/")) return { kind: "product", target: path.slice("/products/".length) };
+  return { kind: "shop", target: "" };
+}
 
-  const filtered = useMemo(() => {
-    const needle = term.trim().toLowerCase();
+function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
 
-    return promotions.filter((promotion) => {
-      if (channel !== ALL && promotion.channel !== channel) return false;
-      if (status !== ALL && String(promotion.active) !== status) return false;
-      if (!needle) return true;
+type EditorProps = {
+  existing: StaffPromotion | null;
+  categories: RealCategory[];
+  products: RealAdminProduct[];
+  coupons: StaffCoupon[];
+  busy: boolean;
+  error: string;
+  onSave: (input: PromotionInput) => void;
+  onCancel: () => void;
+};
 
-      return (
-        promotion.title.toLowerCase().includes(needle) ||
-        promotion.note.toLowerCase().includes(needle) ||
-        (promotion.couponCode?.toLowerCase().includes(needle) ?? false)
-      );
-    });
-  }, [channel, promotions, status, term]);
+function PromotionEditor({ existing, categories, products, coupons, busy, error, onSave, onCancel }: EditorProps) {
+  const link = parseLink(existing?.linkPath ?? "/shop");
+  const [placement, setPlacement] = useState<Placement>(existing?.placement ?? "tile");
+  const [title, setTitle] = useState(existing?.title ?? "");
+  const [subtitle, setSubtitle] = useState(existing?.subtitle ?? "");
+  const [eyebrow, setEyebrow] = useState(existing?.eyebrow ?? "");
+  const [buttonLabel, setButtonLabel] = useState(existing?.buttonLabel ?? "Shop now");
+  const [linkKind, setLinkKind] = useState<LinkKind>(link.kind);
+  const [categorySlug, setCategorySlug] = useState(link.kind === "category" ? link.target : "");
+  const [productSlug, setProductSlug] = useState(link.kind === "product" ? link.target : "");
+  const [image, setImage] = useState<{ id: string; url: string } | null>(
+    existing ? { id: existing.imageMediaId, url: existing.imageUrl } : null,
+  );
+  const [uploading, setUploading] = useState(false);
+  const [couponId, setCouponId] = useState(existing?.couponId ?? "");
+  const [startsAt, setStartsAt] = useState(toLocalInput(existing?.startsAt ?? null));
+  const [endsAt, setEndsAt] = useState(toLocalInput(existing?.endsAt ?? null));
+  const [isActive, setIsActive] = useState(existing?.isActive ?? true);
+  const [sortOrder, setSortOrder] = useState(String(existing?.sortOrder ?? 0));
+  const [formError, setFormError] = useState("");
 
-  const visible = paginate(filtered, page, PAGE_SIZE);
-
-  function resetPage() {
-    setPage(1);
+  async function pickImage(file: File | undefined) {
+    if (!file) return;
+    setUploading(true);
+    setFormError("");
+    try {
+      setImage(await uploadPromotionImage(file));
+    } catch (uploadError) {
+      setFormError(uploadError instanceof Error ? uploadError.message : "The photo didn't upload. Try again.");
+    } finally {
+      setUploading(false);
+    }
   }
 
-  function resetFilters() {
-    setTerm("");
-    setChannel(ALL);
-    setStatus(ALL);
-    resetPage();
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    setFormError("");
+    if (!image) {
+      setFormError("Upload a photo first.");
+      return;
+    }
+    const linkPath =
+      linkKind === "category" ? `/categories/${categorySlug}` : linkKind === "product" ? `/products/${productSlug}` : "/shop";
+    if ((linkKind === "category" && !categorySlug) || (linkKind === "product" && !productSlug)) {
+      setFormError("Choose where the promotion leads.");
+      return;
+    }
+    onSave({
+      placement,
+      title: title.trim(),
+      subtitle: subtitle.trim(),
+      eyebrow: eyebrow.trim(),
+      buttonLabel: buttonLabel.trim() || "Shop now",
+      linkPath,
+      imageMediaId: image.id,
+      couponId: couponId || null,
+      startsAt: startsAt ? new Date(startsAt).toISOString() : null,
+      endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+      isActive,
+      sortOrder: Math.max(0, Number(sortOrder) || 0),
+    });
+  }
+
+  const shown = formError || error;
+
+  return (
+    <Card>
+      <form className="grid gap-6" onSubmit={submit}>
+        <div>
+          <h2 className="text-lg font-semibold text-foreground">{existing ? "Edit promotion" : "New promotion"}</h2>
+          <p className="mt-1 text-sm text-muted">
+            The full-width banner shows the first live banner; tiles show up to three. Use a landscape photo at least
+            1600 pixels wide, with the subject on the right so the words on the left stay readable.
+          </p>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_16rem]">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Select id="promotion-placement" label="Where on the homepage" onChange={(event) => setPlacement(event.target.value as Placement)} value={placement}>
+              <option value="tile">{PLACEMENT_LABEL.tile}</option>
+              <option value="wide">{PLACEMENT_LABEL.wide}</option>
+            </Select>
+            <Input id="promotion-eyebrow" label="Small label above (optional)" maxLength={30} onChange={(event) => setEyebrow(event.target.value)} placeholder="e.g. New season" value={eyebrow} />
+            <Input id="promotion-title" label="Title" maxLength={60} onChange={(event) => setTitle(event.target.value)} required value={title} />
+            <Input id="promotion-button" label="Button text" maxLength={24} onChange={(event) => setButtonLabel(event.target.value)} value={buttonLabel} />
+            <div className="sm:col-span-2">
+              <Input id="promotion-subtitle" label="One line under the title (optional)" maxLength={160} onChange={(event) => setSubtitle(event.target.value)} value={subtitle} />
+            </div>
+          </div>
+          <div className="grid content-start gap-2">
+            <span className="text-sm font-medium text-foreground">Photo</span>
+            <div className="relative aspect-[16/9] overflow-hidden rounded-md border border-border bg-surface">
+              {image ? (
+                <Image alt="Promotion photo" className="object-cover" fill sizes="16rem" src={image.url} unoptimized />
+              ) : (
+                <span className="grid h-full place-items-center text-xs text-muted">No photo yet</span>
+              )}
+            </div>
+            <label className="inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md border border-border px-3 text-sm font-semibold text-foreground hover:border-brand-copper">
+              {uploading ? "Uploading…" : image ? "Replace photo" : "Upload photo"}
+              <input
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                disabled={uploading}
+                id="promotion-photo"
+                onChange={(event) => void pickImage(event.target.files?.[0])}
+                type="file"
+              />
+            </label>
+          </div>
+        </div>
+
+        <fieldset className="grid gap-4 sm:grid-cols-3">
+          <legend className="mb-2 text-sm font-semibold text-foreground">Leads to</legend>
+          <Select id="promotion-link-kind" label="Page" onChange={(event) => setLinkKind(event.target.value as LinkKind)} value={linkKind}>
+            <option value="shop">The whole shop</option>
+            <option value="category">A category</option>
+            <option value="product">A product</option>
+          </Select>
+          {linkKind === "category" && (
+            <Select id="promotion-category" label="Category" onChange={(event) => setCategorySlug(event.target.value)} value={categorySlug}>
+              <option value="">Choose a category</option>
+              {categories.filter((category) => category.slug).map((category) => (
+                <option key={category.id} value={category.slug}>
+                  {category.name}
+                </option>
+              ))}
+            </Select>
+          )}
+          {linkKind === "product" && (
+            <Select id="promotion-product" label="Product" onChange={(event) => setProductSlug(event.target.value)} value={productSlug}>
+              <option value="">Choose a product</option>
+              {products
+                .filter((product) => product.publicationState === "published")
+                .map((product) => (
+                  <option key={product.id} value={product.slug}>
+                    {product.name}
+                  </option>
+                ))}
+            </Select>
+          )}
+          <Select id="promotion-coupon" label="Mention a coupon (optional)" onChange={(event) => setCouponId(event.target.value)} value={couponId}>
+            <option value="">No coupon</option>
+            {coupons.map((coupon) => (
+              <option key={coupon.id} value={coupon.id}>
+                {coupon.code}
+              </option>
+            ))}
+          </Select>
+        </fieldset>
+
+        <fieldset className="grid gap-4 sm:grid-cols-3">
+          <legend className="mb-2 text-sm font-semibold text-foreground">When</legend>
+          <Input id="promotion-starts" label="Starts (empty: now)" onChange={(event) => setStartsAt(event.target.value)} type="datetime-local" value={startsAt} />
+          <Input id="promotion-ends" label="Ends (empty: no end)" onChange={(event) => setEndsAt(event.target.value)} type="datetime-local" value={endsAt} />
+          <Input id="promotion-order" inputMode="numeric" label="Order (lower shows first)" onChange={(event) => setSortOrder(event.target.value)} value={sortOrder} />
+          <label className="inline-flex min-h-11 items-center gap-2 text-sm text-foreground sm:col-span-3">
+            <input checked={isActive} id="promotion-active" onChange={(event) => setIsActive(event.target.checked)} type="checkbox" />
+            Show on the homepage
+          </label>
+        </fieldset>
+
+        {shown && <p className="text-sm text-danger" role="alert">{shown}</p>}
+        <div className="flex flex-wrap gap-3">
+          <Button disabled={busy || uploading || !title.trim()} type="submit">
+            {busy ? "Saving…" : existing ? "Save changes" : "Create promotion"}
+          </Button>
+          <Button onClick={onCancel} type="button" variant="outline">
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+export function PromotionsPage() {
+  const [promotions, setPromotions] = useState<StaffPromotion[] | null>(null);
+  const [categories, setCategories] = useState<RealCategory[]>([]);
+  const [products, setProducts] = useState<RealAdminProduct[]>([]);
+  const [coupons, setCoupons] = useState<StaffCoupon[]>([]);
+  const [editing, setEditing] = useState<StaffPromotion | "new" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [loadError, setLoadError] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      setPromotions(await fetchPromotions());
+    } catch (fetchError) {
+      setLoadError(fetchError instanceof Error ? fetchError.message : "Could not load promotions.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    listRealCategories().then(setCategories).catch(() => setCategories([]));
+    listRealProducts().then(setProducts).catch(() => setProducts([]));
+    // Only staff who can manage coupons can list them; others just don't get the option.
+    fetchCoupons().then(setCoupons).catch(() => setCoupons([]));
+  }, [load]);
+
+  async function run(action: () => Promise<void>, message: string) {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await action();
+      setNotice(message);
+      setEditing(null);
+      await load();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "That didn't work. Try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
+    <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-6">
       <PageHeading
+        action={editing === null ? <Button onClick={() => setEditing("new")}>New promotion</Button> : undefined}
+        description="Banners and tiles on the homepage. When none is live, the homepage simply leaves the space out."
         eyebrow="Marketing"
         title="Promotions"
-        description="List the locally stored promotion records, see which coupon code each one references, and pause or resume a record. Nothing here defines how a campaign is delivered."
       />
 
-      <DataNotice>
-        Promotion records live in this admin session only. Toggling one changes no storefront
-        banner, product badge, or newsletter creative, and it changes no checkout pricing.
-      </DataNotice>
+      {notice && <p className="rounded-md border border-success/30 bg-success/5 p-3 text-sm text-foreground" role="status">{notice}</p>}
 
-      <FilterBar
-        onSearchChange={(value) => {
-          setTerm(value);
-          resetPage();
-        }}
-        resultLabel={`${filtered.length} of ${promotions.length} promotion records match`}
-        searchId="promotion-search"
-        searchLabel="Search promotions"
-        searchPlaceholder="Title, coupon code, or note"
-        searchValue={term}
-      >
-        <Select
-          id="channel-filter"
-          label="Channel"
-          onChange={(event) => {
-            setChannel(event.target.value);
-            resetPage();
+      {editing !== null && (
+        <PromotionEditor
+          busy={busy}
+          categories={categories}
+          coupons={coupons}
+          error={error}
+          existing={editing === "new" ? null : editing}
+          key={editing === "new" ? "new" : editing.id}
+          onCancel={() => setEditing(null)}
+          onSave={(input) => {
+            const current = editing;
+            void run(
+              () => (current !== "new" && current ? updatePromotion(current.id, input) : createPromotion(input)),
+              current !== "new" && current ? "Promotion saved." : "Promotion created.",
+            );
           }}
-          value={channel}
-        >
-          <option value={ALL}>All channels</option>
-          <option value="banner">Banner</option>
-          <option value="product-badge">Product badge</option>
-          <option value="newsletter">Newsletter</option>
-        </Select>
-        <Select
-          id="status-filter"
-          label="Record status"
-          onChange={(event) => {
-            setStatus(event.target.value);
-            resetPage();
-          }}
-          value={status}
-        >
-          <option value={ALL}>Any status</option>
-          <option value="true">Active</option>
-          <option value="false">Paused</option>
-        </Select>
-      </FilterBar>
+          products={products}
+        />
+      )}
 
-      <DataTable
-        caption="Promotion records held in the admin session"
-        columns={[
-          {
-            id: "title",
-            header: "Promotion",
-            render: (promotion) => (
-              <div className="min-w-0">
-                <p className="font-semibold text-foreground">{promotion.title}</p>
-                <p className="text-xs text-muted">{promotion.id}</p>
+      {loadError ? (
+        <EmptyState description={loadError} title="Promotions didn't load" />
+      ) : !promotions ? (
+        <p className="text-sm text-muted" role="status">Loading promotions…</p>
+      ) : promotions.length === 0 ? (
+        <EmptyState description="Add a banner or tile with a photo and a link to the shop, a category or a product." title="No promotions yet" />
+      ) : (
+        <ul className="grid gap-4 md:grid-cols-2">
+          {promotions.map((promotion) => (
+            <li className="overflow-hidden rounded-lg border border-border bg-white" key={promotion.id}>
+              <div className="relative aspect-[16/7] bg-surface">
+                <Image alt="" className="object-cover" fill sizes="(max-width: 767px) 100vw, 50vw" src={promotion.imageUrl} unoptimized />
               </div>
-            ),
-          },
-          {
-            id: "channel",
-            header: "Channel",
-            render: (promotion) => (
-              <Badge tone="brand">{CHANNEL_LABEL[promotion.channel]}</Badge>
-            ),
-          },
-          {
-            id: "coupon",
-            header: "Coupon code",
-            render: (promotion) =>
-              promotion.couponCode ? (
-                <Badge tone="neutral">{promotion.couponCode}</Badge>
-              ) : (
-                <span className="text-muted">None linked</span>
-              ),
-          },
-          {
-            id: "window",
-            header: "Window",
-            render: (promotion) => (
-              <span className="whitespace-nowrap text-foreground">
-                {formatDate(promotion.startsAt)} &ndash; {formatDate(promotion.endsAt)}
-              </span>
-            ),
-          },
-          {
-            id: "status",
-            header: "Status",
-            render: (promotion) => (
-              <Badge tone={promotion.active ? "success" : "neutral"}>
-                {promotion.active ? "Active" : "Paused"}
-              </Badge>
-            ),
-          },
-          {
-            id: "note",
-            header: "What the record says",
-            cellClass: "max-w-[24rem] text-muted",
-            render: (promotion) => promotion.note,
-          },
-          {
-            id: "actions",
-            header: "Actions",
-            headerClass: "text-right",
-            cellClass: "text-right",
-            render: (promotion) => (
-              <button
-                className="min-h-9 rounded-md border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface"
-                onClick={() => togglePromotionActive(promotion.id)}
-                type="button"
-              >
-                {promotion.active ? "Pause record" : "Set active"}
-              </button>
-            ),
-          },
-        ]}
-        emptyState={
-          <EmptyState
-            description="Clear the search term or choose another channel to see the rest of the records."
-            title="No promotion records match those filters"
-            action={
-              <Button onClick={resetFilters} variant="outline">
-                Reset filters
-              </Button>
-            }
-          />
-        }
-        rowKey={(promotion) => promotion.id}
-        rows={visible}
-      />
-
-      <Pagination
-        label="promotion records"
-        onPageChange={setPage}
-        page={page}
-        pageSize={PAGE_SIZE}
-        total={filtered.length}
-      />
-
-      <Card>
-        <h2 className="text-lg font-semibold text-foreground">
-          Rules this view deliberately does not assume
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-muted">
-          Promotion campaigns appear in the project documentation and in the admin navigation, but
-          their business rules were never agreed. Until they are, each record is a titled note with
-          a channel, an optional coupon code, a date window, and an active flag. The open questions:
-        </p>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-          {UNDEFINED_RULES.map((rule) => (
-            <li
-              className="rounded-md border border-border bg-surface-subtle px-4 py-3 text-sm leading-6 text-muted"
-              key={rule}
-            >
-              {rule}
+              <div className="grid gap-2 p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tone={promotion.live ? "success" : "neutral"}>{promotion.live ? "Live" : promotion.isActive ? "Not in its dates" : "Off"}</Badge>
+                  <span className="text-xs text-muted">{PLACEMENT_LABEL[promotion.placement]} · order {promotion.sortOrder}</span>
+                </div>
+                <p className="font-semibold text-foreground">{promotion.title}</p>
+                <p className="text-xs text-muted">
+                  Leads to {promotion.linkPath}
+                  {promotion.couponCode ? ` · mentions ${promotion.couponCode}` : ""}
+                  {promotion.endsAt ? ` · ends ${formatDateTime(promotion.endsAt)}` : ""}
+                </p>
+                <div className="mt-1 flex gap-2">
+                  <Button disabled={busy} onClick={() => setEditing(promotion)} variant="outline">
+                    Edit
+                  </Button>
+                  <Button
+                    disabled={busy}
+                    onClick={() => {
+                      if (window.confirm(`Delete "${promotion.title}"?`)) {
+                        void run(() => deletePromotion(promotion.id), "Promotion deleted.");
+                      }
+                    }}
+                    variant="outline"
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </div>
             </li>
           ))}
         </ul>
-      </Card>
+      )}
+      {error && editing === null && <p className="text-sm text-danger" role="alert">{error}</p>}
     </div>
   );
 }

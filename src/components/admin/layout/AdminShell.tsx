@@ -44,6 +44,7 @@ const navigationGroups: AdminNavigationGroup[] = [
     items: [
       { href: "/admin/reviews", label: "Reviews", icon: "star", permission: "reviews.manage" },
       { href: "/admin/coupons", label: "Coupons", icon: "star", permission: "coupons.manage" },
+      { href: "/admin/promotions", label: "Promotions", icon: "layers", permission: "promotions.manage" },
     ],
   },
   {

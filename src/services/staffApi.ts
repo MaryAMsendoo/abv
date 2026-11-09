@@ -89,6 +89,7 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "refunds.create": "Refund orders",
   "refunds.approve": "Record bank refunds",
   "coupons.manage": "Coupon codes",
+  "promotions.manage": "Homepage promotions",
 };
 
 export function permissionLabel(code: string): string {

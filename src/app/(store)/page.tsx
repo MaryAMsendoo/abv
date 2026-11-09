@@ -1,9 +1,10 @@
 import { Container } from "@/components/ui/Container";
 import { CategoryBrowser } from "@/components/storefront/home/CategoryBrowser";
-import { EyewearBanner } from "@/components/storefront/home/EyewearBanner";
 import { HeroSection } from "@/components/storefront/home/HeroSection";
 import { ProductCollection } from "@/components/storefront/home/ProductCollection";
 import { PromotionSection } from "@/components/storefront/home/PromotionSection";
+import { WideBanner } from "@/components/storefront/home/WideBanner";
+import { fetchLivePromotions } from "@/services/promotionsApi";
 import { ServiceHighlights } from "@/components/storefront/home/ServiceHighlights";
 import { NewArrivalsSection } from "@/components/storefront/home/NewArrivalsSection";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -22,14 +23,18 @@ export const dynamic = "force-dynamic";
 /**
  * Every section shows real catalogue data and hides itself when empty:
  * Featured and New arrivals follow the flags staff set on each product,
- * Best sellers count real paid orders from the last 90 days.
+ * Best sellers count real paid orders from the last 90 days. The banner and
+ * tiles come from Admin → Promotions.
  */
 export default async function StorefrontHomePage() {
-  const [latestResult, highlightsResult, categoriesResult] = await Promise.allSettled([
+  const [latestResult, highlightsResult, categoriesResult, promotionsResult] = await Promise.allSettled([
     fetchStoreProducts({ limit: 12, sort: "newest" }),
     fetchProductHighlights(),
     fetchStoreCategories(),
+    fetchLivePromotions(),
   ]);
+  const promotions =
+    promotionsResult.status === "fulfilled" ? promotionsResult.value : { wide: null, tiles: [] };
 
   const unavailable = latestResult.status === "rejected";
   const latest: Product[] = latestResult.status === "fulfilled" ? latestResult.value.products.map(toProductCard) : [];
@@ -70,11 +75,11 @@ export default async function StorefrontHomePage() {
             title="Best sellers"
           />
         )}
-        <EyewearBanner />
+        <WideBanner promotion={promotions.wide} />
         {hasProducts && (
           <ProductCollection eyebrow="Just added" id="our-products" products={latest} title="Latest products" />
         )}
-        <PromotionSection />
+        <PromotionSection tiles={promotions.tiles} />
         <NewArrivalsSection products={newArrivals.slice(0, 6)} />
         <ServiceHighlights />
       </Container>
