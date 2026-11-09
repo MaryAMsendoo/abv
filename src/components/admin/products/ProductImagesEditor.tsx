@@ -28,23 +28,41 @@ export type ProductImageDraft = {
   previewUrl?: string;
   error?: string;
   fileName?: string;
+  /** The option value this photo shows, e.g. { group: "Colour", value: "Red" }. */
+  option?: PhotoOption | null;
 };
 
-export function draftsFromImages(images: { url: string; altText: string }[]): ProductImageDraft[] {
+export type PhotoOption = { group: string; value: string };
+
+/** The options a photo can be linked to, e.g. [{ group: "Colour", values: ["Red", "Black"] }]. */
+export type PhotoOptionChoices = { group: string; values: string[] }[];
+
+export function draftsFromImages(
+  images: { url: string; altText: string; option?: PhotoOption | null }[],
+): ProductImageDraft[] {
   return images.map((image, index) => ({
     id: `saved-${index}-${image.url}`,
     url: image.url,
     altText: image.altText,
     status: "ready",
+    option: image.option ?? null,
   }));
 }
 
-/** The photos ready to save, in order. */
-export function readyImages(drafts: ProductImageDraft[]) {
+/** The photos ready to save, in order, each with the option it shows (if any). */
+export function readyImages(drafts: ProductImageDraft[], choices?: PhotoOptionChoices) {
+  const valid = (option: PhotoOption | null | undefined) =>
+    !!option && (!choices || choices.some((choice) => choice.group === option.group && choice.values.includes(option.value)));
   return drafts
     .filter((draft) => draft.status === "ready" && draft.url)
-    .map((draft) => ({ url: draft.url, altText: draft.altText.trim() }));
+    .map((draft) => ({
+      url: draft.url,
+      altText: draft.altText.trim(),
+      option: valid(draft.option) ? draft.option! : null,
+    }));
 }
+
+const OPTION_SEPARATOR = "\u0000";
 
 let localCounter = 0;
 function localId() {
@@ -66,6 +84,8 @@ type Props = {
   /** Used as the description when a photo has none. */
   productName: string;
   disabled?: boolean;
+  /** When given, each photo can be linked to one option value (like a colour). */
+  optionChoices?: PhotoOptionChoices;
 };
 
 /**
@@ -74,7 +94,7 @@ type Props = {
  * photo, describe each one, and remove photos. Works before the product is
  * saved; nothing is stored on the product until the form is saved.
  */
-export function ProductImagesEditor({ images, setImages, productName, disabled = false }: Props) {
+export function ProductImagesEditor({ images, setImages, productName, disabled = false, optionChoices = [] }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState("");
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -159,6 +179,14 @@ export function ProductImagesEditor({ images, setImages, productName, disabled =
   function setAlt(id: string, altText: string) {
     setImages((current) => current.map((item) => (item.id === id ? { ...item, altText } : item)));
   }
+
+  function setOption(id: string, encoded: string) {
+    const [group, value] = encoded.split(OPTION_SEPARATOR);
+    const option = group && value ? { group, value } : null;
+    setImages((current) => current.map((item) => (item.id === id ? { ...item, option } : item)));
+  }
+
+  const hasChoices = optionChoices.some((choice) => choice.values.length > 0);
 
   // Dropping files on the area adds them; dragging a tile reorders.
   function onAreaDragOver(event: DragEvent) {
@@ -320,6 +348,32 @@ export function ProductImagesEditor({ images, setImages, productName, disabled =
                     Remove
                   </button>
                 </div>
+
+                {hasChoices && image.status === "ready" && (
+                  <div className="border-t border-border p-2">
+                    <label className="text-xs font-medium text-foreground" htmlFor={`photo-option-${image.id}`}>
+                      Shows
+                    </label>
+                    <select
+                      className="mt-1 w-full rounded-md border border-border bg-white px-2 py-1.5 text-sm"
+                      disabled={disabled}
+                      id={`photo-option-${image.id}`}
+                      onChange={(event) => setOption(image.id, event.target.value)}
+                      value={image.option ? `${image.option.group}${OPTION_SEPARATOR}${image.option.value}` : ""}
+                    >
+                      <option value="">Every option</option>
+                      {optionChoices.map((choice) => (
+                        <optgroup key={choice.group} label={choice.group}>
+                          {choice.values.map((value) => (
+                            <option key={value} value={`${choice.group}${OPTION_SEPARATOR}${value}`}>
+                              {choice.group}: {value}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {openAlt === image.id && (
                   <div className="border-t border-border p-2">

@@ -10,6 +10,7 @@ import { DataNotice } from "@/components/admin/ui/DataNotice";
 import {
   emptyProductForm,
   parseVariantGroups,
+  photoOptionChoices,
   ProductForm,
   validateProductForm,
   type ProductFormErrors,
@@ -92,8 +93,9 @@ export function ProductCreatePage() {
         description: values.description,
         categoryId: values.categoryId,
         price: values.price,
-        images: readyImages(images),
+        images: readyImages(images, photoOptionChoices(values)),
         groups: parseVariantGroups(values),
+        variantPrices: values.variantPrices,
         onHand: values.onHand,
         reorderPoint: values.reorderPoint,
         publicationState,

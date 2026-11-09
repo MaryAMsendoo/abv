@@ -47,6 +47,8 @@ export type AdminProductDetail = {
     altText: string;
     displayOrder: number;
     isPrimary: boolean;
+    /** The option value this photo shows (e.g. Colour: Red), if any. */
+    option?: { group: string; value: string } | null;
   }>;
   optionGroups: Array<{
     id: string;
@@ -164,8 +166,10 @@ export type CreateProductInput = {
   categoryId: string;
   price: string; // naira, as typed in the form
   /** Uploaded photos in display order; the first is the main photo. */
-  images: { url: string; altText: string }[];
+  images: { url: string; altText: string; option?: { group: string; value: string } | null }[];
   groups: { name: string; options: string[] }[];
+  /** Naira price for some variants, keyed by variantLabel(); others use the main price. */
+  variantPrices?: Record<string, string>;
   onHand: string;
   reorderPoint: string;
   publicationState: "draft" | "published";
@@ -180,6 +184,18 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 120);
   return slug || `product-${Date.now()}`;
+}
+
+/** "S / Red" for { Size: "S", Colour: "Red" }, in the groups' order. */
+export function variantLabel(groups: { name: string }[], options: Record<string, string>): string {
+  return groups.map((group) => options[group.name]).filter(Boolean).join(" / ");
+}
+
+/** Whole naira typed in a form, as kobo; undefined when empty or not a price. */
+function nairaToKobo(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed || !/^[0-9]+(\.[0-9]{1,2})?$/.test(trimmed)) return undefined;
+  return String(Math.round(Number(trimmed) * 100));
 }
 
 function combinations(groups: { name: string; options: string[] }[]) {
@@ -209,18 +225,25 @@ export function buildCreateProductPayload(input: CreateProductInput) {
       url: image.url,
       altText: image.altText.trim() || input.name.trim(),
       isPrimary: index === 0,
+      ...(image.option ? { option: image.option } : {}),
     })),
     optionGroups: input.groups.map((group) => ({
       name: group.name,
       values: [...new Set(group.options)],
     })),
-    variants: combinations(input.groups).map((options, index) => ({
-      sku: `${slug.slice(0, 60).toUpperCase()}-${String(index + 1).padStart(2, "0")}`,
-      isDefault: index === 0,
-      initialStock: stock,
-      reorderPoint,
-      options,
-    })),
+    variants: combinations(input.groups).map((options, index) => {
+      const basePrice = String(Math.round(Number(input.price) * 100));
+      const own = nairaToKobo(input.variantPrices?.[variantLabel(input.groups, options)]);
+      return {
+        sku: `${slug.slice(0, 60).toUpperCase()}-${String(index + 1).padStart(2, "0")}`,
+        isDefault: index === 0,
+        initialStock: stock,
+        reorderPoint,
+        options,
+        // Only a different price is stored; the rest follow the main price.
+        ...(own && own !== basePrice ? { priceOverrideKobo: own } : {}),
+      };
+    }),
   };
 }
 
@@ -249,10 +272,24 @@ export type ProductImage = {
   isPrimary: boolean;
 };
 
+/**
+ * Sets each variant's own price in kobo; null means it sells at the
+ * product's main price.
+ */
+export async function updateVariantPrices(
+  productId: string,
+  variants: { id: string; priceKobo: string | null }[],
+): Promise<void> {
+  await api(`/admin/products/${productId}/variant-prices`, {
+    method: "PUT",
+    body: JSON.stringify({ variants }),
+  });
+}
+
 /** Replaces a product's photos in display order. The first is the main photo. */
 export async function replaceProductImages(
   productId: string,
-  images: { url: string; altText: string }[],
+  images: { url: string; altText: string; option?: { group: string; value: string } | null }[],
 ): Promise<ProductImage[]> {
   const result = await api<{ images: ProductImage[] }>(`/admin/products/${productId}/images`, {
     method: "PUT",

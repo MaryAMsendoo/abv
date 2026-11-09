@@ -15,11 +15,18 @@ export type ProductFormValues = {
   categoryId: string;
   price: string;
   groups: { name: string; options: string }[];
+  /** Naira per variant, keyed by its label ("S / Red"); empty uses the main price. */
+  variantPrices: Record<string, string>;
   onHand: string;
   reorderPoint: string;
 };
 
 export type ProductFormErrors = Partial<Record<keyof ProductFormValues | "images", string>>;
+
+/** What each photo can be linked to: every option group and its choices. */
+export function photoOptionChoices(values: ProductFormValues) {
+  return parseVariantGroups(values).map((group) => ({ group: group.name, values: [...new Set(group.options)] }));
+}
 
 type ProductFormProps = {
   values: ProductFormValues;
@@ -41,6 +48,7 @@ export const emptyProductForm: ProductFormValues = {
   categoryId: "",
   price: "",
   groups: [],
+  variantPrices: {},
   onHand: "0",
   reorderPoint: "10",
 };
@@ -56,6 +64,11 @@ export function validateProductForm(
   if (!values.name.trim()) errors.name = "Give the product a name.";
   if (!values.categoryId) errors.categoryId = "Choose a category.";
   if (!Number.isFinite(price) || price <= 0) errors.price = "Enter a price above zero.";
+  const badVariantPrice = previewVariants(values).find((label) => {
+    const typed = values.variantPrices[label]?.trim();
+    return typed !== undefined && typed !== "" && !(Number(typed) > 0);
+  });
+  if (badVariantPrice) errors.variantPrices = `Check the price for ${badVariantPrice}: enter an amount above zero, or leave it empty.`;
   if (images.some((image) => image.status === "uploading")) {
     errors.images = "Wait for the photos to finish uploading.";
   } else if (images.some((image) => image.status === "error")) {
@@ -205,9 +218,17 @@ export function ProductForm({
         <ProductImagesEditor
           disabled={disabled}
           images={images}
+          optionChoices={photoOptionChoices(values)}
           productName={values.name.trim()}
           setImages={setImages}
         />
+        {photoOptionChoices(values).length > 0 && (
+          <p className="mt-3 text-xs leading-5 text-muted">
+            Under each photo, choose which option it shows (for example <strong>Colour: Red</strong>). On the
+            product page, shoppers pick a colour by its photo, and the gallery shows that colour&apos;s photos.
+            Photos left on &quot;Every option&quot; show for all choices.
+          </p>
+        )}
         {errors.images && (
           <p className="mt-3 text-sm text-danger" role="alert">
             {errors.images}
@@ -287,6 +308,48 @@ export function ProductForm({
           </p>
         </div>
       </FormSection>
+
+      {variants.length > 1 && (
+        <FormSection
+          title="Prices"
+          hint="Each variant sells at the main price unless you enter its own, for example when XL costs more. Leave a box empty to use the main price."
+        >
+          <div className="overflow-x-auto rounded-md border border-border">
+            <table className="w-full min-w-[22rem] text-left text-sm">
+              <thead className="bg-surface-subtle text-xs uppercase tracking-wide text-muted">
+                <tr>
+                  <th className="px-3 py-2 font-semibold">Variant</th>
+                  <th className="px-3 py-2 font-semibold">Price (NGN)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {variants.map((label) => (
+                  <tr key={label}>
+                    <td className="px-3 py-2 text-foreground">{label}</td>
+                    <td className="px-3 py-2">
+                      <input
+                        aria-label={`Price for ${label} in naira`}
+                        className="min-h-10 w-full max-w-40 rounded-md border border-border px-3 tabular-nums"
+                        inputMode="decimal"
+                        onChange={(event) =>
+                          onChange({ variantPrices: { ...values.variantPrices, [label]: event.target.value } })
+                        }
+                        placeholder={values.price || "Main price"}
+                        value={values.variantPrices[label] ?? ""}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {errors.variantPrices && (
+            <p className="mt-3 text-sm text-danger" role="alert">
+              {errors.variantPrices}
+            </p>
+          )}
+        </FormSection>
+      )}
 
       {includeStock && (
         <FormSection

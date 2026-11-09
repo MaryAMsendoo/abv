@@ -49,6 +49,8 @@ export type PublicProductDetail = {
     altText: string;
     displayOrder: number;
     isPrimary: boolean;
+    /** The option value this photo shows (e.g. Colour: Red), if any. */
+    option?: { group: string; value: string } | null;
   }>;
   optionGroups: Array<{
     id: string;

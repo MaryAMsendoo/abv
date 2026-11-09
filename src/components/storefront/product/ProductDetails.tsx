@@ -43,16 +43,16 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
   const isNew = product?.isNew ?? false;
   const optionGroups = detail?.optionGroups ?? [];
   const legacyVariants = product?.variants ?? [];
-  const gallery = detail?.images ?? [];
+  const allImages = detail?.images ?? [];
+  // The option staff linked photos to (usually Colour). Its choices show as
+  // photos, and picking one shows that choice's photos first.
+  const photoGroup = allImages.find((image) => image.option)?.option?.group;
+  const photoFor = (value: string) =>
+    allImages.find((image) => image.option?.group === photoGroup && image.option?.value === value);
   const basePriceNaira = detail
     ? Math.round(Number(detail.priceKobo) / 100)
     : product!.price;
   const compareAtNaira = product?.compareAtPrice;
-
-  // Primary image
-  const primaryImg = gallery.find((i) => i.isPrimary) ?? gallery[0];
-  const mainImageUrl = primaryImg?.url ?? product?.image ?? "/assets/abv-logo.png";
-  const mainImageAlt = primaryImg?.altText ?? product?.imageAlt ?? name;
 
   // State
   const [quantity, setQuantity] = useState(1);
@@ -71,6 +71,21 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
     },
   );
   const [notice, setNotice] = useState("");
+
+  // Photos for the chosen option first, then photos for every option; other
+  // choices' photos are hidden. Without linked photos this is every photo.
+  const chosenValue = photoGroup ? selectedOptions[photoGroup] : undefined;
+  const gallery = photoGroup
+    ? [
+        ...allImages.filter((image) => image.option?.group === photoGroup && image.option.value === chosenValue),
+        ...allImages.filter((image) => !image.option || image.option.group !== photoGroup),
+      ]
+    : allImages;
+
+  // Primary image
+  const primaryImg = photoGroup ? gallery[0] : (gallery.find((i) => i.isPrimary) ?? gallery[0]);
+  const mainImageUrl = primaryImg?.url ?? product?.image ?? "/assets/abv-logo.png";
+  const mainImageAlt = primaryImg?.altText ?? product?.imageAlt ?? name;
 
   const isWishlisted = wishlistIds.includes(productId);
 
@@ -97,6 +112,8 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
 
   function updateOption(groupName: string, value: string) {
     setSelectedOptions((prev) => ({ ...prev, [groupName]: value }));
+    // A new colour starts on its own first photo.
+    if (groupName === photoGroup) setActiveGalleryIndex(0);
     setNotice("");
   }
 
@@ -110,8 +127,8 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
       await addToCart(productId, quantity, selectedOptions, selectedVariant?.id, {
         name,
         slug,
-        image: mainImageUrl,
-        imageAlt: mainImageAlt,
+        image: gallery[0]?.url ?? mainImageUrl,
+        imageAlt: gallery[0]?.altText ?? mainImageAlt,
         priceKobo: Number(
           selectedVariant?.priceKobo ?? detail?.priceKobo ?? displayPriceNaira * 100,
         ),
@@ -321,6 +338,36 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                       detail && matchingVariant
                         ? Number(matchingVariant.availableQuantity) === 0
                         : false;
+                    const swatch = group.name === photoGroup ? photoFor(value) : undefined;
+
+                    if (swatch) {
+                      // Choose a colour by its photo, like most fashion shops.
+                      return (
+                        <button
+                          aria-disabled={optionOutOfStock}
+                          aria-label={`${group.name}: ${value}${optionOutOfStock ? " (sold out)" : ""}`}
+                          aria-pressed={selected}
+                          className={`grid w-16 gap-1 text-center text-xs ${optionOutOfStock ? "cursor-not-allowed opacity-50" : ""}`}
+                          key={value}
+                          onClick={() => {
+                            if (!optionOutOfStock) updateOption(group.name, value);
+                          }}
+                          title={value}
+                          type="button"
+                        >
+                          <span
+                            className={`relative block size-16 overflow-hidden rounded-md border-2 bg-surface ${
+                              selected ? "border-brand-copper" : "border-border hover:border-brand-copper/60"
+                            }`}
+                          >
+                            <Image alt="" className="object-cover" fill sizes="64px" src={swatch.url} unoptimized />
+                          </span>
+                          <span className={`truncate ${selected ? "font-semibold text-foreground" : "text-muted"} ${optionOutOfStock ? "line-through" : ""}`}>
+                            {value}
+                          </span>
+                        </button>
+                      );
+                    }
 
                     return (
                       <button

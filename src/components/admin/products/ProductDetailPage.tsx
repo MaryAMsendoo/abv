@@ -15,6 +15,7 @@ import {
   fetchAdminProductDetail,
   replaceProductImages,
   updateRealProduct,
+  updateVariantPrices,
   type AdminProductDetail,
 } from "@/services/catalogApi";
 import {
@@ -60,6 +61,10 @@ export function ProductDetailPage({ productId }: { productId: string }) {
   const [photos, setPhotos] = useState<ProductImageDraft[]>([]);
   const [savingPhotos, setSavingPhotos] = useState(false);
   const [photoError, setPhotoError] = useState("");
+  // Naira per variant id, as typed; empty means the main price.
+  const [prices, setPrices] = useState<Record<string, string>>({});
+  const [savingPrices, setSavingPrices] = useState(false);
+  const [priceError, setPriceError] = useState("");
 
   // Confirm a product that was just created (see ProductCreatePage).
   useEffect(() => {
@@ -69,11 +74,50 @@ export function ProductDetailPage({ productId }: { productId: string }) {
     if (created) window.history.replaceState(null, "", window.location.pathname);
   }, []);
 
-  const savedPhotos = product ? JSON.stringify(product.images.map((image) => [image.url, image.altText])) : "";
+  const photoChoices = product?.optionGroups.map((group) => ({ group: group.name, values: group.values })) ?? [];
+  const photoKey = (images: { url: string; altText: string; option?: { group: string; value: string } | null }[]) =>
+    JSON.stringify(images.map((image) => [image.url, image.altText, image.option?.group ?? null, image.option?.value ?? null]));
+  const savedPhotos = product ? photoKey(product.images) : "";
   const photosChanged =
     !!product &&
-    (photos.some((photo) => photo.status !== "ready") ||
-      JSON.stringify(readyImages(photos).map((image) => [image.url, image.altText])) !== savedPhotos);
+    (photos.some((photo) => photo.status !== "ready") || photoKey(readyImages(photos, photoChoices)) !== savedPhotos);
+
+  const savedPrices = (record: AdminProductDetail) =>
+    Object.fromEntries(
+      record.variants.map((variant) => [
+        variant.id,
+        variant.priceOverrideKobo ? String(Number(variant.priceOverrideKobo) / 100) : "",
+      ]),
+    );
+  const pricesChanged = !!product && JSON.stringify(savedPrices(product)) !== JSON.stringify(prices);
+
+  async function savePrices() {
+    if (!product) return;
+    const base = Number(product.basePriceKobo);
+    const changes: { id: string; priceKobo: string | null }[] = [];
+    for (const variant of product.variants) {
+      const typed = (prices[variant.id] ?? "").trim();
+      if (typed && !(Number(typed) > 0)) {
+        setPriceError("Enter prices above zero, or leave a box empty to use the main price.");
+        return;
+      }
+      const kobo = typed ? Math.round(Number(typed) * 100) : null;
+      changes.push({ id: variant.id, priceKobo: kobo === null || kobo === base ? null : String(kobo) });
+    }
+    setSavingPrices(true);
+    setPriceError("");
+    try {
+      await updateVariantPrices(product.id, changes);
+      const refreshed = await fetchAdminProductDetail(product.id);
+      setProduct(refreshed);
+      setPrices(savedPrices(refreshed));
+      setNotice("Prices saved. Shoppers see them straight away.");
+    } catch (requestError) {
+      setPriceError(requestError instanceof Error ? requestError.message : "Could not save the prices.");
+    } finally {
+      setSavingPrices(false);
+    }
+  }
 
   async function savePhotos() {
     if (!product) return;
@@ -84,7 +128,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
     setSavingPhotos(true);
     setPhotoError("");
     try {
-      await replaceProductImages(product.id, readyImages(photos));
+      await replaceProductImages(product.id, readyImages(photos, photoChoices));
       const refreshed = await fetchAdminProductDetail(product.id);
       setProduct(refreshed);
       setPhotos(draftsFromImages(refreshed.images));
@@ -106,6 +150,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
         setProduct(record);
         setDraft(draftFrom(record));
         setPhotos(draftsFromImages(record.images));
+        setPrices(savedPrices(record));
       })
       .catch((requestError: unknown) => {
         if (!active) return;
@@ -256,9 +301,16 @@ export function ProductDetailPage({ productId }: { productId: string }) {
           <ProductImagesEditor
             disabled={savingPhotos}
             images={photos}
+            optionChoices={photoChoices}
             productName={product.name}
             setImages={setPhotos}
           />
+          {photoChoices.length > 0 && (
+            <p className="mt-3 text-xs leading-5 text-muted">
+              Under each photo, choose which option it shows (for example Colour: Red). Shoppers then pick a colour
+              by its photo and see that colour&apos;s photos. &quot;Every option&quot; photos show for all choices.
+            </p>
+          )}
         </div>
         {photoError && (
           <p className="mt-3 text-sm text-danger" role="alert">
@@ -304,7 +356,22 @@ export function ProductDetailPage({ productId }: { productId: string }) {
           columns={[
             { id: "sku", header: "SKU", render: (variant) => <span className="font-mono text-xs">{variant.sku}</span> },
             { id: "options", header: "Options", render: (variant) => Object.entries(variant.options).map(([key, value]) => `${key}: ${value}`).join(", ") || "Default" },
-            { id: "price", header: "Price", cellClass: "tabular-nums", render: (variant) => variant.priceOverrideKobo ? formatNaira(Number(variant.priceOverrideKobo) / 100) : formatNaira(Number(product.basePriceKobo) / 100) },
+            {
+              id: "price",
+              header: "Price (NGN)",
+              cellClass: "tabular-nums",
+              render: (variant) => (
+                <input
+                  aria-label={`Price for ${Object.values(variant.options).join(" / ") || variant.sku} in naira`}
+                  className="min-h-9 w-28 rounded-md border border-border px-2 tabular-nums"
+                  disabled={savingPrices}
+                  inputMode="decimal"
+                  onChange={(event) => setPrices((current) => ({ ...current, [variant.id]: event.target.value }))}
+                  placeholder={String(Number(product.basePriceKobo) / 100)}
+                  value={prices[variant.id] ?? ""}
+                />
+              ),
+            },
             { id: "onHand", header: "On hand", cellClass: "tabular-nums", render: (variant) => variant.inventory.onHand },
             { id: "reserved", header: "Reserved", cellClass: "tabular-nums", render: (variant) => variant.inventory.reserved },
             { id: "available", header: "Available", cellClass: "font-semibold tabular-nums", render: (variant) => variant.inventory.available },
@@ -314,6 +381,20 @@ export function ProductDetailPage({ productId }: { productId: string }) {
           rowKey={(variant) => variant.id}
           rows={product.variants}
         />
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <p className="mr-auto text-xs text-muted">
+            An empty price box sells at the main price ({formatNaira(Number(product.basePriceKobo) / 100)}).
+          </p>
+          {priceError && <p className="text-sm text-danger" role="alert">{priceError}</p>}
+          {pricesChanged && (
+            <Button disabled={savingPrices} onClick={() => setPrices(savedPrices(product))} variant="outline">
+              Undo
+            </Button>
+          )}
+          <Button disabled={savingPrices || !pricesChanged} onClick={() => void savePrices()}>
+            {savingPrices ? "Saving prices..." : "Save prices"}
+          </Button>
+        </div>
       </section>
 
       <div className="flex justify-end">
