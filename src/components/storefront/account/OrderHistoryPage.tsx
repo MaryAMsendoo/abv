@@ -44,8 +44,8 @@ export function OrderHistoryPage() {
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="Review your past orders and their live shipping status."
-          eyebrow="Customer account"
+          description="Your orders and where they are."
+          eyebrow="My account"
           title="Order history"
         />
         <div className="mt-6">
@@ -77,7 +77,7 @@ export function OrderHistoryPage() {
                   Explore products
                 </ButtonLink>
               }
-              description="You have not placed any orders yet. Once placed, your orders will appear here."
+              description="When you place an order, it shows here."
               title="No orders yet"
             />
           </div>

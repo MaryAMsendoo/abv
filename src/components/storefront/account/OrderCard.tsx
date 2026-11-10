@@ -106,7 +106,7 @@ export function OrderCard({ order, onOrderUpdated }: OrderCardProps) {
         >
           <p className="font-semibold text-danger">Cancel this order?</p>
           <p className="mt-1 text-muted">
-            This action cannot be undone. Once cancelled, reserved items are released.
+            This can't be undone. If you've paid, you'll get a full refund.
           </p>
           {actionError && (
             <p className="mt-2 text-danger" role="alert">{actionError}</p>

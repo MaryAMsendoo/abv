@@ -84,7 +84,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
     return (
       <main className="flex-1 py-8 sm:py-12" id="main-content">
         <Container>
-          <PageHeading eyebrow="Customer account" title="Order not found" />
+          <PageHeading eyebrow="My account" title="Order not found" />
           <div className="mt-8">
             <EmptyState
               action={
@@ -142,7 +142,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
       <Container>
         <PageHeading
           description={`Order #${orderNumber}`}
-          eyebrow="Customer account"
+          eyebrow="My account"
           title="Track order"
         />
 
@@ -173,9 +173,9 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
           </div>
 
           <p className="mt-3 text-sm leading-6 text-muted">
-            {status === "pending" && "Your order is pending review and inventory reservation."}
-            {status === "accepted" && "Your order has been confirmed and is being packaged for dispatch."}
-            {status === "on_transit" && "Your package is on transit with our delivery courier."}
+            {status === "pending" && "We've got your order. We start once your payment is confirmed."}
+            {status === "accepted" && "We're getting your order ready to send."}
+            {status === "on_transit" && "Your order is on its way to you."}
             {status === "delivered" && "This order has been delivered."}
             {status === "cancelled" && "This order was cancelled."}
             {status === "rejected" && "This order was rejected by administration."}
@@ -200,7 +200,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
               <p className="mt-1 text-muted">
                 {paidOnline
                   ? `You'll get a full refund of ${formatNaira(total)}, back the way you paid. Card refunds usually take 5 to 10 working days to reach you.`
-                  : "The order will be cancelled and nothing will be charged."}
+                  : "Your order will be cancelled. You haven't been charged."}
               </p>
               {actionError && (
                 <p className="mt-2 text-danger" role="alert">{actionError}</p>

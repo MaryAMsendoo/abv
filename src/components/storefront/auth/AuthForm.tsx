@@ -98,7 +98,7 @@ export function AuthForm({ mode }: AuthFormProps) {
     const confirmPassword = String(formData.get("confirmPassword") ?? "");
 
     if (isRegistration && password !== confirmPassword) {
-      setError("The passwords do not match. Please check and try again.");
+      setError("The two passwords don't match.");
       return;
     }
 
@@ -161,7 +161,7 @@ export function AuthForm({ mode }: AuthFormProps) {
               {isRegistration ? "Create an account" : "Welcome back"}
             </h1>
             <p className="mt-3 max-w-md text-sm leading-6 text-white/75">
-              Discover the latest from Attraction by Vera.
+              New arrivals and favourites, delivered across Nigeria.
             </p>
           </div>
         </section>

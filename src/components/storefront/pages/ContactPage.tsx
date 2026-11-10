@@ -1,130 +1,78 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
 import { ServiceHighlights } from "@/components/storefront/home/ServiceHighlights";
 import { StoreBreadcrumb } from "@/components/storefront/layout/StoreBreadcrumb";
-import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
-import { Input, Textarea } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { phoneHref, usePublicSettings } from "@/lib/public-settings";
 
-export function ContactPage() {
-  const [message, setMessage] = useState("");
-  const store = usePublicSettings();
+/** "+234 803 785 8334" → "2348037858334" for a WhatsApp link. */
+function whatsappNumber(phone: string): string {
+  const digits = phone.replace(/[^0-9]/g, "");
+  return digits.startsWith("0") ? `234${digits.slice(1)}` : digits;
+}
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setMessage(
-      "Messages cannot be sent from this page yet. Please contact us by email or phone.",
-    );
-  }
+export function ContactPage() {
+  const store = usePublicSettings();
+  const whatsapp = whatsappNumber(store.support_phone);
+
+  const ways = [
+    {
+      title: "WhatsApp",
+      text: "Chat with us about a product or your order.",
+      action: "Message us",
+      href: `https://wa.me/${whatsapp}`,
+      external: true,
+    },
+    {
+      title: "Call us",
+      text: store.support_phone,
+      action: "Call now",
+      href: phoneHref(store.support_phone),
+      external: false,
+    },
+    {
+      title: "Email",
+      text: store.support_email,
+      action: "Send an email",
+      href: `mailto:${store.support_email}`,
+      external: false,
+    },
+    {
+      title: "Visit the store",
+      text: store.store_address,
+      action: "Open in Google Maps",
+      href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(store.store_address)}`,
+      external: true,
+    },
+  ];
 
   return (
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container wide>
         <StoreBreadcrumb currentPage="Contact" />
         <PageHeading
-          description="Use the contact details below to get in touch."
-          eyebrow="Attraction by Vera"
+          description="Questions about a product or an order? Reach us any of these ways. Have your order number ready if it's about an order."
+          eyebrow={store.store_name}
           title="Contact us"
         />
-        <p className="mt-4 rounded-md border border-brand-copper/25 bg-brand-copper/5 p-3 text-sm leading-5 text-foreground">
-          Messages cannot be sent from this form yet. Please email or call us
-          directly.
-        </p>
 
-        <div className="mt-8 grid gap-10 lg:grid-cols-[0.75fr_1.5fr] lg:gap-16">
-          <section aria-label="Contact details" className="grid gap-7">
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">Call us</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                Speak with the store using the listed phone number.
-              </p>
+        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {ways.map((way) => (
+            <li className="flex flex-col rounded-lg border border-border bg-white p-5" key={way.title}>
+              <h2 className="text-lg font-semibold text-foreground">{way.title}</h2>
+              <p className="mt-2 flex-1 break-words text-sm leading-6 text-muted">{way.text}</p>
               <a
-                className="mt-2 inline-block font-semibold text-foreground hover:text-brand-copper"
-                href={phoneHref(store.support_phone)}
+                className="mt-4 inline-flex min-h-10 items-center justify-center rounded-full border border-foreground px-4 text-sm font-semibold text-foreground transition-colors hover:bg-foreground hover:text-white"
+                href={way.href}
+                {...(way.external ? { rel: "noreferrer", target: "_blank" } : {})}
               >
-                {store.support_phone}
+                {way.action}
               </a>
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">Write to us</h2>
-              <p className="mt-2 text-sm leading-6 text-muted">
-                Contact the store by email.
-              </p>
-              <a
-                className="mt-2 inline-block break-all font-semibold text-foreground hover:text-brand-copper"
-                href={`mailto:${store.support_email}`}
-              >
-                {store.support_email}
-              </a>
-            </div>
-            <div>
-              <h2 className="text-lg font-semibold text-foreground">
-                Store address
-              </h2>
-              <address className="mt-2 text-sm leading-6 text-muted not-italic">
-                {store.store_address}
-              </address>
-            </div>
-          </section>
+            </li>
+          ))}
+        </ul>
 
-          <section aria-labelledby="contact-form-heading">
-            <h2
-              className="text-xl font-semibold text-foreground"
-              id="contact-form-heading"
-            >
-              Your enquiry
-            </h2>
-            <form className="mt-5 grid gap-5" onSubmit={handleSubmit}>
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Input
-                  autoComplete="name"
-                  id="contact-name"
-                  label="Full name"
-                  name="name"
-                  required
-                />
-                <Input
-                  autoComplete="email"
-                  id="contact-email"
-                  label="Email address"
-                  name="email"
-                  required
-                  type="email"
-                />
-                <Input
-                  autoComplete="tel"
-                  id="contact-phone"
-                  label="Phone number"
-                  name="phone"
-                  required
-                  type="tel"
-                />
-              </div>
-              <Textarea
-                id="contact-message"
-                label="Your message"
-                name="message"
-                required
-                rows={7}
-              />
-              {message && (
-                <p
-                  aria-live="polite"
-                  className="rounded-md border border-brand-copper/25 bg-brand-copper/5 p-3 text-sm leading-5 text-foreground"
-                  role="status"
-                >
-                  {message}
-                </p>
-              )}
-              <Button className="w-full sm:ml-auto sm:w-auto sm:min-w-52" type="submit">
-                Prepare enquiry
-              </Button>
-            </form>
-          </section>
-        </div>
         <div className="mt-10 sm:mt-14">
           <ServiceHighlights />
         </div>

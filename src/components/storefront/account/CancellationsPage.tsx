@@ -56,12 +56,9 @@ export function CancellationsPage() {
       <Container>
         <PageHeading
           description="Review orders you have cancelled."
-          eyebrow="Customer account"
+          eyebrow="My account"
           title="My cancellations"
         />
-        <p className="mt-4 text-xs text-muted">
-          Once an order is cancelled, reserved stock is released back into inventory.
-        </p>
         <div className="mt-6">
           <AccountNavigation currentPath="/account/cancellations" />
         </div>

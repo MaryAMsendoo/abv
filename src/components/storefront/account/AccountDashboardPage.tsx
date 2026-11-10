@@ -21,7 +21,7 @@ const dashboardCards = [
   {
     href: "/account/orders",
     label: "Order history",
-    description: "Review your orders and track their delivery status.",
+    description: "See your orders and where they are."
   },
   {
     href: "/account/addresses",
@@ -97,10 +97,10 @@ export function AccountDashboardPage() {
         <PageHeading
           description={
             account
-              ? `Signed in as ${account.email}. View your orders, saved products, and delivery addresses.`
-              : "View your orders, saved products, profile, and addresses."
+              ? `Signed in as ${account.email}.`
+              : "Your orders, saved items and addresses."
           }
-          eyebrow="Customer account"
+          eyebrow="My account"
           title={account?.fullName ? `Welcome back, ${account.fullName.split(" ")[0]}` : "My account"}
         />
         <div className="mt-6">
@@ -191,7 +191,7 @@ export function AccountDashboardPage() {
                 </p>
               ) : orders.length === 0 ? (
                 <p className="mt-4 text-sm text-muted">
-                  No orders placed yet. Products you order will appear here with live tracking.
+                  No orders yet. When you order, you can follow it here.
                 </p>
               ) : (
                 <ul className="mt-4 divide-y divide-border">

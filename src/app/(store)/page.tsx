@@ -56,8 +56,8 @@ export default async function StorefrontHomePage() {
             <EmptyState
               description={
                 unavailable
-                  ? "We couldn't load our products just now. Please refresh the page in a moment."
-                  : "Our new collection is being added. Check back soon."
+                  ? "Products didn't load. Please refresh the page in a moment."
+                  : "New pieces are coming soon. Check back shortly."
               }
               title={unavailable ? "Products are taking a moment" : "New pieces are on the way"}
             />

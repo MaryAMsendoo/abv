@@ -130,8 +130,8 @@ export function ProductReviews({
       setMyReview(review);
       setNotice(
         myReview
-          ? "Your review was updated and remains pending moderation."
-          : "Your review was submitted and is pending moderation.",
+          ? "Your review was updated. It shows on the shop once we've checked it."
+          : "Thanks for your review! It shows on the shop once we've checked it.",
       );
     } catch (requestError) {
       setError(
@@ -207,7 +207,7 @@ export function ProductReviews({
         <form className="grid gap-3 rounded-lg border border-border bg-surface-subtle p-4" onSubmit={saveReview}>
           <h3 className="font-semibold text-foreground">Write a review</h3>
           <p className="text-sm text-muted">
-            Your review will appear after admin approval. One review is allowed per product.
+            Reviews show once we've checked them. You can write one review per product.
           </p>
           <label className="grid max-w-48 gap-1 text-sm font-medium text-foreground" htmlFor="review-rating">
             Rating

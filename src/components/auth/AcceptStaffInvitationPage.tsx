@@ -59,7 +59,7 @@ export function AcceptStaffInvitationPage({ token }: { token: string }) {
         {accepted ? (
           <div className="grid gap-4">
             <p className="text-sm leading-6 text-muted">
-              Your staff account is ready. Sign in with your invited email and the password you just created.
+              Your account is ready. Sign in with this email and your new password.
             </p>
             <Link className="font-semibold text-brand-copper underline" href="/login">
               Go to sign in
@@ -68,8 +68,7 @@ export function AcceptStaffInvitationPage({ token }: { token: string }) {
         ) : (
           <form className="grid gap-4" onSubmit={submit}>
             <p className="text-sm leading-6 text-muted">
-              Choose a password to finish setting up your staff account. Invitation links are single-use
-              and expire after 24 hours.
+              Choose a password to finish setting up your staff account. This link works once, for 24 hours.
             </p>
             {error && (
               <p className="rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">

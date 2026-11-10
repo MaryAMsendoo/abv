@@ -26,8 +26,7 @@ export function NotFoundPage() {
               Not found
             </h1>
             <p className="mt-3 max-w-lg text-sm leading-6 text-muted sm:text-base">
-              The page you visited could not be found. You can return to the
-              home page or continue browsing the shop.
+              We couldn&apos;t find that page. Go back to the home page or keep shopping.
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">
               <ButtonLink href="/">Back to home page</ButtonLink>

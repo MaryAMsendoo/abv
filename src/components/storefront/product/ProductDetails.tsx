@@ -141,7 +141,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
       setNotice(
         error instanceof Error
           ? error.message
-          : "This item could not be added to your cart. Please try again.",
+          : "This didn't go into your cart. Please try again.",
       );
     } finally {
       setIsAddingToCart(false);
@@ -170,7 +170,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
       setNotice(
         error instanceof Error
           ? error.message
-          : "This item could not be added to your cart. Please try again.",
+          : "This didn't go into your cart. Please try again.",
       );
     } finally {
       setIsAddingToCart(false);

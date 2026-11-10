@@ -65,7 +65,7 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
       setPaymentError(
         error instanceof Error
           ? error.message
-          : "We could not restart Paystack checkout. Please try again.",
+          : "Payment didn't start. Please try again.",
       );
       setIsRetryingPayment(false);
     }
@@ -140,11 +140,11 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
             <p className="mt-2 text-sm leading-relaxed text-muted">
               {order.paymentMethod === "cash_on_delivery"
                 ? order.paymentStatus === "paid"
-                  ? "Your cash payment has been recorded. We are preparing your order for delivery."
+                  ? "Payment received. We're getting your order ready."
                   : "Your order is placed. Please pay the delivery agent in cash when your order arrives."
                 : order.paymentStatus === "paid"
-                  ? "Your Paystack payment was received and verified. We are preparing your order for delivery."
-                  : "Your order is saved. Complete payment with Paystack to confirm payment."}
+                  ? "Payment received. We're getting your order ready."
+                  : "Your order is saved. Pay now to confirm it."}
             </p>
 
             <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-brand-copper/20 pt-5 text-sm sm:grid-cols-4">
@@ -185,7 +185,7 @@ export function OrderConfirmation({ orderId }: OrderConfirmationProps) {
               <p className="mt-1 text-sm text-muted">
                 {order.paymentExpiresAt
                   ? `Please pay by ${new Date(order.paymentExpiresAt).toLocaleString("en-NG", { timeStyle: "short", dateStyle: "medium" })}. After that the order is cancelled and the items go back on sale.`
-                  : "You can safely try again. The total stays the amount recorded when the order was placed."}{" "}
+                  : "You can safely try again; the amount won't change."}{" "}
                 If you already paid, wait a minute and refresh this page before paying again.
               </p>
               {paymentError && (

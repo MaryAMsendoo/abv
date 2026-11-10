@@ -6,22 +6,19 @@ import type { PublicCategory } from "@/services/storefrontApi";
 
 const experienceSteps = [
   {
-    number: "01",
-    title: "Explore",
-    description:
-      "Browse fashion, accessories and lifestyle products.",
+    number: "1",
+    title: "Pick what you love",
+    description: "Choose your size or colour and add it to your cart.",
   },
   {
-    number: "02",
-    title: "Choose",
-    description:
-      "Review product details and available options before adding items to your cart.",
+    number: "2",
+    title: "Pay safely",
+    description: "Pay by card or bank transfer. We only prepare your order once payment is in.",
   },
   {
-    number: "03",
-    title: "Follow along",
-    description:
-      "Review order details and manage order status from your account.",
+    number: "3",
+    title: "We deliver",
+    description: "We send it to your door anywhere in Nigeria. Follow your order from your account.",
   },
 ];
 
@@ -34,24 +31,26 @@ export function AboutPage({ categories }: { categories: PublicCategory[] }) {
         <section className="grid items-center gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
           <div>
             <p className="text-sm font-semibold uppercase tracking-[0.16em] text-brand-copper">
-              About Attraction by Vera
+              About us
             </p>
             <h1 className="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-              Discover fashion and lifestyle, all in one place.
+              Fashion and accessories from Makurdi, delivered across Nigeria.
             </h1>
             <div className="mt-5 grid gap-4 text-sm leading-7 text-muted sm:text-base">
               <p>
-                Attraction by Vera is a customer-facing fashion and lifestyle
-                storefront. It brings product discovery, product details, a
-                wishlist, checkout and order tracking together in one shopping
-                experience.
+                Attractions by Vera is a fashion and accessories store in Makurdi, Benue State. We sell bags,
+                shoes, eyewear and more, and deliver to every state in Nigeria.
+              </p>
+              <p>
+                Shop online any time, pay safely by card or bank transfer, and follow your order until it
+                reaches you.
               </p>
             </div>
             <Link
               className="mt-7 inline-flex min-h-11 items-center justify-center rounded-full bg-foreground px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#3b3b3d]"
               href="/shop"
             >
-              Explore the shop
+              Shop now
             </Link>
           </div>
           <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-surface">
@@ -69,14 +68,11 @@ export function AboutPage({ categories }: { categories: PublicCategory[] }) {
         {categories.length > 0 && (
         <section className="mt-16 sm:mt-20">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-copper">
-            What you can explore
+            Categories
           </p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            Browse your way
+            What we sell
           </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
-            Explore collections across these store departments.
-          </p>
           <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {categories.map((category) => (
               <li key={category.id}>
@@ -99,14 +95,11 @@ export function AboutPage({ categories }: { categories: PublicCategory[] }) {
           className="mt-16 rounded-lg bg-surface-subtle px-5 py-8 sm:mt-20 sm:px-8 sm:py-10"
         >
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-brand-copper">
-            The shopping experience
+            How it works
           </p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-            Shop with clarity
+            Ordering is easy
           </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted sm:text-base">
-            A simple path from product discovery to order updates.
-          </p>
           <ol className="mt-7 grid gap-4 md:grid-cols-3">
             {experienceSteps.map((step) => (
               <li
@@ -133,7 +126,7 @@ export function AboutPage({ categories }: { categories: PublicCategory[] }) {
               Need help?
             </h2>
             <p className="mt-1 text-sm text-muted">
-              Find our contact details and get in touch.
+              Call, WhatsApp or email us.
             </p>
           </div>
           <Link

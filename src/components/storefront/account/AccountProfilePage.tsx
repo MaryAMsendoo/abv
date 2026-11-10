@@ -90,8 +90,8 @@ export function AccountProfilePage() {
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="View and update your verified contact details."
-          eyebrow="Customer account"
+          description="Your name, email and phone number."
+          eyebrow="My account"
           title="Profile"
           action={
             !isEditing && !loading ? (

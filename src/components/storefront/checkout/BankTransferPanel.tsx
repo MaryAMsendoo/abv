@@ -151,8 +151,8 @@ export function BankTransferPanel({ orderId, onChanged }: { orderId: string; onC
 
       {transfer.status === "submitted" && (
         <p className="mt-4 text-sm leading-6 text-muted">
-          Thank you. Our team is checking your transfer against our bank statement, usually within a few working
-          hours. We&apos;ll email you once it&apos;s confirmed.
+          Thanks! We&apos;re checking that the money has arrived, usually within a few working hours. We&apos;ll
+          email you once it&apos;s confirmed.
         </p>
       )}
       {transfer.status === "awaiting_second_approval" && (
@@ -169,7 +169,7 @@ export function BankTransferPanel({ orderId, onChanged }: { orderId: string; onC
       )}
       {transfer.status === "expired" && (
         <p className="mt-4 text-sm leading-6 text-muted">
-          No receipt arrived in time, so the order was cancelled. If you did send the money, contact us with your receipt.
+          We didn't get a receipt in time, so the order was cancelled. If you did send the money, contact us with your receipt.
         </p>
       )}
 

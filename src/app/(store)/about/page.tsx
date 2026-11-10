@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "About Us",
-  description: "Learn about the Attraction by Vera storefront experience.",
+  description: "Fashion and accessories from Makurdi, delivered across Nigeria.",
 };
 
 export default async function AboutRoute() {

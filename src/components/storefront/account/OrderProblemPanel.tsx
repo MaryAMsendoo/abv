@@ -72,7 +72,7 @@ export function OrderProblemPanel({ orderId }: { orderId: string }) {
 
       {sent && (
         <p className="mt-3 text-sm text-foreground" role="status">
-          Thank you. Our team has your report and will get back to you by email.
+          Thanks. We've got your report and will reply by email.
         </p>
       )}
 

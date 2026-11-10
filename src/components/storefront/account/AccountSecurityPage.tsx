@@ -15,7 +15,7 @@ export function AccountSecurityPage() {
       <Container>
         <PageHeading
           description="See where you're signed in and sign out devices you don't use."
-          eyebrow="Customer account"
+          eyebrow="My account"
           title="Security"
         />
         <div className="mt-6">

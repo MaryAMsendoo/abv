@@ -419,7 +419,7 @@ export function AddressBookPage() {
                   Add address
                 </Button>
               }
-              description="Add an address to make delivery and checkout seamless."
+              description="Save an address to check out faster."
               title="No addresses saved"
             />
           </div>

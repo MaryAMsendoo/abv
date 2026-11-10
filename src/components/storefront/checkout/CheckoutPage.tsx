@@ -158,7 +158,7 @@ export function CheckoutPage() {
           setCartError(
             error instanceof Error
               ? error.message
-              : "We could not load your live cart. Please try again.",
+              : "Your cart didn't load. Please try again.",
           );
         }
       } finally {
@@ -198,7 +198,7 @@ export function CheckoutPage() {
           setDeliveryQuoteError(
             error instanceof Error
               ? error.message
-              : "A delivery rate is not available for this state yet.",
+              : "We don't deliver to this state yet. Please contact us.",
           );
         }
       } finally {
@@ -218,7 +218,7 @@ export function CheckoutPage() {
     setErrorMessage("");
 
     if (!account || !checkoutCart) {
-      setErrorMessage("Sign in to load your live cart before checking out.");
+      setErrorMessage("Please sign in to check out.");
       return;
     }
 
@@ -245,7 +245,7 @@ export function CheckoutPage() {
       deliveryQuoteError ||
       quotedAddress !== `${selectedState}\n${cityName}`
     ) {
-      setErrorMessage("Wait for a valid delivery quote before placing your order.");
+      setErrorMessage("Please wait a moment while we work out the delivery fee.");
       return;
     }
 
@@ -310,7 +310,7 @@ export function CheckoutPage() {
       setErrorMessage(
         error instanceof Error
           ? error.message
-          : "We could not complete your order. Please try again.",
+          : "Your order didn't go through. Please try again.",
       );
       setIsSubmitting(false);
     }
@@ -332,13 +332,13 @@ export function CheckoutPage() {
     return (
       <main className="flex-1 py-8 sm:py-12" id="main-content">
         <Container>
-          <PageHeading eyebrow="Order fulfillment" title="Checkout" />
+          <PageHeading eyebrow="Checkout" title="Checkout" />
           <div className="mt-8 rounded-lg border border-border bg-white p-6 text-sm">
             <p className="font-semibold text-foreground">
-              Sign in to load your cart and complete checkout.
+              Sign in to check out.
             </p>
             <p className="mt-2 text-muted">
-              Orders are priced and reserved using your live account cart.
+              Your cart is saved to your account, so you can pick up where you left off.
             </p>
             <ButtonLink className="mt-5" href="/login?returnUrl=/checkout" variant="primary">
               Sign in to continue
@@ -353,9 +353,9 @@ export function CheckoutPage() {
     return (
       <main className="flex-1 py-8 sm:py-12" id="main-content">
         <Container>
-          <PageHeading eyebrow="Order fulfillment" title="Checkout" />
+          <PageHeading eyebrow="Checkout" title="Checkout" />
           <p aria-busy="true" className="mt-8 text-sm text-muted">
-            Loading your live cart…
+            Loading your cart…
           </p>
         </Container>
       </main>
@@ -366,7 +366,7 @@ export function CheckoutPage() {
     return (
       <main className="flex-1 py-8 sm:py-12" id="main-content">
         <Container>
-          <PageHeading eyebrow="Order fulfillment" title="Checkout" />
+          <PageHeading eyebrow="Checkout" title="Checkout" />
           <div className="mt-8 rounded-lg border border-danger/30 bg-danger/5 p-5 text-sm" role="alert">
             <p className="font-semibold text-danger">Unable to load your cart</p>
             <p className="mt-2 text-foreground/80">{cartError}</p>
@@ -395,7 +395,7 @@ export function CheckoutPage() {
                   Explore products
                 </ButtonLink>
               }
-              description="Your cart is empty. Add products before starting checkout."
+              description="Your cart is empty. Add something you love first."
               title="Nothing to check out yet"
             />
           </div>
@@ -408,8 +408,8 @@ export function CheckoutPage() {
     <main className="flex-1 bg-surface-subtle py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="Enter your delivery details and choose your preferred payment method."
-          eyebrow="Order fulfillment"
+          description="Where should we deliver, and how would you like to pay?"
+          eyebrow="Checkout"
           title="Checkout"
         />
 
@@ -511,7 +511,7 @@ export function CheckoutPage() {
                 2. Payment
               </h2>
               <p className="mt-1 text-sm text-muted">
-                All orders are paid online before they are prepared.
+                We prepare your order as soon as payment is in.
               </p>
 
               <div className="mt-5 grid gap-3">
@@ -572,7 +572,7 @@ export function CheckoutPage() {
                       </div>
                       <p className="mt-1 text-xs text-muted leading-relaxed">
                         Transfer to ABV&apos;s account and upload the receipt within {settings.bank_transfer_hours} hours.
-                        We prepare your order once our team has confirmed the money arrived.
+                        We prepare your order once the money has arrived.
                       </p>
                     </div>
                   </label>

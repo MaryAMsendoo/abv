@@ -3,7 +3,7 @@ import { ContactPage } from "@/components/storefront/pages/ContactPage";
 
 export const metadata: Metadata = {
   title: "Contact",
-  description: "Contact Attraction by Vera using the listed store details.",
+  description: "Call, WhatsApp or email Attractions by Vera."
 };
 
 export default function ContactRoute() {
