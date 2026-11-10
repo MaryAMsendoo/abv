@@ -23,6 +23,8 @@ export function AuthForm({ mode }: AuthFormProps) {
   // Two-step login: after a correct password, the code from the app.
   const [challenge, setChallenge] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState("");
+  // "pin" on a device used recently; "totp" (authenticator) otherwise.
+  const [method, setMethod] = useState<"pin" | "totp">("totp");
 
   function goOn() {
     const returnUrl = searchParams.get("returnUrl");
@@ -80,12 +82,13 @@ export function AuthForm({ mode }: AuthFormProps) {
           }
         : { email, password };
 
-      const result = await api<{ account?: Account; mfaRequired?: boolean; challenge?: string }>(
+      const result = await api<{ account?: Account; mfaRequired?: boolean; challenge?: string; method?: "pin" | "totp" }>(
         isRegistration ? "/auth/register" : "/auth/login",
         { method: "POST", body: JSON.stringify(body) },
       );
       if (result.mfaRequired && result.challenge) {
         setChallenge(result.challenge);
+        setMethod(result.method === "pin" ? "pin" : "totp");
         return;
       }
       if (result.account) setAccount(result.account);
@@ -145,21 +148,37 @@ export function AuthForm({ mode }: AuthFormProps) {
             {challenge ? (
               <form className="mt-7 grid gap-5" onSubmit={(event) => void submitCode(event)}>
                 <p className="text-sm leading-6 text-muted">
-                  Two-step login is on. Enter the 6-digit code from your authenticator app, or one of your recovery
-                  codes.
+                  {method === "pin"
+                    ? "Enter your 6-digit transaction PIN."
+                    : "This device is new to your account, or it's been a while. Enter the 6-digit code from your authenticator app, or one of your recovery codes."}
                 </p>
                 <Input
-                  autoComplete="one-time-code"
+                  autoComplete={method === "pin" ? "off" : "one-time-code"}
                   autoFocus
                   id="auth-mfa-code"
                   inputMode="numeric"
-                  label="Code"
-                  maxLength={12}
+                  key={method}
+                  label={method === "pin" ? "Transaction PIN" : "Authenticator code"}
+                  maxLength={method === "pin" ? 6 : 12}
                   onChange={(event) => setMfaCode(event.target.value)}
-                  placeholder="123456"
+                  placeholder={method === "pin" ? "••••••" : "123456"}
                   required
+                  type={method === "pin" ? "password" : "text"}
                   value={mfaCode}
                 />
+                {method === "pin" && (
+                  <button
+                    className="justify-self-start text-sm text-muted underline underline-offset-4"
+                    onClick={() => {
+                      setMethod("totp");
+                      setMfaCode("");
+                      setError("");
+                    }}
+                    type="button"
+                  >
+                    Forgot your PIN? Use the authenticator code instead
+                  </button>
+                )}
                 {error && (
                   <p className="text-sm text-danger" role="alert">
                     {error}

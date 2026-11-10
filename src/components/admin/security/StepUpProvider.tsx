@@ -4,32 +4,35 @@ import Link from "next/link";
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { ApiError } from "@/lib/api";
-import { verifyMfaCode } from "@/services/mfaApi";
+import { verifyMfaCode, verifyTransactionPin } from "@/services/mfaApi";
 
 type StepUp = <T>(action: () => Promise<T>) => Promise<T>;
 
 const StepUpContext = createContext<StepUp | null>(null);
 
+type Mode = "closed" | "pin" | "code" | "setup";
+
 /**
- * Money and staff actions need a recent authenticator code. Wrap them with
- * useStepUp(): if the server asks for a code, a small dialog collects it,
- * then the action runs again. If two-step login isn't set up, the dialog
- * points to Security instead.
+ * Money and staff actions need a fresh approval. Wrap them with
+ * useStepUp(): when the server asks, a small dialog collects the
+ * transaction PIN (or the authenticator code), then the action runs again.
+ * With a PIN set, every action asks; without one, a code counts for 15
+ * minutes. If two-step login isn't set up, the dialog points to Security.
  */
 export function StepUpProvider({ children }: { children: ReactNode }) {
-  const [mode, setMode] = useState<"closed" | "code" | "setup">("closed");
-  const [code, setCode] = useState("");
+  const [mode, setMode] = useState<Mode>("closed");
+  const [value, setValue] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pending = useRef<{ resolve: () => void; reject: (reason: unknown) => void } | null>(null);
 
-  const askForCode = useCallback(
-    () =>
+  const ask = useCallback(
+    (first: "pin" | "code") =>
       new Promise<void>((resolve, reject) => {
         pending.current = { resolve, reject };
-        setCode("");
+        setValue("");
         setError("");
-        setMode("code");
+        setMode(first);
       }),
     [],
   );
@@ -43,24 +46,30 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
           setMode("setup");
           throw error;
         }
-        if (!(error instanceof ApiError) || error.code !== "MFA_REQUIRED") throw error;
-        await askForCode();
+        if (!(error instanceof ApiError) || (error.code !== "MFA_REQUIRED" && error.code !== "PIN_REQUIRED")) throw error;
+        await ask(error.code === "PIN_REQUIRED" ? "pin" : "code");
         return action();
       }
     },
-    [askForCode],
+    [ask],
   );
 
   async function submit() {
     setBusy(true);
     setError("");
     try {
-      await verifyMfaCode(code.trim());
+      if (mode === "pin") await verifyTransactionPin(value.trim());
+      else await verifyMfaCode(value.trim());
       setMode("closed");
       pending.current?.resolve();
       pending.current = null;
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "That code didn't work.");
+      // A locked PIN can't be used for a while: offer the code straight away.
+      if (submitError instanceof ApiError && submitError.code === "PIN_LOCKED") {
+        setMode("code");
+        setValue("");
+      }
+      setError(submitError instanceof Error ? submitError.message : "That didn't work.");
     } finally {
       setBusy(false);
     }
@@ -68,9 +77,11 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
 
   function cancel() {
     setMode("closed");
-    pending.current?.reject(new Error("Cancelled: the code wasn't entered."));
+    pending.current?.reject(new Error("Cancelled: nothing was changed."));
     pending.current = null;
   }
+
+  const isPin = mode === "pin";
 
   return (
     <StepUpContext.Provider value={stepUp}>
@@ -83,7 +94,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
           role="dialog"
         >
           <div className="w-full max-w-sm rounded-lg bg-white p-6 shadow-xl">
-            {mode === "code" ? (
+            {mode === "pin" || mode === "code" ? (
               <form
                 className="grid gap-4"
                 onSubmit={(event) => {
@@ -92,36 +103,58 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
                 }}
               >
                 <div>
-                  <h2 className="text-lg font-semibold text-foreground" id="step-up-title">Confirm it&apos;s you</h2>
+                  <h2 className="text-lg font-semibold text-foreground" id="step-up-title">
+                    {isPin ? "Enter your transaction PIN" : "Confirm it's you"}
+                  </h2>
                   <p className="mt-1 text-sm leading-6 text-muted">
-                    Enter the 6-digit code from your authenticator app. You won&apos;t be asked again for 15 minutes.
+                    {isPin
+                      ? "Your PIN approves this one action."
+                      : "Enter the 6-digit code from your authenticator app, or one of your recovery codes."}
                   </p>
                 </div>
                 <input
-                  aria-label="Authenticator code"
-                  autoComplete="one-time-code"
+                  aria-label={isPin ? "Transaction PIN" : "Authenticator code"}
+                  autoComplete={isPin ? "off" : "one-time-code"}
                   autoFocus
                   className="rounded-md border border-border px-3 py-2 text-center text-xl tracking-[0.4em] tabular-nums"
                   inputMode="numeric"
-                  maxLength={12}
-                  onChange={(event) => setCode(event.target.value)}
-                  placeholder="123456"
-                  value={code}
+                  key={mode}
+                  maxLength={isPin ? 6 : 12}
+                  onChange={(event) => setValue(event.target.value)}
+                  placeholder={isPin ? "••••••" : "123456"}
+                  type={isPin ? "password" : "text"}
+                  value={value}
                 />
-                <p className="text-xs text-muted">Lost your phone? You can type one of your recovery codes instead.</p>
                 {error && <p className="text-sm text-danger" role="alert">{error}</p>}
                 <div className="flex flex-wrap gap-3">
-                  <Button disabled={busy || code.trim().length < 6} type="submit">{busy ? "Checking..." : "Confirm"}</Button>
-                  <Button onClick={cancel} type="button" variant="outline">Cancel</Button>
+                  <Button disabled={busy || value.trim().length < 6} type="submit">
+                    {busy ? "Checking…" : "Confirm"}
+                  </Button>
+                  <Button onClick={cancel} type="button" variant="outline">
+                    Cancel
+                  </Button>
                 </div>
+                {isPin && (
+                  <button
+                    className="justify-self-start text-xs text-muted underline underline-offset-4"
+                    onClick={() => {
+                      setMode("code");
+                      setValue("");
+                      setError("");
+                    }}
+                    type="button"
+                  >
+                    Forgot your PIN? Use the authenticator code instead
+                  </button>
+                )}
               </form>
             ) : (
               <div className="grid gap-4">
                 <div>
                   <h2 className="text-lg font-semibold text-foreground" id="step-up-title">Set up two-step login first</h2>
                   <p className="mt-1 text-sm leading-6 text-muted">
-                    Refunds, bank transfer approvals, money settings and staff changes need two-step login. It takes
-                    about two minutes with an authenticator app on your phone.
+                    Refunds, bank transfer approvals, money settings and staff changes need two-step login, then a
+                    transaction PIN. It takes about two minutes with an authenticator app on your phone.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-3">

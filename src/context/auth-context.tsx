@@ -21,6 +21,8 @@ export type Account = {
   emailVerified?: boolean;
   /** Two-step login is on (staff). */
   mfaEnabled?: boolean;
+  /** A transaction PIN is set (money and staff actions ask for it). */
+  pinSet?: boolean;
 };
 
 type AuthContextValue = {

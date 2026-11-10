@@ -1,6 +1,14 @@
 import { api } from "@/lib/api";
 
-export type MfaStatus = { enabled: boolean; enabledAt: string | null; recoveryCodesLeft: number };
+export type MfaStatus = {
+  enabled: boolean;
+  enabledAt: string | null;
+  recoveryCodesLeft: number;
+  pinSet: boolean;
+  pinSetAt: string | null;
+  /** While locked after too many wrong tries; the authenticator still works. */
+  pinLockedUntil: string | null;
+};
 
 export async function fetchMfaStatus(): Promise<MfaStatus> {
   const { data } = await api<{ data: MfaStatus }>("/auth/mfa");
@@ -33,4 +41,14 @@ export async function disableMfa(password: string, code: string): Promise<void> 
 
 export async function resetStaffMfa(staffId: string): Promise<void> {
   await api(`/admin/staff/${encodeURIComponent(staffId)}/mfa`, { method: "DELETE" });
+}
+
+/** Sets or changes the transaction PIN; needs a current authenticator code. */
+export async function setTransactionPin(pin: string, code: string): Promise<void> {
+  await api("/auth/pin", { method: "POST", body: JSON.stringify({ pin, code }) });
+}
+
+/** Approves the next money or staff action with the PIN. */
+export async function verifyTransactionPin(pin: string): Promise<void> {
+  await api("/auth/pin/verify", { method: "POST", body: JSON.stringify({ pin }) });
 }

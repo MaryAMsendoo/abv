@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { SignedInDevices } from "@/components/account/SignedInDevices";
+import { TransactionPinCard } from "@/components/admin/security/TransactionPinCard";
 import { useAuth } from "@/context/auth-context";
 import {
   beginMfaSetup,
@@ -68,7 +69,7 @@ export function SecurityPage() {
       <PageHeading
         eyebrow="Your account"
         title="Security"
-        description="Two-step login asks for a code from your phone when you sign in, and again before refunds, transfer approvals, money settings and staff changes."
+        description="Two-step login protects your account with your phone. Once it's on, set a transaction PIN for everyday sign-ins and to approve refunds, transfers, money settings and staff changes."
       />
 
       {error && <p className="rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">{error}</p>}
@@ -121,7 +122,7 @@ export function SecurityPage() {
                   setDisabling(false);
                   setPassword("");
                   setCode("");
-                  if (account) setAccount({ ...account, mfaEnabled: false });
+                  if (account) setAccount({ ...account, mfaEnabled: false, pinSet: false });
                   await load();
                 });
               }}
@@ -201,6 +202,16 @@ export function SecurityPage() {
             </Button>
           </div>
         </Card>
+      )}
+
+      {!recoveryCodes && status?.enabled && (
+        <TransactionPinCard
+          onSaved={async () => {
+            await load();
+            if (account) setAccount({ ...account, pinSet: true });
+          }}
+          status={status}
+        />
       )}
 
       <SignedInDevices />

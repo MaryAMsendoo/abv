@@ -338,6 +338,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </Link>
             </div>
           )}
+          {account?.mfaEnabled === true && account.pinSet === false && pathname !== "/admin/security" && (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand-copper/30 bg-brand-copper/5 px-4 py-3">
+              <p className="text-sm text-foreground">
+                <span className="font-semibold">Set your transaction PIN.</span> Then you sign in on this device with
+                the PIN, and approve refunds and other money actions with it instead of the authenticator code.
+              </p>
+              <Link
+                className="inline-flex min-h-9 items-center rounded-md bg-brand-copper px-3 text-sm font-semibold text-white"
+                href="/admin/security"
+              >
+                Set PIN
+              </Link>
+            </div>
+          )}
           {children}
         </main>
       </div>
