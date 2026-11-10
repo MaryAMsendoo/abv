@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/admin/ui/ConfirmProvider";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { DataTable } from "@/components/admin/ui/DataTable";
@@ -29,6 +30,7 @@ function statusTone(status: AdminOrderStatus): "brand" | "success" | "danger" | 
 }
 
 export function OrderDetailPage() {
+  const confirm = useConfirm();
   const { id } = useParams<{ id: string }>();
   const { account } = useAuth();
   const canDecide = account?.permissions.includes("orders.decide") ?? false;
@@ -217,14 +219,17 @@ export function OrderDetailPage() {
             {(isAccepted || isOnTransit) && canDecide && (
               <Button
                 disabled={saving}
-                onClick={() => {
-                  if (
-                    !window.confirm(
-                      "Cancel this order? Its stock goes back on sale and the customer is emailed. Any refund is decided and sent separately by the Super Admin from the Refunds section below.",
-                    )
-                  ) return;
-                  void transition("cancelled");
-                }}
+                onClick={() =>
+                  void confirm({
+                    title: "Cancel this order?",
+                    description:
+                      "The items go back on sale and the customer gets an email. If they paid, the Super Admin sends the refund from the Refunds box below.",
+                    confirmLabel: "Cancel order",
+                    cancelLabel: "Keep order",
+                  }).then((yes) => {
+                    if (yes) void transition("cancelled");
+                  })
+                }
                 variant="outline"
               >
                 Cancel order

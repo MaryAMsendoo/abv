@@ -2,7 +2,6 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { Input, Select, Textarea } from "@/components/ui/Input";
 import type { RealAdminProduct, RealCategory } from "@/services/catalogApi";
 import type { CouponInput, CouponScope, StaffCoupon } from "@/services/couponsApi";
@@ -99,15 +98,11 @@ export function CouponEditor({ existing, categories, products, busy, error, onSa
   const shown = formError || error;
 
   return (
-    <Card>
+    <div>
       <form className="grid gap-6" onSubmit={submit}>
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">{existing ? `Edit ${existing.code}` : "New coupon"}</h2>
-          <p className="mt-1 text-sm text-muted">
-            Customers type the code at checkout. The discount comes off the items, never the delivery fee, and is
-            rounded down to whole naira. Saving asks for your authenticator code.
-          </p>
-        </div>
+        <p className="text-sm text-muted">
+          The discount comes off the items, not delivery. Saving asks for your PIN.
+        </p>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
@@ -237,6 +232,6 @@ export function CouponEditor({ existing, categories, products, busy, error, onSa
           </Button>
         </div>
       </form>
-    </Card>
+    </div>
   );
 }

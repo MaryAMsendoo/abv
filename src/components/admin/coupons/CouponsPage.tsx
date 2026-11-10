@@ -1,5 +1,7 @@
 "use client";
 
+import { Modal } from "@/components/admin/ui/Modal";
+import { useConfirm } from "@/components/admin/ui/ConfirmProvider";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -46,6 +48,7 @@ function appliesTo(coupon: StaffCoupon): string {
 
 export function CouponsPage() {
   const stepUp = useStepUp();
+  const confirm = useConfirm();
   const [coupons, setCoupons] = useState<StaffCoupon[] | null>(null);
   const [categories, setCategories] = useState<RealCategory[]>([]);
   const [products, setProducts] = useState<RealAdminProduct[]>([]);
@@ -121,7 +124,13 @@ export function CouponsPage() {
 
       {notice && <p className="rounded-md border border-success/30 bg-success/5 p-3 text-sm text-foreground" role="status">{notice}</p>}
 
-      {editing !== null && (
+      <Modal
+        onClose={() => setEditing(null)}
+        open={editing !== null}
+        size="xl"
+        title={editing === null || editing === "new" ? "New coupon" : `Edit ${editing.code}`}
+      >
+        {editing !== null && (
         <CouponEditor
           busy={busy}
           categories={categories}
@@ -132,7 +141,8 @@ export function CouponsPage() {
           onSave={save}
           products={products}
         />
-      )}
+        )}
+      </Modal>
 
       {loadError ? (
         <EmptyState description={loadError} title="Coupons didn't load" />
@@ -203,11 +213,15 @@ export function CouponsPage() {
                         {coupon.uses === 0 && (
                           <Button
                             disabled={busy}
-                            onClick={() => {
-                              if (window.confirm(`Delete ${coupon.code}? This can't be undone.`)) {
-                                void run(() => deleteCoupon(coupon.id), `${coupon.code} was deleted.`);
-                              }
-                            }}
+                            onClick={() =>
+                              void confirm({
+                                title: `Delete ${coupon.code}?`,
+                                description: "Customers won't be able to use this code. This can't be undone.",
+                                confirmLabel: "Delete coupon",
+                              }).then((yes) => {
+                                if (yes) void run(() => deleteCoupon(coupon.id), `${coupon.code} was deleted.`);
+                              })
+                            }
                             variant="outline"
                           >
                             Delete

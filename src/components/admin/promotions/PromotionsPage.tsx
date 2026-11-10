@@ -1,5 +1,7 @@
 "use client";
 
+import { Modal } from "@/components/admin/ui/Modal";
+import { useConfirm } from "@/components/admin/ui/ConfirmProvider";
 import Image from "next/image";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
@@ -118,15 +120,11 @@ function PromotionEditor({ existing, categories, products, coupons, busy, error,
   const shown = formError || error;
 
   return (
-    <Card>
+    <div>
       <form className="grid gap-6" onSubmit={submit}>
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">{existing ? "Edit promotion" : "New promotion"}</h2>
-          <p className="mt-1 text-sm text-muted">
-            The full-width banner shows the first live banner; tiles show up to three. Use a landscape photo at least
-            1600 pixels wide, with the subject on the right so the words on the left stay readable.
-          </p>
-        </div>
+        <p className="text-sm text-muted">
+          Use a wide photo (at least 1600 pixels across) with the subject on the right, so the words stay easy to read.
+        </p>
 
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_16rem]">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -224,11 +222,12 @@ function PromotionEditor({ existing, categories, products, coupons, busy, error,
           </Button>
         </div>
       </form>
-    </Card>
+    </div>
   );
 }
 
 export function PromotionsPage() {
+  const confirm = useConfirm();
   const [promotions, setPromotions] = useState<StaffPromotion[] | null>(null);
   const [categories, setCategories] = useState<RealCategory[]>([]);
   const [products, setProducts] = useState<RealAdminProduct[]>([]);
@@ -282,7 +281,13 @@ export function PromotionsPage() {
 
       {notice && <p className="rounded-md border border-success/30 bg-success/5 p-3 text-sm text-foreground" role="status">{notice}</p>}
 
-      {editing !== null && (
+      <Modal
+        onClose={() => setEditing(null)}
+        open={editing !== null}
+        size="xl"
+        title={editing === null || editing === "new" ? "New promotion" : "Edit promotion"}
+      >
+        {editing !== null && (
         <PromotionEditor
           busy={busy}
           categories={categories}
@@ -300,7 +305,8 @@ export function PromotionsPage() {
           }}
           products={products}
         />
-      )}
+        )}
+      </Modal>
 
       {loadError ? (
         <EmptyState description={loadError} title="Promotions didn't load" />
@@ -332,11 +338,15 @@ export function PromotionsPage() {
                   </Button>
                   <Button
                     disabled={busy}
-                    onClick={() => {
-                      if (window.confirm(`Delete "${promotion.title}"?`)) {
-                        void run(() => deletePromotion(promotion.id), "Promotion deleted.");
-                      }
-                    }}
+                    onClick={() =>
+                      void confirm({
+                        title: `Delete "${promotion.title}"?`,
+                        description: "It comes off the homepage straight away. This can't be undone.",
+                        confirmLabel: "Delete promotion",
+                      }).then((yes) => {
+                        if (yes) void run(() => deletePromotion(promotion.id), "Promotion deleted.");
+                      })
+                    }
                     variant="outline"
                   >
                     Delete

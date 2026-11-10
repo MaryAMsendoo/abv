@@ -1,5 +1,6 @@
 "use client";
 
+import { useConfirm } from "@/components/admin/ui/ConfirmProvider";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -22,6 +23,7 @@ import {
 
 /** Refunds for one order: what was paid, what can still go back, and actions. */
 export function OrderRefunds({ orderId, onChanged }: { orderId: string; onChanged?: () => void }) {
+  const confirm = useConfirm();
   const { account } = useAuth();
   const stepUp = useStepUp();
   const permissions = account?.permissions ?? [];
@@ -192,8 +194,16 @@ export function OrderRefunds({ orderId, onChanged }: { orderId: string; onChange
               <div className="flex flex-wrap gap-3">
                 <Button
                   disabled={busy || !amountValid || reason.trim().length < 3}
-                  onClick={() => {
-                    if (!window.confirm(`Refund ${formatNaira(amountKobo / 100)} to the customer now?`)) return;
+                  onClick={async () => {
+                    const yes = await confirm({
+                      title: `Refund ${formatNaira(amountKobo / 100)}?`,
+                      description:
+                        summary.paymentMethod === "bank_transfer"
+                          ? "It's recorded now. Then pay it from ABV's bank account and mark it as paid here."
+                          : "The money goes back to the customer's card through Paystack. This can't be undone.",
+                      confirmLabel: "Refund now",
+                    });
+                    if (!yes) return;
                     void run(async () => {
                       await startRefund(orderId, amountKobo, reason.trim());
                       setOpen(false);

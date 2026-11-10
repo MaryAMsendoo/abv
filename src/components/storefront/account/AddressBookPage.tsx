@@ -1,5 +1,6 @@
 "use client";
 
+import { Modal } from "@/components/admin/ui/Modal";
 import { useEffect, useState, type FormEvent } from "react";
 import { AccountNavigation } from "@/components/storefront/account/AccountNavigation";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -180,15 +181,13 @@ export function AddressBookPage() {
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="Manage your verified delivery destinations."
-          eyebrow="Customer account"
+          description="Save the places you want orders delivered to."
+          eyebrow="My account"
           title="Address book"
           action={
-            !isEditing ? (
-              <Button onClick={beginAdd} variant="secondary">
-                Add address
-              </Button>
-            ) : undefined
+            <Button onClick={beginAdd} variant="secondary">
+              Add address
+            </Button>
           }
         />
         <div className="mt-6">
@@ -214,15 +213,17 @@ export function AddressBookPage() {
           </p>
         )}
 
-        {isEditing && (
-          <form
-            className="mb-6 mt-4 rounded-lg border border-border bg-white p-5 sm:p-6"
-            onSubmit={handleSubmit}
-          >
-            <h2 className="text-lg font-semibold text-foreground">
-              {editingAddressId ? "Edit address" : "Add a new address"}
-            </h2>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <Modal
+          onClose={() => {
+            setIsEditing(false);
+            setEditingAddressId(null);
+          }}
+          open={isEditing}
+          size="lg"
+          title={editingAddressId ? "Edit address" : "Add an address"}
+        >
+          <form onSubmit={handleSubmit}>
+            <div className="grid gap-4 sm:grid-cols-2">
               <Input
                 autoComplete="name"
                 id="address-name"
@@ -310,10 +311,12 @@ export function AddressBookPage() {
                 value={formValues.state}
               />
             </div>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Button type="submit" variant="secondary">
-                {editingAddressId ? "Save changes" : "Add address"}
-              </Button>
+            {error && isEditing && (
+              <p className="mt-4 text-sm text-danger" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="mt-6 flex flex-wrap justify-end gap-3">
               <Button
                 onClick={() => {
                   setIsEditing(false);
@@ -324,9 +327,12 @@ export function AddressBookPage() {
               >
                 Cancel
               </Button>
+              <Button type="submit" variant="secondary">
+                {editingAddressId ? "Save changes" : "Save address"}
+              </Button>
             </div>
           </form>
-        )}
+        </Modal>
 
         {loading ? (
           <p aria-busy="true" className="mt-6 text-sm text-muted">

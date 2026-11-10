@@ -3,12 +3,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Textarea } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { DataTable } from "@/components/admin/ui/DataTable";
-import { DataNotice } from "@/components/admin/ui/DataNotice";
+import { Modal } from "@/components/admin/ui/Modal";
 import {
   createRealCategory,
   listRealCategories,
@@ -35,6 +34,8 @@ export function CategoriesPage() {
   const [products, setProducts] = useState<RealAdminProduct[]>([]);
   const [draft, setDraft] = useState<CategoryDraft>({ name: "", slug: "", description: "" });
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [formError, setFormError] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -75,10 +76,10 @@ export function CategoriesPage() {
 
   async function submitCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
+    setFormError("");
     setNotice("");
     if (!draft.name.trim() || !draft.slug.trim()) {
-      setError("Enter both a category name and a valid slug.");
+      setFormError("Enter a name and a web address.");
       return;
     }
 
@@ -93,7 +94,7 @@ export function CategoriesPage() {
         setCategories((current) => current.map((category) =>
           category.id === editingId ? updated : category,
         ));
-        setNotice(`${updated.name} was updated.`);
+        setNotice(`${updated.name} was saved.`);
       } else {
         const created = await createRealCategory({
           name: draft.name.trim(),
@@ -102,16 +103,17 @@ export function CategoriesPage() {
           isVisible: false,
         });
         setCategories((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
-        setNotice(`${created.name} was created hidden. You can assign products before showing it.`);
+        setNotice(`${created.name} was added. It's hidden from the shop until you click Show.`);
       }
       setDraft({ name: "", slug: "", description: "" });
       setEditingId(null);
       setSlugTouched(false);
+      setFormOpen(false);
     } catch (requestError) {
-      setError(
+      setFormError(
         requestError instanceof Error
           ? requestError.message
-          : "The category could not be saved.",
+          : "The category couldn't be saved. Try again.",
       );
     } finally {
       setSaving(false);
@@ -139,7 +141,17 @@ export function CategoriesPage() {
     }
   }
 
+  function startAdding() {
+    setEditingId(null);
+    setDraft({ name: "", slug: "", description: "" });
+    setSlugTouched(false);
+    setFormError("");
+    setFormOpen(true);
+  }
+
   function startEditing(category: RealCategory) {
+    setFormError("");
+    setFormOpen(true);
     setEditingId(category.id);
     setDraft({
       name: category.name,
@@ -150,6 +162,7 @@ export function CategoriesPage() {
   }
 
   function cancelEdit() {
+    setFormOpen(false);
     setEditingId(null);
     setDraft({ name: "", slug: "", description: "" });
     setSlugTouched(false);
@@ -158,14 +171,11 @@ export function CategoriesPage() {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
-        eyebrow="Store management"
+        eyebrow="Products"
         title="Categories"
-        description="Manage the live product categories shared with the storefront."
+        description="Groups that help customers find products. Hide a category to take it off the shop."
+        action={<Button onClick={startAdding}>Add category</Button>}
       />
-      <DataNotice>
-        Category names, descriptions, slugs, and visibility are saved to the backend. Categories
-        cannot be deleted while products may refer to them; hide a category to remove it from shop navigation.
-      </DataNotice>
       {error && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">
           <span>{error}</span>
@@ -179,14 +189,18 @@ export function CategoriesPage() {
       ) : error && categories.length === 0 ? (
         <EmptyState
           action={<Button onClick={() => { setError(""); setLoading(true); setRetry((current) => current + 1); }} variant="outline">Retry</Button>}
-          description="The catalog API did not return categories. Try again when the service is available."
-          title="Categories unavailable"
+          description="Categories didn't load. Try again in a moment."
+          title="Something went wrong"
         />
       ) : categories.length === 0 ? (
-        <EmptyState description="Add a category before creating products." title="No categories yet" />
+        <EmptyState
+          action={<Button onClick={startAdding}>Add category</Button>}
+          description="Add a category before you add products."
+          title="No categories yet"
+        />
       ) : (
         <DataTable
-          caption="Production catalog categories and assigned products"
+          caption="Categories and how many products each has"
           columns={[
             {
               id: "category",
@@ -198,11 +212,11 @@ export function CategoriesPage() {
                 </div>
               ),
             },
-            { id: "description", header: "Introduction", cellClass: "max-w-[24rem] text-muted", render: (category) => category.description || "—" },
+            { id: "description", header: "Description", cellClass: "max-w-[24rem] text-muted", render: (category) => category.description || "—" },
             { id: "products", header: "Products", cellClass: "tabular-nums", render: (category) => productsInCategory(category.id) },
             {
               id: "visibility",
-              header: "Visibility",
+              header: "On the shop",
               render: (category) => <Badge tone={category.isVisible ? "success" : "neutral"}>{category.isVisible ? "Shown" : "Hidden"}</Badge>,
             },
             {
@@ -225,14 +239,14 @@ export function CategoriesPage() {
         />
       )}
 
-      <Card>
-        <h2 className="text-lg font-semibold text-foreground">{editingId ? "Edit category" : "Add a category"}</h2>
-        <p className="mt-2 text-sm leading-6 text-muted">
-          {editingId
-            ? "Save changes to the production category record."
-            : "New categories start hidden and can still be assigned to draft products. Show one when its storefront content is ready."}
-        </p>
-        <form className="mt-5 grid gap-5" onSubmit={(event) => void submitCategory(event)}>
+      <Modal
+        description={editingId ? undefined : "New categories stay hidden from the shop until you click Show."}
+        onClose={cancelEdit}
+        open={formOpen}
+        size="md"
+        title={editingId ? "Edit category" : "Add a category"}
+      >
+        <form className="grid gap-5" onSubmit={(event) => void submitCategory(event)}>
           <Input
             id="category-name"
             label="Name"
@@ -245,36 +259,44 @@ export function CategoriesPage() {
                 ...(!slugTouched ? { slug: toSlug(name) } : {}),
               }));
             }}
+            placeholder="e.g. Handbags"
             required
             value={draft.name}
           />
-          <Input
-            id="category-slug"
-            label="Slug"
-            maxLength={160}
-            onChange={(event) => {
-              setSlugTouched(true);
-              setDraft((current) => ({ ...current, slug: toSlug(event.target.value) }));
-            }}
-            pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
-            required
-            value={draft.slug}
-          />
+          <div className="grid gap-1">
+            <Input
+              id="category-slug"
+              label="Web address"
+              maxLength={160}
+              onChange={(event) => {
+                setSlugTouched(true);
+                setDraft((current) => ({ ...current, slug: toSlug(event.target.value) }));
+              }}
+              pattern="[a-z0-9]+(?:-[a-z0-9]+)*"
+              required
+              value={draft.slug}
+            />
+            <p className="text-xs text-muted">
+              The category page will be attractionsbyvera.com/categories/{draft.slug || "…"}
+            </p>
+          </div>
           <Textarea
             id="category-description"
-            label="Introduction text"
+            label="Description (optional)"
             maxLength={2000}
             onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))}
+            placeholder="A line shown at the top of the category page"
             value={draft.description}
           />
-          <div className="flex flex-wrap gap-3">
-            <Button disabled={saving} type="submit" variant="secondary">
+          {formError && <p className="text-sm text-danger" role="alert">{formError}</p>}
+          <div className="flex flex-wrap justify-end gap-3">
+            <Button disabled={saving} onClick={cancelEdit} type="button" variant="outline">Cancel</Button>
+            <Button disabled={saving} type="submit">
               {saving ? "Saving…" : editingId ? "Save changes" : "Add category"}
             </Button>
-            {editingId && <Button disabled={saving} onClick={cancelEdit} variant="outline">Cancel</Button>}
           </div>
         </form>
-      </Card>
+      </Modal>
     </div>
   );
 }

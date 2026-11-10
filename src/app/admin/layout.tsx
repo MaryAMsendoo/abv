@@ -3,6 +3,7 @@ import { AdminShell } from "@/components/admin/layout/AdminShell";
 import { AdminGate } from "@/components/admin/ui/AdminGate";
 import { StaffOnly } from "@/components/admin/ui/StaffOnly";
 import { StepUpProvider } from "@/components/admin/security/StepUpProvider";
+import { ConfirmProvider } from "@/components/admin/ui/ConfirmProvider";
 import { checkStaffSession } from "@/lib/staff-session";
 
 // Decided per request: the admin area is only ever sent to staff.
@@ -22,9 +23,11 @@ export default async function AdminLayout({
   return (
     <StaffOnly>
       <StepUpProvider>
-        <AdminShell>
-          <AdminGate>{children}</AdminGate>
-        </AdminShell>
+        <ConfirmProvider>
+          <AdminShell>
+            <AdminGate>{children}</AdminGate>
+          </AdminShell>
+        </ConfirmProvider>
       </StepUpProvider>
     </StaffOnly>
   );
