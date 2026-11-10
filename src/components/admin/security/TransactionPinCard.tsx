@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -17,41 +17,201 @@ function weakPinReason(pin: string): string | undefined {
   return undefined;
 }
 
+type Step = "pin" | "confirm" | "code";
+
+const STEPS: { id: Step; title: string; hint: string }[] = [
+  { id: "pin", title: "Choose a 6-digit PIN", hint: "Avoid easy PINs like 123456, 111111 or your birthday." },
+  { id: "confirm", title: "Type it again", hint: "Enter the same 6 digits to make sure there's no typo." },
+  { id: "code", title: "Confirm with your app", hint: "Enter the 6-digit code from your authenticator app." },
+];
+
+/**
+ * Setting or changing the PIN, one step at a time in a dialog. Each step
+ * moves on by itself when its 6 boxes are filled.
+ */
+function PinDialog({ changing, onClose, onSaved }: { changing: boolean; onClose: () => void; onSaved: () => void }) {
+  const [step, setStep] = useState<Step>("pin");
+  const [pin, setPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  // Escape closes; the page behind doesn't scroll while the dialog is open.
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  function choosePin(value: string) {
+    const weak = weakPinReason(value);
+    if (weak) {
+      setError(weak);
+      setPin("");
+      return;
+    }
+    setError("");
+    setStep("confirm");
+  }
+
+  function confirm(value: string) {
+    if (value !== pin) {
+      setError("The two PINs don't match. Choose your PIN again.");
+      setPin("");
+      setConfirmPin("");
+      setStep("pin");
+      return;
+    }
+    setError("");
+    setStep("code");
+  }
+
+  async function save(value: string) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await setTransactionPin(pin, value.trim());
+      onSaved();
+    } catch (saveError) {
+      setCode("");
+      setError(saveError instanceof Error ? saveError.message : "The PIN couldn't be saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const index = STEPS.findIndex((entry) => entry.id === step);
+  const current = STEPS[index]!;
+
+  return (
+    <div aria-labelledby="pin-dialog-title" aria-modal="true" className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog">
+      <button aria-label="Close" className="absolute inset-0 bg-black/50" onClick={onClose} tabIndex={-1} type="button" />
+      <div className="relative w-full max-w-md rounded-xl bg-white p-6 shadow-2xl sm:p-7">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-copper">
+              {changing ? "Change PIN" : "Set your PIN"} · Step {index + 1} of 3
+            </p>
+            <h2 className="mt-1 text-xl font-semibold text-foreground" id="pin-dialog-title">
+              {current.title}
+            </h2>
+          </div>
+          <button
+            aria-label="Close"
+            className="grid size-9 place-items-center rounded-full text-xl text-muted hover:bg-surface hover:text-foreground"
+            onClick={onClose}
+            type="button"
+          >
+            ×
+          </button>
+        </div>
+
+        <div aria-hidden="true" className="mt-4 grid grid-cols-3 gap-1.5">
+          {STEPS.map((entry, position) => (
+            <span className={`h-1 rounded-full ${position <= index ? "bg-brand-copper" : "bg-border"}`} key={entry.id} />
+          ))}
+        </div>
+
+        <p className="mt-5 text-sm leading-6 text-muted">{current.hint}</p>
+
+        <div className="mt-4">
+          {step === "pin" && (
+            <PinInput
+              autoFocus
+              id="pin-new"
+              invalid={Boolean(error)}
+              label="New PIN"
+              masked
+              onChange={(value) => {
+                setPin(value);
+                if (error) setError("");
+              }}
+              onComplete={choosePin}
+              value={pin}
+            />
+          )}
+          {step === "confirm" && (
+            <PinInput autoFocus id="pin-confirm" label="Confirm PIN" masked onChange={setConfirmPin} onComplete={confirm} value={confirmPin} />
+          )}
+          {step === "code" && (
+            <PinInput
+              autoFocus
+              disabled={busy}
+              id="pin-code"
+              invalid={Boolean(error)}
+              label="Authenticator code"
+              onChange={(value) => {
+                setCode(value);
+                if (error) setError("");
+              }}
+              onComplete={(value) => void save(value)}
+              value={code}
+            />
+          )}
+        </div>
+
+        {error && (
+          <p className="mt-3 text-sm text-danger" role="alert">
+            {error}
+          </p>
+        )}
+        {busy && (
+          <p className="mt-3 text-sm text-muted" role="status">
+            Saving…
+          </p>
+        )}
+
+        <div className="mt-6 flex flex-wrap justify-between gap-3">
+          {index > 0 ? (
+            <Button
+              disabled={busy}
+              onClick={() => {
+                setError("");
+                if (step === "confirm") {
+                  setConfirmPin("");
+                  setPin("");
+                  setStep("pin");
+                } else {
+                  setCode("");
+                  setConfirmPin("");
+                  setStep("confirm");
+                }
+              }}
+              variant="outline"
+            >
+              Back
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button disabled={busy} onClick={onClose} variant="outline">
+            Cancel
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * The transaction PIN: signs in on devices you've used within 30 days, and
  * approves each money or staff action. Setting or changing it needs a code
  * from the authenticator app.
  */
 export function TransactionPinCard({ status, onSaved }: { status: MfaStatus; onSaved: () => Promise<void> }) {
-  const [editing, setEditing] = useState(false);
-  const [pin, setPin] = useState("");
-  const [confirmPin, setConfirmPin] = useState("");
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setError("");
-    const weak = weakPinReason(pin);
-    if (weak) return setError(weak);
-    if (pin !== confirmPin) return setError("The two PINs don't match.");
-    setBusy(true);
-    try {
-      await setTransactionPin(pin, code.trim());
-      setEditing(false);
-      setPin("");
-      setConfirmPin("");
-      setCode("");
-      setNotice(status.pinSet ? "PIN changed." : "PIN set. You'll use it from your next sign-in on this device.");
-      await onSaved();
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "The PIN couldn't be saved.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   const locked = status.pinLockedUntil ? new Date(status.pinLockedUntil) : null;
 
@@ -72,62 +232,32 @@ export function TransactionPinCard({ status, onSaved }: { status: MfaStatus; onS
         <p className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
           Too many wrong PINs. It unlocks at{" "}
           {locked.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}; until then use the
-          authenticator code, or set a new PIN below.
+          authenticator code, or set a new PIN.
         </p>
       )}
       {notice && <p className="text-sm text-success" role="status">{notice}</p>}
+      <div>
+        <Button
+          onClick={() => {
+            setOpen(true);
+            setNotice("");
+          }}
+          variant={status.pinSet ? "outline" : "primary"}
+        >
+          {status.pinSet ? "Change PIN" : "Set your PIN"}
+        </Button>
+      </div>
 
-      {editing ? (
-        <form className="grid max-w-md gap-5" onSubmit={(event) => void submit(event)}>
-          <div className="grid gap-2">
-            <label className="text-sm font-medium text-foreground" htmlFor="pin-new">
-              {status.pinSet ? "New PIN" : "Choose a 6-digit PIN"}
-            </label>
-            <PinInput autoFocus id="pin-new" label="New PIN" masked onChange={setPin} value={pin} />
-          </div>
-          <div className="grid gap-2">
-            <label className="text-sm font-medium text-foreground" htmlFor="pin-confirm">
-              Type it again
-            </label>
-            <PinInput
-              id="pin-confirm"
-              invalid={confirmPin.length === 6 && confirmPin !== pin}
-              label="Confirm PIN"
-              masked
-              onChange={setConfirmPin}
-              value={confirmPin}
-            />
-          </div>
-          <div className="grid gap-2">
-            <label className="text-sm font-medium text-foreground" htmlFor="pin-code">
-              Code from your authenticator app
-            </label>
-            <PinInput id="pin-code" label="Authenticator code" onChange={setCode} value={code} />
-          </div>
-          <p className="text-xs text-muted">Avoid easy PINs like 123456, 111111 or your birthday.</p>
-          {error && <p className="text-sm text-danger" role="alert">{error}</p>}
-          <div className="flex flex-wrap gap-3">
-            <Button disabled={busy || pin.length < 6 || confirmPin.length < 6 || code.trim().length < 6} type="submit">
-              {busy ? "Saving…" : status.pinSet ? "Change PIN" : "Set PIN"}
-            </Button>
-            <Button onClick={() => setEditing(false)} type="button" variant="outline">
-              Cancel
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <div>
-          <Button
-            onClick={() => {
-              setEditing(true);
-              setNotice("");
-              setError("");
-            }}
-            variant={status.pinSet ? "outline" : "primary"}
-          >
-            {status.pinSet ? "Change PIN" : "Set your PIN"}
-          </Button>
-        </div>
+      {open && (
+        <PinDialog
+          changing={status.pinSet}
+          onClose={() => setOpen(false)}
+          onSaved={() => {
+            setOpen(false);
+            setNotice(status.pinSet ? "PIN changed." : "PIN set. You'll use it from your next sign-in on this device.");
+            void onSaved();
+          }}
+        />
       )}
     </Card>
   );
