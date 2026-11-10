@@ -15,53 +15,160 @@ type AdminNavigationItem = {
   permission: string | string[];
 };
 
+/** A main menu entry that opens to show its pages. */
 type AdminNavigationGroup = {
   label: string;
-  items: AdminNavigationItem[];
+  icon: IconName;
+  children: AdminNavigationItem[];
 };
 
-const navigationGroups: AdminNavigationGroup[] = [
+type AdminNavigationEntry = AdminNavigationItem | AdminNavigationGroup;
+
+const navigation: AdminNavigationEntry[] = [
+  { href: "/admin", label: "Dashboard", icon: "grid", permission: "orders.read" },
   {
-    label: "Overview",
-    items: [{ href: "/admin", label: "Dashboard", icon: "grid", permission: "orders.read" }],
-  },
-  {
-    label: "Store management",
-    items: [
-      { href: "/admin/products", label: "Products", icon: "package", permission: "catalog.manage" },
+    label: "Products",
+    icon: "package",
+    children: [
+      { href: "/admin/products", label: "All products", icon: "package", permission: "catalog.manage" },
       { href: "/admin/categories", label: "Categories", icon: "layers", permission: "catalog.manage" },
       { href: "/admin/inventory", label: "Inventory", icon: "chart", permission: "inventory.read" },
-      { href: "/admin/orders", label: "Orders", icon: "cart", permission: "orders.read" },
+    ],
+  },
+  {
+    label: "Orders",
+    icon: "cart",
+    children: [
+      { href: "/admin/orders", label: "All orders", icon: "cart", permission: "orders.read" },
       { href: "/admin/orders/problems", label: "Order problems", icon: "cart", permission: "orders.read" },
-      { href: "/admin/customers", label: "Customers", icon: "users", permission: "customers.read" },
-      { href: "/admin/payments", label: "Payments", icon: "shield", permission: "orders.read" },
+    ],
+  },
+  { href: "/admin/customers", label: "Customers", icon: "users", permission: "customers.read" },
+  {
+    label: "Payments",
+    icon: "shield",
+    children: [
+      { href: "/admin/payments", label: "All payments", icon: "shield", permission: "orders.read" },
       { href: "/admin/payments/bank-transfers", label: "Bank transfers", icon: "shield", permission: "payments.verify" },
       { href: "/admin/payments/refunds", label: "Refunds", icon: "shield", permission: ["refunds.create", "refunds.approve"] },
     ],
   },
   {
     label: "Marketing",
-    items: [
-      { href: "/admin/reviews", label: "Reviews", icon: "star", permission: "reviews.manage" },
-      { href: "/admin/coupons", label: "Coupons", icon: "star", permission: "coupons.manage" },
+    icon: "megaphone",
+    children: [
       { href: "/admin/promotions", label: "Promotions", icon: "layers", permission: "promotions.manage" },
+      { href: "/admin/coupons", label: "Coupons", icon: "tag", permission: "coupons.manage" },
+      { href: "/admin/reviews", label: "Reviews", icon: "star", permission: "reviews.manage" },
     ],
   },
-  {
-    label: "Insights & setup",
-    items: [
-      { href: "/admin/reports", label: "Reports", icon: "chart", permission: "orders.read" },
-      { href: "/admin/finance", label: "Finance", icon: "chart", permission: "finance.read" },
-      { href: "/admin/roles", label: "Roles", icon: "users", permission: "staff.manage" },
-      {
-        href: "/admin/settings",
-        label: "Settings",
-        icon: "settings",
-        permission: ["settings.read", "delivery_zones.manage"],
-      },
-    ],
-  },
+  { href: "/admin/reports", label: "Reports", icon: "chart", permission: "orders.read" },
+  { href: "/admin/finance", label: "Finance", icon: "chart", permission: "finance.read" },
+  { href: "/admin/roles", label: "Staff & roles", icon: "users", permission: "staff.manage" },
+  { href: "/admin/settings", label: "Settings", icon: "settings", permission: ["settings.read", "delivery_zones.manage"] },
 ];
+
+function isGroup(entry: AdminNavigationEntry): entry is AdminNavigationGroup {
+  return "children" in entry;
+}
+
+const allPages: AdminNavigationItem[] = navigation.flatMap((entry) => (isGroup(entry) ? entry.children : [entry]));
+
+/**
+ * The page the address belongs to: the most specific match, so
+ * /admin/payments/refunds is "Refunds", not "All payments".
+ */
+function currentPage(pathname: string): AdminNavigationItem | undefined {
+  return allPages
+    .filter((item) =>
+      item.href === "/admin" ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`),
+    )
+    .sort((a, b) => b.href.length - a.href.length)[0];
+}
+
+function allowed(item: AdminNavigationItem, permissions: string[]): boolean {
+  return (Array.isArray(item.permission) ? item.permission : [item.permission]).some((permission) =>
+    permissions.includes(permission),
+  );
+}
+
+function NavLink({
+  item,
+  active,
+  nested = false,
+  onNavigate,
+}: {
+  item: AdminNavigationItem;
+  active: boolean;
+  nested?: boolean;
+  onNavigate?: () => void;
+}) {
+  return (
+    <Link
+      aria-current={active ? "page" : undefined}
+      className={`flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
+        nested ? "min-h-10 pl-11" : ""
+      } ${
+        active
+          ? "bg-white/12 text-white shadow-[inset_3px_0_0_var(--brand-gold)]"
+          : "text-white/70 hover:bg-white/8 hover:text-white"
+      }`}
+      href={item.href}
+      onClick={onNavigate}
+      prefetch={item.href === "/admin" ? undefined : false}
+    >
+      {!nested && <Icon className="size-[1.125rem] shrink-0" name={item.icon} />}
+      <span>{item.label}</span>
+    </Link>
+  );
+}
+
+function NavGroup({
+  group,
+  pages,
+  activeHref,
+  onNavigate,
+}: {
+  group: AdminNavigationGroup;
+  pages: AdminNavigationItem[];
+  activeHref: string | undefined;
+  onNavigate?: () => void;
+}) {
+  const containsActive = pages.some((page) => page.href === activeHref);
+  // Opens by itself on its own pages; the person can open or close it any time.
+  const [open, setOpen] = useState(containsActive);
+  useEffect(() => {
+    if (containsActive) setOpen(true);
+  }, [containsActive]);
+  const panelId = `admin-nav-${group.label.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+
+  return (
+    <li>
+      <button
+        aria-controls={panelId}
+        aria-expanded={open}
+        className={`flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-left text-sm font-medium transition-colors ${
+          containsActive && !open ? "bg-white/12 text-white" : containsActive ? "text-white" : "text-white/70 hover:bg-white/8 hover:text-white"
+        }`}
+        onClick={() => setOpen((current) => !current)}
+        type="button"
+      >
+        <Icon className="size-[1.125rem] shrink-0" name={group.icon} />
+        <span className="flex-1">{group.label}</span>
+        <Icon className={`size-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} name="chevron-down" />
+      </button>
+      {open && (
+        <ul className="mt-1 grid gap-0.5" id={panelId}>
+          {pages.map((page) => (
+            <li key={page.href}>
+              <NavLink active={page.href === activeHref} item={page} nested onNavigate={onNavigate} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
 
 function AdminNavigation({
   pathname,
@@ -72,51 +179,36 @@ function AdminNavigation({
   permissions: string[];
   onNavigate?: () => void;
 }) {
+  const activeHref = currentPage(pathname)?.href;
+
   return (
-    <nav aria-label="Admin navigation" className="space-y-6 px-3 py-5">
-      {navigationGroups.map((group) => {
-        const items = group.items.filter((item) =>
-          (Array.isArray(item.permission) ? item.permission : [item.permission]).some(
-            (permission) => permissions.includes(permission),
-          ),
-        );
-        if (items.length === 0) return null;
-
-        return (
-          <div key={group.label}>
-            <h2 className="mb-2 px-3 text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-white/45">
-              {group.label}
-            </h2>
-            <ul className="grid gap-1">
-              {items.map((item) => {
-                const isActive =
-                  item.href === "/admin"
-                    ? pathname === item.href
-                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
-
-                return (
-                  <li key={item.href}>
-                    <Link
-                      aria-current={isActive ? "page" : undefined}
-                      className={`flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors ${
-                        isActive
-                          ? "bg-white/12 text-white shadow-[inset_3px_0_0_var(--brand-gold)]"
-                          : "text-white/70 hover:bg-white/8 hover:text-white"
-                      }`}
-                      href={item.href}
-                      prefetch={item.href === "/admin" ? undefined : false}
-                      onClick={onNavigate}
-                    >
-                      <Icon className="size-[1.125rem] shrink-0" name={item.icon} />
-                      <span>{item.label}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        );
-      })}
+    <nav aria-label="Admin navigation" className="px-3 py-5">
+      <ul className="grid gap-1">
+        {navigation.map((entry) => {
+          if (!isGroup(entry)) {
+            if (!allowed(entry, permissions)) return null;
+            return (
+              <li key={entry.href}>
+                <NavLink active={entry.href === activeHref} item={entry} onNavigate={onNavigate} />
+              </li>
+            );
+          }
+          const pages = entry.children.filter((page) => allowed(page, permissions));
+          if (pages.length === 0) return null;
+          // Only one page allowed: a plain link, named after the group.
+          if (pages.length === 1) {
+            const only = { ...pages[0]!, label: entry.label, icon: entry.icon };
+            return (
+              <li key={entry.label}>
+                <NavLink active={only.href === activeHref} item={only} onNavigate={onNavigate} />
+              </li>
+            );
+          }
+          return (
+            <NavGroup activeHref={activeHref} group={entry} key={entry.label} onNavigate={onNavigate} pages={pages} />
+          );
+        })}
+      </ul>
     </nav>
   );
 }
@@ -173,15 +265,7 @@ function AdminSidebar({
 }
 
 function getCurrentSection(pathname: string) {
-  const route = navigationGroups
-    .flatMap((group) => group.items)
-    .find((item) =>
-      item.href === "/admin"
-        ? pathname === item.href
-        : pathname === item.href || pathname.startsWith(`${item.href}/`),
-    );
-
-  return route?.label ?? "Dashboard";
+  return currentPage(pathname)?.label ?? "Dashboard";
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
