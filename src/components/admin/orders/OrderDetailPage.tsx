@@ -1,5 +1,6 @@
 "use client";
 
+import { orderStatusLabel, paymentStatusLabel } from "@/lib/status-labels";
 import { useConfirm } from "@/components/admin/ui/ConfirmProvider";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
@@ -84,7 +85,7 @@ export function OrderDetailPage() {
     try {
       await updateAdminOrderStatus(detail.order.id, status, note.trim() || undefined);
       await reloadDetail();
-      setNotice(`Order updated to ${status.replaceAll("_", " ")}.`);
+      setNotice(`Order is now: ${orderStatusLabel(status)}.`);
     } catch (requestError) {
       setActionError(
         requestError instanceof Error ? requestError.message : "The order update failed.",
@@ -123,7 +124,7 @@ export function OrderDetailPage() {
   if (!detail) {
     return (
       <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
-        <PageHeading eyebrow="Store management" title="Order" />
+        <PageHeading eyebrow="Orders" title="Order" />
         <EmptyState
           action={
             error.toLowerCase().includes("not found") ? (
@@ -132,7 +133,7 @@ export function OrderDetailPage() {
               <Button onClick={() => setRetry((current) => current + 1)} variant="outline">Try again</Button>
             )
           }
-          description={error || "No order record is available."}
+          description={error || "This order couldn't be found."}
           title={error.toLowerCase().includes("not found") ? "Order not found" : "Order unavailable"}
         />
       </div>
@@ -155,7 +156,7 @@ export function OrderDetailPage() {
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
         description={`Placed ${formatDateTime(order.createdAt)}`}
-        eyebrow="Store management"
+        eyebrow="Orders"
         title={order.orderNumber}
         action={<ButtonLink href="/admin/orders" variant="outline">Back to orders</ButtonLink>}
       />
@@ -251,7 +252,7 @@ export function OrderDetailPage() {
           <dl className="mt-4 grid gap-3 text-sm">
             <div className="flex items-center justify-between gap-4">
               <dt className="text-muted">Order status</dt>
-              <dd><Badge tone={statusTone(order.status)}>{order.status.replaceAll("_", " ")}</Badge></dd>
+              <dd><Badge tone={statusTone(order.status)}>{orderStatusLabel(order.status)}</Badge></dd>
             </div>
             <div className="flex items-center justify-between gap-4">
               <dt className="text-muted">Items count</dt>
@@ -298,7 +299,7 @@ export function OrderDetailPage() {
             </div>
             <div className="flex items-center justify-between gap-4">
               <dt className="text-muted">Status</dt>
-              <dd><Badge tone={order.paymentStatus === "paid" ? "success" : "warning"}>{order.paymentStatus.replaceAll("_", " ")}</Badge></dd>
+              <dd><Badge tone={order.paymentStatus === "paid" ? "success" : "warning"}>{paymentStatusLabel(order.paymentStatus)}</Badge></dd>
             </div>
             {order.paystackReference && (
               <div><dt className="text-muted">Paystack reference</dt><dd className="break-all font-mono text-xs text-foreground">{order.paystackReference}</dd></div>
@@ -312,7 +313,7 @@ export function OrderDetailPage() {
           </dl>
           {paymentDetails.codCollection && (
             <div className="mt-4 border-t border-border pt-4 text-sm">
-              <h3 className="font-semibold text-foreground">COD collection record</h3>
+              <h3 className="font-semibold text-foreground">Cash collected (old cash-on-delivery order)</h3>
               <p className="mt-2 text-muted">
                 {formatNaira(Number(paymentDetails.codCollection.amountKobo) / 100)} collected
                 {paymentDetails.codCollection.collectedBy ? ` by ${paymentDetails.codCollection.collectedBy}` : ""}
@@ -376,7 +377,7 @@ export function OrderDetailPage() {
             caption="Order status history and staff notes"
             columns={[
               { id: "date", header: "Date", render: (entry) => formatDateTime(entry.createdAt) },
-              { id: "change", header: "Status change", render: (entry) => `${entry.previousStatus?.replaceAll("_", " ") ?? "Created"} → ${entry.nextStatus.replaceAll("_", " ")}` },
+              { id: "change", header: "Status change", render: (entry) => `${entry.previousStatus ? orderStatusLabel(entry.previousStatus) : "Placed"} → ${orderStatusLabel(entry.nextStatus)}` },
               { id: "actor", header: "Changed by", render: (entry) => entry.actorName ?? "System" },
               { id: "note", header: "Note", render: (entry) => entry.note ?? "—" },
             ]}

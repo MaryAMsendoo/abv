@@ -62,7 +62,7 @@ export function BankTransferDetailPage({ transferId }: { transferId: string }) {
       setNotice(
         result === "approved"
           ? "Approved. The order is now paid and can be accepted."
-          : "First approval recorded. A different staff member must now give the second approval.",
+          : "First approval saved. Another staff member now needs to approve it too.",
       );
       await load();
     } catch (approveError) {
@@ -78,7 +78,7 @@ export function BankTransferDetailPage({ transferId }: { transferId: string }) {
     setNotice("");
     try {
       await stepUp(() => rejectBankTransfer(transferId, reason.trim()));
-      setNotice("Rejected. The order was cancelled, its stock released, and the customer emailed.");
+      setNotice("Rejected. The order was cancelled and the customer was emailed.");
       setRejecting(false);
       await load();
     } catch (rejectError) {
@@ -181,7 +181,7 @@ export function BankTransferDetailPage({ transferId }: { transferId: string }) {
 
           {gaveFirstApproval ? (
             <p className="mt-4 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-sm text-foreground">
-              You gave the first approval. A different staff member must give the second.
+              You approved it. Another staff member needs to approve it too.
             </p>
           ) : (
             <div className="mt-4 grid max-w-md gap-3">

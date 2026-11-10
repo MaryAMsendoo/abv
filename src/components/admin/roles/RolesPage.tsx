@@ -359,7 +359,7 @@ export function RolesPage() {
 
       <section className="grid gap-4">
         <div>
-          <h2 className="text-xl font-semibold text-foreground">Pending invitations</h2>
+          <h2 className="text-xl font-semibold text-foreground">Invitations waiting</h2>
           <p className="mt-1 text-sm text-muted">Invitations nobody has accepted yet. They expire after 24 hours.</p>
         </div>
         {loading ? (

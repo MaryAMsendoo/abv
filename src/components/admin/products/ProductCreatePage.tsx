@@ -6,7 +6,6 @@ import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
-import { DataNotice } from "@/components/admin/ui/DataNotice";
 import {
   emptyProductForm,
   parseVariantGroups,
@@ -117,13 +116,9 @@ export function ProductCreatePage() {
       <PageHeading
         eyebrow="Store management"
         title="Create product"
-        description="Fill in the details, add photos, then save it as a draft to finish later, or publish it straight to the shop."
+        description="Save as a draft to finish later, or publish it to the shop now."
         action={<ButtonLink href="/admin/products" variant="outline">Back to products</ButtonLink>}
       />
-      <DataNotice>
-        Only the name, category and price are required. Photos, variants and stock can be changed later
-        from the product page and Inventory.
-      </DataNotice>
       {error && (
         <p className="rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">
           {error}

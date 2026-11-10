@@ -58,7 +58,7 @@ export function RefundsPage() {
       <PageHeading
         eyebrow="Payments"
         title="Refunds"
-        description="Every refund, with bank refunds to pay and anything Paystack couldn't finish listed first. Refunds are started by the Super Admin from the order page."
+        description="Every refund. Ones that need your action come first. To refund an order, open the order."
       />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="w-full max-w-xs">

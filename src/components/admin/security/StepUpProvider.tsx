@@ -186,8 +186,8 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
                 <div>
                   <h2 className="text-lg font-semibold text-foreground" id="step-up-title">Set up two-step login first</h2>
                   <p className="mt-1 text-sm leading-6 text-muted">
-                    Refunds, bank transfer approvals, money settings and staff changes need two-step login, then a
-                    transaction PIN. It takes about two minutes with an authenticator app on your phone.
+                    Refunds, transfer approvals, money settings and staff changes need two-step login and a PIN.
+                    It takes about two minutes.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-3">

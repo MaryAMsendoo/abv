@@ -1,5 +1,6 @@
 "use client";
 
+import { customerOrderStatusLabel } from "@/lib/status-labels";
 import { useState } from "react";
 import { formatNaira } from "@/lib/currency";
 import { Badge } from "@/components/ui/Badge";
@@ -11,14 +12,6 @@ type OrderCardProps = {
   onOrderUpdated?: () => void;
 };
 
-const statusLabels: Record<CustomerOrder["status"], string> = {
-  pending: "Pending",
-  accepted: "Accepted",
-  rejected: "Rejected",
-  cancelled: "Cancelled",
-  on_transit: "On Transit",
-  delivered: "Delivered",
-};
 
 export function OrderCard({ order, onOrderUpdated }: OrderCardProps) {
   const [confirmingCancel, setConfirmingCancel] = useState(false);
@@ -75,7 +68,7 @@ export function OrderCard({ order, onOrderUpdated }: OrderCardProps) {
                   : "warning"
             }
           >
-            {statusLabels[order.status]}
+            {customerOrderStatusLabel(order.status)}
           </Badge>
         </div>
       </div>

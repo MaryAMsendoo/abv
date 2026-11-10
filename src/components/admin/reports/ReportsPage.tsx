@@ -96,9 +96,9 @@ export function ReportsPage() {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
-        eyebrow="Store administration"
+        eyebrow="Reports"
         title="Reports"
-        description="Operational sales, payment, fulfillment, customer, and inventory reports from live records."
+        description="Sales, deliveries, top products and customers for the dates you pick. Download as a spreadsheet or PDF."
         action={
           report && (
             <div className="flex flex-wrap gap-2">
@@ -166,16 +166,16 @@ export function ReportsPage() {
         <>
           {loading && <p aria-live="polite" className="text-sm text-muted">Refreshing report…</p>}
           <StatGrid>
-            <StatCard label="Settled sales" value={formatNaira(report.summary.settledKobo / 100)} hint={`${report.summary.settledOrders} settled orders`} />
+            <StatCard label="Sales" value={formatNaira(report.summary.settledKobo / 100)} hint={`${report.summary.settledOrders} settled orders`} />
             <StatCard label="Orders" value={String(report.summary.totalOrders)} hint={`${report.summary.unitsSold} units in settled orders`} />
-            <StatCard label="Average settled order" value={formatNaira(report.summary.averageSettledOrderKobo / 100)} hint="Includes delivery fees." />
-            <StatCard label="COD outstanding" value={formatNaira(report.summary.outstandingCodKobo / 100)} hint={`${report.summary.outstandingCodOrders} orders awaiting collection`} />
+            <StatCard label="Average order" value={formatNaira(report.summary.averageSettledOrderKobo / 100)} hint="Includes delivery fees." />
+            <StatCard label="Cash on delivery owed (old orders)" value={formatNaira(report.summary.outstandingCodKobo / 100)} hint={`${report.summary.outstandingCodOrders} orders awaiting collection`} />
           </StatGrid>
 
           <div className="grid gap-6 xl:grid-cols-2">
             <Card>
               <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-lg font-semibold text-foreground">Settled sales trend</h2>
+                <h2 className="text-lg font-semibold text-foreground">Sales over time</h2>
                 <Badge tone="neutral">Weekly · UTC</Badge>
               </div>
               <TrendChart
@@ -185,11 +185,11 @@ export function ReportsPage() {
               />
             </Card>
             <Card>
-              <h2 className="mb-4 text-lg font-semibold text-foreground">Fulfillment</h2>
+              <h2 className="mb-4 text-lg font-semibold text-foreground">Deliveries</h2>
               <dl className="grid gap-3 text-sm">
-                <div className="flex justify-between gap-3"><dt className="text-muted">Delivered in period</dt><dd className="font-semibold tabular-nums">{report.fulfillment.deliveredOrders}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-muted">Currently accepted</dt><dd className="font-semibold tabular-nums">{report.fulfillment.currentlyAccepted}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-muted">Currently in transit</dt><dd className="font-semibold tabular-nums">{report.fulfillment.currentlyInTransit}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Delivered in these dates</dt><dd className="font-semibold tabular-nums">{report.fulfillment.deliveredOrders}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Being prepared now</dt><dd className="font-semibold tabular-nums">{report.fulfillment.currentlyAccepted}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">On the way now</dt><dd className="font-semibold tabular-nums">{report.fulfillment.currentlyInTransit}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-muted">Average delivery time</dt><dd className="font-semibold tabular-nums">{report.fulfillment.averageDeliveryHours.toFixed(1)} hours</dd></div>
               </dl>
             </Card>
@@ -202,7 +202,7 @@ export function ReportsPage() {
                 caption="Settled and outstanding amounts by payment method"
                 columns={[
                   { id: "method", header: "Method", render: (row) => paymentLabel(row.method) },
-                  { id: "settled", header: "Settled", cellClass: "tabular-nums", render: (row) => `${row.settledOrders} · ${formatNaira(row.settledKobo / 100)}` },
+                  { id: "settled", header: "Paid", cellClass: "tabular-nums", render: (row) => `${row.settledOrders} · ${formatNaira(row.settledKobo / 100)}` },
                   { id: "outstanding", header: "Outstanding", cellClass: "tabular-nums", render: (row) => `${row.outstandingOrders} · ${formatNaira(row.outstandingKobo / 100)}` },
                 ]}
                 rowKey={(row) => row.method}
@@ -216,7 +216,7 @@ export function ReportsPage() {
                 columns={[
                   { id: "status", header: "Status", render: (row) => <span className="capitalize">{statusLabel(row.status)}</span> },
                   { id: "count", header: "Orders", cellClass: "tabular-nums", render: (row) => row.orderCount },
-                  { id: "settled", header: "Settled amount", cellClass: "tabular-nums", render: (row) => formatNaira(row.settledKobo / 100) },
+                  { id: "settled", header: "Amount paid", cellClass: "tabular-nums", render: (row) => formatNaira(row.settledKobo / 100) },
                 ]}
                 rowKey={(row) => row.status}
                 rows={report.ordersByStatus}
@@ -234,7 +234,7 @@ export function ReportsPage() {
                 { id: "units", header: "Units", cellClass: "tabular-nums", render: (row) => row.unitsSold },
                 { id: "value", header: "Line value", cellClass: "tabular-nums", render: (row) => formatNaira(row.lineValueKobo / 100) },
               ]}
-              emptyState={<EmptyState title="No category sales" description="Settled product sales will be grouped here." />}
+              emptyState={<EmptyState title="No category sales" description="Sales by category show here once orders are paid." />}
               rowKey={(row) => row.categoryId}
               rows={report.categories}
             />
@@ -250,9 +250,9 @@ export function ReportsPage() {
                 { id: "units", header: "Units sold", cellClass: "tabular-nums", render: (row) => row.unitsSold },
                 { id: "value", header: "Line value", cellClass: "tabular-nums", render: (row) => formatNaira(row.lineValueKobo / 100) },
                 { id: "stock", header: "Available now", cellClass: "tabular-nums", render: (row) => row.availableStock },
-                { id: "state", header: "Publication", render: (row) => <span className="capitalize">{row.publicationState}</span> },
+                { id: "state", header: "Status", render: (row) => <span className="capitalize">{row.publicationState}</span> },
               ]}
-              emptyState={<EmptyState title="No product sales" description="Product performance will appear after settled orders." />}
+              emptyState={<EmptyState title="No product sales" description="Product sales show here once orders are paid." />}
               rowKey={(row) => row.productId}
               rows={report.products}
             />
@@ -267,10 +267,10 @@ export function ReportsPage() {
                   { id: "customer", header: "Customer", render: (row) => <TableRowLink href={`/admin/customers/${row.customerId}`}>{row.name}</TableRowLink> },
                   { id: "city", header: "City", render: (row) => row.city || "—" },
                   { id: "orders", header: "Orders", cellClass: "tabular-nums", render: (row) => row.orderCount },
-                  { id: "settled", header: "Settled", cellClass: "tabular-nums", render: (row) => formatNaira(row.settledKobo / 100) },
+                  { id: "settled", header: "Paid", cellClass: "tabular-nums", render: (row) => formatNaira(row.settledKobo / 100) },
                   { id: "last", header: "Last order", render: (row) => row.lastOrderAt ? formatDateTime(row.lastOrderAt) : "—" },
                 ]}
-                emptyState={<EmptyState title="No customer sales" description="Customers with settled orders will appear here." />}
+                emptyState={<EmptyState title="No customer sales" description="Your top customers show here once orders are paid." />}
                 rowKey={(row) => row.customerId}
                 rows={report.customers}
               />
@@ -292,14 +292,14 @@ export function ReportsPage() {
               <Badge tone="warning">{report.inventory.lowStockVariants} variants</Badge>
             </div>
             <DataTable
-              caption="Inventory variants at or below reorder point"
+              caption="Items at or below their low-stock level"
               columns={[
                 { id: "product", header: "Product", render: (row) => row.productName },
                 { id: "sku", header: "SKU", render: (row) => row.sku },
                 { id: "available", header: "Available", cellClass: "tabular-nums", render: (row) => row.available },
-                { id: "reorder", header: "Reorder point", cellClass: "tabular-nums", render: (row) => row.reorderPoint },
+                { id: "reorder", header: "Low at", cellClass: "tabular-nums", render: (row) => row.reorderPoint },
               ]}
-              emptyState={<EmptyState title="No low-stock variants" description="All tracked stock is above reorder point." />}
+              emptyState={<EmptyState title="Nothing is running low" description="Every item has more than its low-stock level." />}
               rowKey={(row) => row.variantId}
               rows={report.inventory.variants}
             />
@@ -309,7 +309,7 @@ export function ReportsPage() {
           </section>
         </>
       ) : !error ? (
-        <EmptyState title="Report unavailable" description="No report data is available right now." />
+        <EmptyState title="Report unavailable" description="Try again in a moment." />
       ) : null}
     </div>
   );

@@ -97,19 +97,15 @@ export function PaymentsPage() {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
-        eyebrow="Store management"
+        eyebrow="Payments"
         title="Payments"
-        description="Live payment status and method recorded on customer orders."
+        description="How each order was paid, and whether the money has arrived."
         action={<a className="inline-flex min-h-11 items-center rounded-md border border-border bg-white px-4 text-sm font-semibold text-foreground hover:bg-surface" href="/admin/reports">Payment reports</a>}
       />
 
-      <p className="rounded-lg border border-border bg-surface-subtle px-4 py-3 text-sm leading-6 text-muted">
-        Payments are settled only after Paystack verification or a recorded COD collection. Use the
-        order detail page to review verification and collection records.
-      </p>
 
       <StatGrid>
-        <StatCard label="Matching orders" value={String(total)} hint="All matching records across result pages." />
+        <StatCard label="Matching orders" value={String(total)} hint="Across all pages" />
         <StatCard label="Paid on this page" value={String(paidOnPage)} hint={`Current page only · ${formatNaira(paidValueOnPage / 100)}`} />
         <StatCard label="Page" value={`${page} / ${Math.max(result?.pagination.totalPages ?? 1, 1)}`} hint={`Up to ${PAGE_SIZE} orders per page.`} />
       </StatGrid>
@@ -232,7 +228,7 @@ export function PaymentsPage() {
             emptyState={
               <EmptyState
                 title="No matching payments"
-                description="Change the filters or search term to find other order payment records."
+                description="Try a different search or filter."
                 action={<Button onClick={() => { setTerm(""); setSearch(""); setOrderStatus(ALL); setMethod(ALL); setPaymentStatus(ALL); setPage(1); }} variant="outline">Reset filters</Button>}
               />
             }

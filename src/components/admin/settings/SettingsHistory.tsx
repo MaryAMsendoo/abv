@@ -46,7 +46,7 @@ export function SettingsHistory({ refreshKey }: { refreshKey: number }) {
     <Card>
       <h2 className="text-lg font-semibold text-foreground">Change history</h2>
       <p className="mt-2 text-sm leading-6 text-muted">
-        Every saved change, newest first. Changes cannot be edited or deleted.
+        Every change, newest first.
       </p>
 
       {error && (

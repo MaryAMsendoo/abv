@@ -68,9 +68,9 @@ export function CustomersPage() {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
-        eyebrow="Store management"
+        eyebrow="Customers"
         title="Customers"
-        description="Registered customer accounts and their recorded order activity."
+        description="Everyone with an account, and what they've ordered."
       />
 
       <StatGrid>
@@ -98,7 +98,7 @@ export function CustomersPage() {
             </Button>
           }
           description={error}
-          title="Customer records unavailable"
+          title="Customers didn't load"
         />
       ) : loading ? (
         <p aria-live="polite" className="py-8 text-center text-sm text-muted" role="status">
@@ -159,7 +159,7 @@ export function CustomersPage() {
             ]}
             emptyState={
               <EmptyState
-                description="No registered customer matches this search."
+                description="No customer matches that search."
                 title="No customers found"
               />
             }

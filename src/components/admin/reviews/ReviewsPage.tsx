@@ -106,7 +106,7 @@ export function ReviewsPage() {
       <PageHeading
         eyebrow="Marketing"
         title="Reviews"
-        description="Customers' reviews wait here until you approve them. Only approved reviews appear on the shop. Customers can edit or delete a review only while it's waiting."
+        description="New reviews wait here until you approve them. Only approved reviews show on the shop."
       />
 
       <div className="flex flex-wrap items-end justify-between gap-4">

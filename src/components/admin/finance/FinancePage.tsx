@@ -99,7 +99,7 @@ export function FinancePage() {
       <PageHeading
         eyebrow="Insights"
         title="Finance"
-        description="Money received, refunds and Paystack fees, by Lagos day. Each night yesterday's payments are checked against Paystack's records."
+        description="Money in, money refunded and Paystack fees, day by day."
       />
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Date range">
@@ -211,7 +211,7 @@ export function FinancePage() {
           <div>
             <h2 className="text-lg font-semibold text-foreground">Daily check with Paystack</h2>
             <p className="text-sm text-muted">
-              Runs automatically for yesterday. Payments Paystack has but the store missed are confirmed on the spot.
+              Every night we compare yesterday's payments with Paystack's records and fix any we missed.
             </p>
           </div>
           <Button disabled={checking} onClick={() => void checkYesterday()} variant="outline">

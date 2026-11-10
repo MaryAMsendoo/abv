@@ -1,5 +1,6 @@
 "use client";
 
+import { orderStatusLabel } from "@/lib/status-labels";
 import { useEffect, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -24,19 +25,6 @@ function defaultRange(): AdminDateRange {
     .toISOString()
     .slice(0, 10);
   return { from, to };
-}
-
-const STATUS_LABEL: Record<string, string> = {
-  pending: "New",
-  accepted: "Preparing",
-  on_transit: "On the way",
-  delivered: "Delivered",
-  cancelled: "Cancelled",
-  rejected: "Rejected",
-};
-
-function orderStatusLabel(status: string) {
-  return STATUS_LABEL[status] ?? status.replaceAll("_", " ");
 }
 
 function orderStatusTone(status: string): "brand" | "success" | "danger" | "neutral" {

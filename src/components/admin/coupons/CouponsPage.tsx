@@ -117,7 +117,7 @@ export function CouponsPage() {
             </Button>
           ) : undefined
         }
-        description="Codes customers type at checkout. Uses count while an order waits for payment and once it's paid; an unpaid order that expires gives its use back."
+        description="Discount codes customers enter at checkout."
         eyebrow="Marketing"
         title="Coupons"
       />

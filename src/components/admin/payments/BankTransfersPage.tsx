@@ -68,7 +68,7 @@ export function BankTransfersPage() {
       <PageHeading
         eyebrow="Payments"
         title="Bank transfers"
-        description="Check each transfer against ABV's bank statement before approving it. Approved orders can then be accepted and prepared."
+        description="Check that the money is in ABV's bank account before you approve a transfer."
         action={<ButtonLink href="/admin/payments" variant="outline">All payments</ButtonLink>}
       />
 
@@ -156,7 +156,7 @@ export function BankTransfersPage() {
           ]}
           emptyState={
             <EmptyState
-              description="Transfers appear here when customers choose bank transfer at checkout."
+              description="Transfers show here when customers pay by bank transfer."
               title="No transfers"
             />
           }

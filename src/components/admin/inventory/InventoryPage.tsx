@@ -1,5 +1,6 @@
 "use client";
 
+import { stockChangeLabel } from "@/lib/status-labels";
 import { useEffect, useState } from "react";
 import { DataTable } from "@/components/admin/ui/DataTable";
 import { FilterBar } from "@/components/admin/ui/FilterBar";
@@ -188,16 +189,16 @@ export function InventoryPage() {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
-        eyebrow="Store management"
-        title="Inventory"
-        description="Live variant-level stock, order reservations, and audited stock adjustments."
+        eyebrow="Products"
+        title="Stock"
+        description="How many of each item you have, and what's held for orders waiting to be paid."
       />
 
       <StatGrid>
         <StatCard label="Units available" value={String(summary.unitsAvailable)} hint="On hand minus order reservations." />
-        <StatCard label="Units reserved" value={String(summary.unitsReserved)} hint="Held by current orders." />
-        <StatCard label="Low stock variants" value={String(summary.lowStock)} hint="At or below their reorder point." />
-        <StatCard label="Out of stock variants" value={String(summary.outOfStock)} hint="Nothing currently available to sell." />
+        <StatCard label="Held for orders" value={String(summary.unitsReserved)} hint="Held by current orders." />
+        <StatCard label="Items running low" value={String(summary.lowStock)} hint="At or below their reorder point." />
+        <StatCard label="Items sold out" value={String(summary.outOfStock)} hint="Nothing currently available to sell." />
       </StatGrid>
 
       <FilterBar
@@ -233,7 +234,7 @@ export function InventoryPage() {
         <EmptyState
           action={<Button onClick={() => setRetry((current) => current + 1)} variant="outline">Try again</Button>}
           description={error}
-          title="Inventory unavailable"
+          title="Stock didn't load"
         />
       ) : loading ? (
         <p aria-live="polite" className="py-8 text-center text-sm text-muted" role="status">
@@ -242,11 +243,11 @@ export function InventoryPage() {
       ) : (
         <>
           <DataTable
-            caption="Live variant inventory, reservations, and adjustment controls"
+            caption="Stock for each item"
             columns={[
               {
                 id: "product",
-                header: "Product / variant",
+                header: "Item",
                 render: (record) => (
                   <div className="min-w-0">
                     <p className="font-semibold text-foreground">{record.productName}</p>
@@ -255,10 +256,10 @@ export function InventoryPage() {
                   </div>
                 ),
               },
-              { id: "onHand", header: "On hand", cellClass: "tabular-nums", render: (record) => record.onHand },
-              { id: "reserved", header: "Reserved", hideBelow: "sm", cellClass: "tabular-nums", render: (record) => record.reserved },
+              { id: "onHand", header: "In stock", cellClass: "tabular-nums", render: (record) => record.onHand },
+              { id: "reserved", header: "Held for orders", hideBelow: "sm", cellClass: "tabular-nums", render: (record) => record.reserved },
               { id: "available", header: "Available", cellClass: "font-semibold tabular-nums", render: (record) => record.available },
-              { id: "reorder", header: "Reorder point", hideBelow: "md", cellClass: "tabular-nums", render: (record) => record.reorderPoint },
+              { id: "reorder", header: "Low at", hideBelow: "md", cellClass: "tabular-nums", render: (record) => record.reorderPoint },
               { id: "level", header: "Stock level", render: (record) => <StockLevelBadge level={record.level} /> },
               {
                 id: "adjust",
@@ -323,8 +324,8 @@ export function InventoryPage() {
             ]}
             emptyState={
               <EmptyState
-                description="No inventory variant matches the current search and stock-level filter."
-                title="No inventory found"
+                description="Nothing matches that search or filter."
+                title="Nothing found"
               />
             }
             rowKey={(record) => record.variantId}
@@ -344,7 +345,7 @@ export function InventoryPage() {
           {historyVariantId && (
             <section className="grid gap-4 rounded-lg border border-border bg-white p-5 shadow-[var(--shadow-card)]">
               <div>
-                <h2 className="text-lg font-semibold text-foreground">Stock movement history</h2>
+                <h2 className="text-lg font-semibold text-foreground">Stock history</h2>
                 {historyRecord && <p className="text-sm text-muted">{historyRecord.productName} · {historyRecord.sku}</p>}
               </div>
               {historyError ? (
@@ -361,9 +362,9 @@ export function InventoryPage() {
                   caption="Inventory movement history"
                   columns={[
                     { id: "date", header: "Date", render: (movement) => formatDateTime(movement.createdAt) },
-                    { id: "type", header: "Type", render: (movement) => <span className="capitalize">{movement.type.replaceAll("_", " ")}</span> },
-                    { id: "delta", header: "On-hand change", cellClass: "tabular-nums", render: (movement) => movement.onHandDelta > 0 ? `+${movement.onHandDelta}` : String(movement.onHandDelta) },
-                    { id: "reservedDelta", header: "Reserved change", cellClass: "tabular-nums", render: (movement) => movement.reservedDelta > 0 ? `+${movement.reservedDelta}` : String(movement.reservedDelta) },
+                    { id: "type", header: "Type", render: (movement) => <span>{stockChangeLabel(movement.type)}</span> },
+                    { id: "delta", header: "Change in stock", cellClass: "tabular-nums", render: (movement) => movement.onHandDelta > 0 ? `+${movement.onHandDelta}` : String(movement.onHandDelta) },
+                    { id: "reservedDelta", header: "Change in held", cellClass: "tabular-nums", render: (movement) => movement.reservedDelta > 0 ? `+${movement.reservedDelta}` : String(movement.reservedDelta) },
                     { id: "actor", header: "Changed by", render: (movement) => movement.actorName ?? "Former staff account" },
                     { id: "note", header: "Reason", render: (movement) => movement.note ?? "—" },
                   ]}

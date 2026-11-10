@@ -1,5 +1,6 @@
 "use client";
 
+import { customerOrderStatusLabel } from "@/lib/status-labels";
 import Image from "next/image";
 import { BankTransferPanel } from "@/components/storefront/checkout/BankTransferPanel";
 import { OrderProblemPanel } from "@/components/storefront/account/OrderProblemPanel";
@@ -18,14 +19,6 @@ type OrderTrackingPageProps = {
   orderId: string;
 };
 
-const statusLabels: Record<OrderStatus, string> = {
-  pending: "Pending",
-  accepted: "Accepted",
-  on_transit: "On Transit",
-  delivered: "Delivered",
-  cancelled: "Cancelled",
-  rejected: "Rejected",
-};
 
 const statusTones: Record<OrderStatus, "warning" | "success" | "danger"> = {
   pending: "warning",
@@ -174,7 +167,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
                 <Badge tone="danger">Payment: Unpaid</Badge>
               )}
               <Badge tone={statusTones[status] ?? "warning"}>
-                {statusLabels[status] ?? status}
+                {customerOrderStatusLabel(status)}
               </Badge>
             </div>
           </div>

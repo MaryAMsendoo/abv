@@ -152,7 +152,7 @@ export function ProductForm({
 
   return (
     <div className="grid gap-6">
-      <FormSection title="Details" hint="What shoppers see first: the name, category and a short description.">
+      <FormSection title="Details" hint="Name, category, price and a short description.">
         <div className="grid gap-5 md:grid-cols-2">
           <Input
             error={errors.name}
@@ -213,7 +213,7 @@ export function ProductForm({
 
       <FormSection
         title="Photos"
-        hint="Add photos from different angles. Shoppers can browse them all on the product page."
+        hint="Add photos from different angles. The first one is the main photo."
       >
         <ProductImagesEditor
           disabled={disabled}
@@ -238,7 +238,7 @@ export function ProductForm({
 
       <FormSection
         title="Variants"
-        hint="Options like size or colour. Leave this empty if the product comes in one version."
+        hint="Like size or colour. Skip this if there's only one version."
         action={
           <Button onClick={onAddGroup} type="button" variant="outline">
             Add an option
@@ -312,7 +312,7 @@ export function ProductForm({
       {variants.length > 1 && (
         <FormSection
           title="Prices"
-          hint="Each variant sells at the main price unless you enter its own, for example when XL costs more. Leave a box empty to use the main price."
+          hint="Leave a box empty to use the main price. Fill it in if, say, XL costs more."
         >
           <div className="overflow-x-auto rounded-md border border-border">
             <table className="w-full min-w-[22rem] text-left text-sm">
@@ -356,8 +356,8 @@ export function ProductForm({
           title="Opening stock"
           hint={
             variants.length > 1
-              ? `How many you have of each of the ${variants.length} variants now. You can adjust stock per variant later in Inventory.`
-              : "How many you have now. Later changes are recorded in Inventory."
+              ? `How many you have of each of the ${variants.length} options right now. You can change this later in Stock.`
+              : "How many you have right now. You can change this later in Stock."
           }
         >
           <div className="grid gap-5 sm:grid-cols-2">

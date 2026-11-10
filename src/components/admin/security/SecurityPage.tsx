@@ -69,7 +69,7 @@ export function SecurityPage() {
       <PageHeading
         eyebrow="Your account"
         title="Security"
-        description="Two-step login protects your account with your phone. Once it's on, set a transaction PIN for everyday sign-ins and to approve refunds, transfers, money settings and staff changes."
+        description="Keep your admin account safe with your phone and a PIN."
       />
 
       {error && <p className="rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">{error}</p>}

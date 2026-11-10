@@ -1,5 +1,6 @@
 "use client";
 
+import { orderStatusLabel, paymentStatusLabel } from "@/lib/status-labels";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DataTable } from "@/components/admin/ui/DataTable";
@@ -106,8 +107,8 @@ export function OrdersPage() {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
-        description="Review customer orders, confirm eligible payments, and manage fulfillment."
-        eyebrow="Store management"
+        description="Accept new orders, send them out and mark them delivered."
+        eyebrow="Orders"
         title="Orders"
         action={<ButtonLink href="/admin" variant="outline">Dashboard</ButtonLink>}
       />
@@ -128,7 +129,7 @@ export function OrdersPage() {
         >
           <option value="all">Any status</option>
           {ORDER_STATUSES.map((status) => (
-            <option key={status} value={status}>{status.replaceAll("_", " ")}</option>
+            <option key={status} value={status}>{orderStatusLabel(status)}</option>
           ))}
         </Select>
         <Select
@@ -139,7 +140,7 @@ export function OrdersPage() {
         >
           <option value="all">Any payment status</option>
           {PAYMENT_STATUSES.map((status) => (
-            <option key={status} value={status}>{status.replaceAll("_", " ")}</option>
+            <option key={status} value={status}>{paymentStatusLabel(status)}</option>
           ))}
         </Select>
         <Select
@@ -258,7 +259,7 @@ export function OrdersPage() {
               },
             ]}
             emptyState={
-              <EmptyState description="No production order matches these filters." title="No orders found" />
+              <EmptyState description="Try a different search or filter." title="No orders found" />
             }
             rowKey={(order) => order.id}
             rows={orders}

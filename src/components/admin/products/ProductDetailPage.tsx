@@ -69,7 +69,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
   // Confirm a product that was just created (see ProductCreatePage).
   useEffect(() => {
     const created = new URLSearchParams(window.location.search).get("created");
-    if (created === "published") setNotice("Product created and published. It is now visible in the shop.");
+    if (created === "published") setNotice("Product published. It's now in the shop.");
     if (created === "draft") setNotice("Product saved as a draft. Publish it when it's ready.");
     if (created) window.history.replaceState(null, "", window.location.pathname);
   }, []);
@@ -227,7 +227,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
               <Button onClick={() => setRetry((current) => current + 1)} variant="outline">Try again</Button>
             )
           }
-          description={loadError || "No product record is available."}
+          description={loadError || "This product couldn't be found."}
           title={loadError.toLowerCase().includes("not found") ? "Product not found" : "Product unavailable"}
         />
       </div>
@@ -250,7 +250,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-foreground">Product details</h2>
-            <p className="mt-1 text-sm text-muted">Changes are saved to the production catalog.</p>
+            <p className="mt-1 text-sm text-muted">Changes show in the shop as soon as you save.</p>
           </div>
           <Badge tone={draft.publicationState === "published" ? "success" : draft.publicationState === "draft" ? "warning" : "neutral"}>
             {draft.publicationState}
@@ -258,10 +258,10 @@ export function ProductDetailPage({ productId }: { productId: string }) {
         </div>
         <div className="mt-5 grid gap-5 md:grid-cols-2">
           <Input id="product-name" label="Product name" onChange={(event) => updateDraft({ name: event.target.value })} value={draft.name} required />
-          <Input id="product-slug" label="Slug" onChange={(event) => updateDraft({ slug: event.target.value })} value={draft.slug} required />
+          <Input id="product-slug" label="Web address" onChange={(event) => updateDraft({ slug: event.target.value })} value={draft.slug} required />
           <Input id="product-brand" label="Brand (optional)" onChange={(event) => updateDraft({ brand: event.target.value })} value={draft.brand} />
           <Input id="product-price" label="Base price (NGN)" min="0" onChange={(event) => updateDraft({ priceNaira: event.target.value })} step="0.01" type="number" value={draft.priceNaira} required />
-          <Select id="product-publication" label="Publication state" onChange={(event) => updateDraft({ publicationState: event.target.value as ProductDraft["publicationState"] })} value={draft.publicationState}>
+          <Select id="product-publication" label="Status" onChange={(event) => updateDraft({ publicationState: event.target.value as ProductDraft["publicationState"] })} value={draft.publicationState}>
             <option value="draft">Draft</option>
             <option value="published">Published</option>
             <option value="archived">Archived</option>
@@ -292,7 +292,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
           <div>
             <h2 className="text-lg font-semibold text-foreground">Photos</h2>
             <p className="mt-1 text-sm text-muted">
-              Shoppers can browse all of these on the product page. The first is the main photo.
+              The first photo is the main one.
             </p>
           </div>
           {photosChanged && <Badge tone="warning">Unsaved changes</Badge>}
@@ -338,7 +338,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
 
       <section className="grid gap-4">
         <div>
-          <h2 className="text-lg font-semibold text-foreground">Options and variants</h2>
+          <h2 className="text-lg font-semibold text-foreground">Options, prices and stock</h2>
           <p className="text-sm text-muted">{product.optionGroups.length} option groups · {product.variants.length} sellable variants.</p>
         </div>
         {product.optionGroups.length > 0 && (
@@ -372,11 +372,11 @@ export function ProductDetailPage({ productId }: { productId: string }) {
                 />
               ),
             },
-            { id: "onHand", header: "On hand", cellClass: "tabular-nums", render: (variant) => variant.inventory.onHand },
-            { id: "reserved", header: "Reserved", cellClass: "tabular-nums", render: (variant) => variant.inventory.reserved },
+            { id: "onHand", header: "In stock", cellClass: "tabular-nums", render: (variant) => variant.inventory.onHand },
+            { id: "reserved", header: "Held for orders", cellClass: "tabular-nums", render: (variant) => variant.inventory.reserved },
             { id: "available", header: "Available", cellClass: "font-semibold tabular-nums", render: (variant) => variant.inventory.available },
-            { id: "reorder", header: "Reorder point", cellClass: "tabular-nums", render: (variant) => variant.inventory.reorderPoint },
-            { id: "state", header: "Variant state", render: (variant) => <div className="flex gap-2">{variant.isDefault && <Badge tone="brand">Default</Badge>}<Badge tone={variant.isActive ? "success" : "neutral"}>{variant.isActive ? "Active" : "Inactive"}</Badge></div> },
+            { id: "reorder", header: "Low at", cellClass: "tabular-nums", render: (variant) => variant.inventory.reorderPoint },
+            { id: "state", header: "Status", render: (variant) => <div className="flex gap-2">{variant.isDefault && <Badge tone="brand">Default</Badge>}<Badge tone={variant.isActive ? "success" : "neutral"}>{variant.isActive ? "Active" : "Inactive"}</Badge></div> },
           ]}
           rowKey={(variant) => variant.id}
           rows={product.variants}

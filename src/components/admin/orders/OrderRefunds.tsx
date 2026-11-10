@@ -181,15 +181,15 @@ export function OrderRefunds({ orderId, onChanged }: { orderId: string; onChange
               </button>
               <Textarea
                 id="refund-reason"
-                label="Reason (kept in the record; the customer sees the amount, not the reason)"
+                label="Reason (for your records; the customer won't see it)"
                 maxLength={500}
                 onChange={(event) => setReason(event.target.value)}
                 value={reason}
               />
               <p className="text-xs text-muted">
                 {summary.paymentMethod === "bank_transfer"
-                  ? "The refund is recorded now; pay it from ABV's bank and then mark it as paid here."
-                  : "The money is sent back through Paystack as soon as you confirm. This can't be undone."}
+                  ? "You'll send this from ABV's bank account, then mark it as paid here."
+                  : "The money goes straight back to the customer's card."}
               </p>
               <div className="flex flex-wrap gap-3">
                 <Button

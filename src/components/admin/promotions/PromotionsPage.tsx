@@ -274,7 +274,7 @@ export function PromotionsPage() {
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-6">
       <PageHeading
         action={editing === null ? <Button onClick={() => setEditing("new")}>New promotion</Button> : undefined}
-        description="Banners and tiles on the homepage. When none is live, the homepage simply leaves the space out."
+        description="Banners and photo tiles on the homepage."
         eyebrow="Marketing"
         title="Promotions"
       />
@@ -313,7 +313,7 @@ export function PromotionsPage() {
       ) : !promotions ? (
         <p className="text-sm text-muted" role="status">Loading promotions…</p>
       ) : promotions.length === 0 ? (
-        <EmptyState description="Add a banner or tile with a photo and a link to the shop, a category or a product." title="No promotions yet" />
+        <EmptyState description="Add a photo banner that links to your products." title="No promotions yet" />
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
           {promotions.map((promotion) => (

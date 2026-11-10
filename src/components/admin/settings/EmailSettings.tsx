@@ -67,8 +67,7 @@ export function EmailSettings() {
     <Card>
       <h2 className="text-lg font-semibold text-foreground">Email</h2>
       <p className="mt-2 text-sm leading-6 text-muted">
-        Customers, vendors and staff receive store emails from here. Send yourself a test to
-        check delivery.
+        Order and account emails are sent from here. Send yourself a test to check they arrive.
       </p>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">

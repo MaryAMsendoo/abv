@@ -68,7 +68,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     return (
       <AdminMessage
         action={<ButtonLink href="/login">Sign in</ButtonLink>}
-        description="Sign in with an authorized staff account to access store administration."
+        description="Sign in with your staff account."
         title="Staff sign-in required"
       />
     );
@@ -89,7 +89,7 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
   ) {
     return (
       <AdminMessage
-        description="Your staff account does not have permission to access this section."
+        description="You don't have access to this page. Ask the Super Admin if you need it."
         title="Access restricted"
       />
     );

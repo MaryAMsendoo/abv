@@ -53,7 +53,7 @@ export function OrderProblemsPage() {
       <PageHeading
         eyebrow="Orders"
         title="Order problems"
-        description="Problems customers reported after delivery. Your reply is emailed to the customer. If they should get money back, the Super Admin refunds it from the order page."
+        description="Problems customers reported after delivery. Your reply is emailed to them."
       />
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="Show">

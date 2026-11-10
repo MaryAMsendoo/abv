@@ -1,5 +1,6 @@
 "use client";
 
+import { orderStatusLabel, paymentStatusLabel } from "@/lib/status-labels";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -55,7 +56,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
     const notFound = error.toLowerCase().includes("customer not found");
     return (
       <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
-        <PageHeading eyebrow="Store management" title="Customer" />
+        <PageHeading eyebrow="Customers" title="Customer" />
         <EmptyState
           action={
             notFound ? (
@@ -68,7 +69,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
               </Button>
             )
           }
-          description={error || "No customer record is available."}
+          description={error || "This customer couldn't be found."}
           title={notFound ? "Customer not found" : "Customer record unavailable"}
         />
       </div>
@@ -78,8 +79,8 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
-        description={`Registered ${formatDate(customer.createdAt)}`}
-        eyebrow="Store management"
+        description={`Joined ${formatDate(customer.createdAt)}`}
+        eyebrow="Customers"
         title={customer.fullName}
         action={
           <ButtonLink href="/admin/customers" variant="outline">
@@ -184,7 +185,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
                 id: "status",
                 header: "Status",
                 render: (order) => (
-                  <span className="capitalize text-muted">{order.status.replaceAll("_", " ")}</span>
+                  <span className="text-muted">{orderStatusLabel(order.status)}</span>
                 ),
               },
               {
@@ -193,7 +194,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
                 hideBelow: "lg",
                 render: (order) => (
                   <span className="capitalize text-muted">
-                    {order.paymentStatus.replaceAll("_", " ")}
+                    {paymentStatusLabel(order.paymentStatus)}
                   </span>
                 ),
               },
@@ -206,7 +207,7 @@ export function CustomerDetailPage({ customerId }: { customerId: string }) {
             ]}
             emptyState={
               <EmptyState
-                description="This account does not have any orders."
+                description="No orders yet."
                 title="No orders yet"
               />
             }

@@ -56,7 +56,7 @@ export function SettingsPage() {
         description={
           canRead && !canManage && !loading
             ? "You can view these settings. Only a Super Admin can change them."
-            : "Store details, features, payments and delivery rates. Every change is recorded."
+            : "Store details, features, payments and delivery fees."
         }
       />
 

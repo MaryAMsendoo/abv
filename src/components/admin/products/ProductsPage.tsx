@@ -8,7 +8,6 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { Select } from "@/components/ui/Input";
 import { DataTable } from "@/components/admin/ui/DataTable";
-import { DataNotice } from "@/components/admin/ui/DataNotice";
 import { FilterBar } from "@/components/admin/ui/FilterBar";
 import { Pagination, paginate } from "@/components/admin/ui/Pagination";
 import { ConfirmDialog } from "@/components/admin/ui/ConfirmDialog";
@@ -114,16 +113,12 @@ export function ProductsPage() {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
-        eyebrow="Store management"
+        eyebrow="Products"
         title="Products"
-        description="Search the live catalogue, manage publication, and edit product details."
+        description="Everything you sell. Click a product to edit it."
         action={<ButtonLink href="/admin/products/new">New product</ButtonLink>}
       />
 
-      <DataNotice>
-        Product records, prices, images, and stock summaries are loaded from the production catalog API.
-        New products are created as drafts; stock adjustments are managed separately in Inventory.
-      </DataNotice>
       {error && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">
           <span>{error}</span>
@@ -176,7 +171,7 @@ export function ProductsPage() {
       ) : error && products.length === 0 ? (
         <EmptyState
           action={<Button onClick={() => { setError(""); setLoading(true); setRetry((current) => current + 1); }} variant="outline">Retry</Button>}
-          description="The product API did not return catalog data. Try again when the service is available."
+          description="Products didn't load. Try again in a moment."
           title="Products unavailable"
         />
       ) : products.length === 0 ? (
@@ -188,7 +183,7 @@ export function ProductsPage() {
       ) : (
         <>
           <DataTable
-            caption="Products in the production catalog"
+            caption="Your products"
             columns={[
               {
                 id: "product",
@@ -223,7 +218,7 @@ export function ProductsPage() {
                   </div>
                 ),
               },
-              { id: "publish", header: "Publication", render: (product) => <PublishStateBadge state={product.publicationState} /> },
+              { id: "publish", header: "Status", render: (product) => <PublishStateBadge state={product.publicationState} /> },
               { hideBelow: "md", id: "updated", header: "Updated", render: (product) => <span className="text-muted">{formatDate(product.updatedAt)}</span> },
               {
                 id: "actions",
