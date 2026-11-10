@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { PinInput } from "@/components/ui/PinInput";
 import { setTransactionPin, type MfaStatus } from "@/services/mfaApi";
+import { api } from "@/lib/api";
 
 /** Same rules as the server (weakPinReason), checked here for a quick answer. */
 function weakPinReason(pin: string): string | undefined {
@@ -212,6 +213,26 @@ function PinDialog({ changing, onClose, onSaved }: { changing: boolean; onClose:
 export function TransactionPinCard({ status, onSaved }: { status: MfaStatus; onSaved: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  // PIN-only sign-in on this browser, until 24 hours after the last full sign-in.
+  const [quickUntil, setQuickUntil] = useState<Date | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    api<{ data: { available: boolean; expiresAt?: string } }>("/auth/quick")
+      .then(({ data }) => {
+        if (active) setQuickUntil(data.available && data.expiresAt ? new Date(data.expiresAt) : null);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function forgetDevice() {
+    await api("/auth/quick", { method: "DELETE" }).catch(() => undefined);
+    setQuickUntil(null);
+    setNotice("This device is forgotten: the next sign-in here needs your email and password.");
+  }
 
   const locked = status.pinLockedUntil ? new Date(status.pinLockedUntil) : null;
 
@@ -227,7 +248,23 @@ export function TransactionPinCard({ status, onSaved }: { status: MfaStatus; onS
         <li>• Signing in on a device you&apos;ve used in the last 30 days asks for the PIN instead of the app code.</li>
         <li>• A new device, or more than 30 days away, still asks for the code from your authenticator app.</li>
         <li>• Each refund, transfer approval, money setting or staff change asks for the PIN.</li>
+        <li>• After you sign in fully, this device signs in with the PIN alone for the next 24 hours.</li>
       </ul>
+      {quickUntil && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface-subtle px-3 py-2 text-sm">
+          <span className="text-foreground">
+            PIN-only sign-in is on for this device until{" "}
+            {quickUntil.toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}.
+          </span>
+          <button
+            className="font-semibold text-brand-copper underline underline-offset-4"
+            onClick={() => void forgetDevice()}
+            type="button"
+          >
+            Forget this device
+          </button>
+        </div>
+      )}
       {locked && (
         <p className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
           Too many wrong PINs. It unlocks at{" "}

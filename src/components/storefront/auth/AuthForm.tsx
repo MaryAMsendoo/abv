@@ -3,10 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PinInput } from "@/components/ui/PinInput";
+import { QuickPinSignIn, type QuickSignInInfo } from "@/components/storefront/auth/QuickPinSignIn";
 import { api } from "@/lib/api";
 import { useAuth, type Account } from "@/context/auth-context";
 
@@ -29,6 +30,24 @@ export function AuthForm({ mode }: AuthFormProps) {
   // A recovery code is longer than 6 digits, so it gets a normal field.
   const [useRecovery, setUseRecovery] = useState(false);
   const [signInEmail, setSignInEmail] = useState("");
+  // Staff who signed in fully on this browser in the last 24 hours: PIN only.
+  const [quick, setQuick] = useState<QuickSignInInfo | null>(null);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (isRegistration) return;
+    let active = true;
+    api<{ data: { available: boolean; fullName?: string; emailHint?: string } }>("/auth/quick")
+      .then(({ data }) => {
+        if (active && data.available && data.fullName) {
+          setQuick({ fullName: data.fullName, emailHint: data.emailHint ?? "" });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [isRegistration]);
 
   function goOn() {
     const returnUrl = searchParams.get("returnUrl");
@@ -153,17 +172,40 @@ export function AuthForm({ mode }: AuthFormProps) {
               Your account
             </p>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              {isRegistration ? "Create an account" : challenge ? "One more step" : "Log in"}
+              {isRegistration ? "Create an account" : quick ? "Quick sign-in" : challenge ? "One more step" : "Log in"}
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted">
               {isRegistration
                 ? "Enter your details to create an account."
-                : challenge
-                  ? "Your password was right."
-                  : "Enter your email and password to sign in."}
+                : quick
+                  ? "You signed in on this device today, so your PIN is enough."
+                  : challenge
+                    ? "Your password was right."
+                    : "Enter your email and password to sign in."}
             </p>
 
-            {challenge ? (
+            {notice && !quick && (
+              <p className="mt-5 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground" role="status">
+                {notice}
+              </p>
+            )}
+            {quick ? (
+              <QuickPinSignIn
+                info={quick}
+                onSignedIn={(account) => {
+                  setAccount(account);
+                  // Quick sign-in is for staff: straight back to the admin area.
+                  const returnUrl = searchParams.get("returnUrl");
+                  const safe = returnUrl && returnUrl.startsWith("/") && !returnUrl.startsWith("//") ? returnUrl : "/admin";
+                  router.push(safe);
+                  router.refresh();
+                }}
+                onUseFullSignIn={(message) => {
+                  setQuick(null);
+                  setNotice(message ?? "");
+                }}
+              />
+            ) : challenge ? (
               <form className="mt-7 grid gap-6" onSubmit={(event) => void submitCode(event)}>
                 <div>
                   <h3 className="text-xl font-semibold text-foreground">
