@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PinInput } from "@/components/ui/PinInput";
 import { api } from "@/lib/api";
 import { useAuth, type Account } from "@/context/auth-context";
 
@@ -25,6 +26,9 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [mfaCode, setMfaCode] = useState("");
   // "pin" on a device used recently; "totp" (authenticator) otherwise.
   const [method, setMethod] = useState<"pin" | "totp">("totp");
+  // A recovery code is longer than 6 digits, so it gets a normal field.
+  const [useRecovery, setUseRecovery] = useState(false);
+  const [signInEmail, setSignInEmail] = useState("");
 
   function goOn() {
     const returnUrl = searchParams.get("returnUrl");
@@ -33,15 +37,17 @@ export function AuthForm({ mode }: AuthFormProps) {
     router.refresh();
   }
 
-  async function submitCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!challenge) return;
+  async function submitCode(event?: FormEvent<HTMLFormElement>, typed?: string) {
+    event?.preventDefault();
+    if (!challenge || submitting) return;
+    const code = (typed ?? mfaCode).trim();
+    if (code.length < 6) return;
     setError("");
     setSubmitting(true);
     try {
       const { account } = await api<{ account: Account }>("/auth/login/mfa", {
         method: "POST",
-        body: JSON.stringify({ challenge, code: mfaCode.trim() }),
+        body: JSON.stringify({ challenge, code }),
       });
       setAccount(account);
       goOn();
@@ -50,7 +56,14 @@ export function AuthForm({ mode }: AuthFormProps) {
         setChallenge(null);
         setMfaCode("");
       }
-      setError(err instanceof Error ? err.message : "That code didn't work. Try again.");
+      setMfaCode("");
+      setError(
+        err instanceof Error
+          ? err.message
+          : method === "pin"
+            ? "That PIN didn't work. Try again."
+            : "That code didn't work. Try again.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -89,6 +102,9 @@ export function AuthForm({ mode }: AuthFormProps) {
       if (result.mfaRequired && result.challenge) {
         setChallenge(result.challenge);
         setMethod(result.method === "pin" ? "pin" : "totp");
+        setUseRecovery(false);
+        setMfaCode("");
+        setSignInEmail(typeof body.email === "string" ? body.email : "");
         return;
       }
       if (result.account) setAccount(result.account);
@@ -137,48 +153,61 @@ export function AuthForm({ mode }: AuthFormProps) {
               Your account
             </p>
             <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              {isRegistration ? "Create an account" : "Log in"}
+              {isRegistration ? "Create an account" : challenge ? "One more step" : "Log in"}
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted">
               {isRegistration
                 ? "Enter your details to create an account."
-                : "Enter your email and password to sign in."}
+                : challenge
+                  ? "Your password was right."
+                  : "Enter your email and password to sign in."}
             </p>
 
             {challenge ? (
-              <form className="mt-7 grid gap-5" onSubmit={(event) => void submitCode(event)}>
-                <p className="text-sm leading-6 text-muted">
-                  {method === "pin"
-                    ? "Enter your 6-digit transaction PIN."
-                    : "This device is new to your account, or it's been a while. Enter the 6-digit code from your authenticator app, or one of your recovery codes."}
-                </p>
-                <Input
-                  autoComplete={method === "pin" ? "off" : "one-time-code"}
-                  autoFocus
-                  id="auth-mfa-code"
-                  inputMode="numeric"
-                  key={method}
-                  label={method === "pin" ? "Transaction PIN" : "Authenticator code"}
-                  maxLength={method === "pin" ? 6 : 12}
-                  onChange={(event) => setMfaCode(event.target.value)}
-                  placeholder={method === "pin" ? "••••••" : "123456"}
-                  required
-                  type={method === "pin" ? "password" : "text"}
-                  value={mfaCode}
-                />
-                {method === "pin" && (
-                  <button
-                    className="justify-self-start text-sm text-muted underline underline-offset-4"
-                    onClick={() => {
-                      setMethod("totp");
-                      setMfaCode("");
-                      setError("");
+              <form className="mt-7 grid gap-6" onSubmit={(event) => void submitCode(event)}>
+                <div>
+                  <h3 className="text-xl font-semibold text-foreground">
+                    {method === "pin" ? "Enter your PIN" : useRecovery ? "Use a recovery code" : "Enter your app code"}
+                  </h3>
+                  <p className="mt-1 text-sm leading-6 text-muted">
+                    {method === "pin"
+                      ? "Enter your 6-digit transaction PIN to finish signing in."
+                      : useRecovery
+                        ? "Type one of the recovery codes you saved when you set up two-step login. Each works once."
+                        : "This device is new to your account, or it's been a while. Enter the 6-digit code from your authenticator app."}
+                    {signInEmail && <span className="block text-foreground">{signInEmail}</span>}
+                  </p>
+                </div>
+
+                {useRecovery ? (
+                  <Input
+                    autoComplete="one-time-code"
+                    autoFocus
+                    id="auth-recovery-code"
+                    label="Recovery code"
+                    maxLength={12}
+                    onChange={(event) => setMfaCode(event.target.value)}
+                    placeholder="abcde-12345"
+                    value={mfaCode}
+                  />
+                ) : (
+                  <PinInput
+                    autoFocus
+                    disabled={submitting}
+                    id="auth-mfa-code"
+                    invalid={Boolean(error)}
+                    key={method}
+                    label={method === "pin" ? "Transaction PIN" : "Authenticator code"}
+                    masked={method === "pin"}
+                    onChange={(next) => {
+                      setMfaCode(next);
+                      if (error) setError("");
                     }}
-                    type="button"
-                  >
-                    Forgot your PIN? Use the authenticator code instead
-                  </button>
+                    onComplete={(full) => void submitCode(undefined, full)}
+                    value={mfaCode}
+                  />
                 )}
+
                 {error && (
                   <p className="text-sm text-danger" role="alert">
                     {error}
@@ -187,17 +216,45 @@ export function AuthForm({ mode }: AuthFormProps) {
                 <Button className="w-full" disabled={submitting || mfaCode.trim().length < 6} type="submit">
                   {submitting ? "Checking..." : "Continue"}
                 </Button>
-                <button
-                  className="text-center text-sm text-muted underline underline-offset-4"
-                  onClick={() => {
-                    setChallenge(null);
-                    setMfaCode("");
-                    setError("");
-                  }}
-                  type="button"
-                >
-                  Use a different account
-                </button>
+
+                <div className="grid justify-items-start gap-2 text-sm">
+                  {method === "pin" ? (
+                    <button
+                      className="text-muted underline underline-offset-4 hover:text-foreground"
+                      onClick={() => {
+                        setMethod("totp");
+                        setMfaCode("");
+                        setError("");
+                      }}
+                      type="button"
+                    >
+                      Forgot your PIN? Use the authenticator code instead
+                    </button>
+                  ) : (
+                    <button
+                      className="text-muted underline underline-offset-4 hover:text-foreground"
+                      onClick={() => {
+                        setUseRecovery((current) => !current);
+                        setMfaCode("");
+                        setError("");
+                      }}
+                      type="button"
+                    >
+                      {useRecovery ? "Use the authenticator code instead" : "Lost your phone? Use a recovery code"}
+                    </button>
+                  )}
+                  <button
+                    className="text-muted underline underline-offset-4 hover:text-foreground"
+                    onClick={() => {
+                      setChallenge(null);
+                      setMfaCode("");
+                      setError("");
+                    }}
+                    type="button"
+                  >
+                    Use a different account
+                  </button>
+                </div>
               </form>
             ) : (
             <form className="mt-7 grid gap-5" onSubmit={handleSubmit}>

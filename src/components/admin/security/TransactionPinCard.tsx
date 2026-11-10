@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
+import { PinInput } from "@/components/ui/PinInput";
 import { setTransactionPin, type MfaStatus } from "@/services/mfaApi";
 
 /** Same rules as the server (weakPinReason), checked here for a quick answer. */
@@ -78,36 +78,32 @@ export function TransactionPinCard({ status, onSaved }: { status: MfaStatus; onS
       {notice && <p className="text-sm text-success" role="status">{notice}</p>}
 
       {editing ? (
-        <form className="grid max-w-sm gap-3" onSubmit={(event) => void submit(event)}>
-          <Input
-            autoComplete="new-password"
-            id="pin-new"
-            inputMode="numeric"
-            label={status.pinSet ? "New PIN (6 digits)" : "PIN (6 digits)"}
-            maxLength={6}
-            onChange={(event) => setPin(event.target.value.replace(/[^0-9]/g, ""))}
-            type="password"
-            value={pin}
-          />
-          <Input
-            autoComplete="new-password"
-            id="pin-confirm"
-            inputMode="numeric"
-            label="Type it again"
-            maxLength={6}
-            onChange={(event) => setConfirmPin(event.target.value.replace(/[^0-9]/g, ""))}
-            type="password"
-            value={confirmPin}
-          />
-          <Input
-            autoComplete="one-time-code"
-            id="pin-code"
-            inputMode="numeric"
-            label="Code from your authenticator app"
-            maxLength={12}
-            onChange={(event) => setCode(event.target.value)}
-            value={code}
-          />
+        <form className="grid max-w-md gap-5" onSubmit={(event) => void submit(event)}>
+          <div className="grid gap-2">
+            <label className="text-sm font-medium text-foreground" htmlFor="pin-new">
+              {status.pinSet ? "New PIN" : "Choose a 6-digit PIN"}
+            </label>
+            <PinInput autoFocus id="pin-new" label="New PIN" masked onChange={setPin} value={pin} />
+          </div>
+          <div className="grid gap-2">
+            <label className="text-sm font-medium text-foreground" htmlFor="pin-confirm">
+              Type it again
+            </label>
+            <PinInput
+              id="pin-confirm"
+              invalid={confirmPin.length === 6 && confirmPin !== pin}
+              label="Confirm PIN"
+              masked
+              onChange={setConfirmPin}
+              value={confirmPin}
+            />
+          </div>
+          <div className="grid gap-2">
+            <label className="text-sm font-medium text-foreground" htmlFor="pin-code">
+              Code from your authenticator app
+            </label>
+            <PinInput id="pin-code" label="Authenticator code" onChange={setCode} value={code} />
+          </div>
           <p className="text-xs text-muted">Avoid easy PINs like 123456, 111111 or your birthday.</p>
           {error && <p className="text-sm text-danger" role="alert">{error}</p>}
           <div className="flex flex-wrap gap-3">

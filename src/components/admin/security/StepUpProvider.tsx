@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
+import { PinInput } from "@/components/ui/PinInput";
 import { ApiError } from "@/lib/api";
 import { verifyMfaCode, verifyTransactionPin } from "@/services/mfaApi";
 
@@ -24,6 +25,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [useRecovery, setUseRecovery] = useState(false);
   const pending = useRef<{ resolve: () => void; reject: (reason: unknown) => void } | null>(null);
 
   const ask = useCallback(
@@ -32,6 +34,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
         pending.current = { resolve, reject };
         setValue("");
         setError("");
+        setUseRecovery(false);
         setMode(first);
       }),
     [],
@@ -54,12 +57,14 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
     [ask],
   );
 
-  async function submit() {
+  async function submit(typed?: string) {
+    const entered = (typed ?? value).trim();
+    if (busy || entered.length < 6) return;
     setBusy(true);
     setError("");
     try {
-      if (mode === "pin") await verifyTransactionPin(value.trim());
-      else await verifyMfaCode(value.trim());
+      if (mode === "pin") await verifyTransactionPin(entered);
+      else await verifyMfaCode(entered);
       setMode("closed");
       pending.current?.resolve();
       pending.current = null;
@@ -69,6 +74,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
         setMode("code");
         setValue("");
       }
+      setValue("");
       setError(submitError instanceof Error ? submitError.message : "That didn't work.");
     } finally {
       setBusy(false);
@@ -112,19 +118,34 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
                       : "Enter the 6-digit code from your authenticator app, or one of your recovery codes."}
                   </p>
                 </div>
-                <input
-                  aria-label={isPin ? "Transaction PIN" : "Authenticator code"}
-                  autoComplete={isPin ? "off" : "one-time-code"}
-                  autoFocus
-                  className="rounded-md border border-border px-3 py-2 text-center text-xl tracking-[0.4em] tabular-nums"
-                  inputMode="numeric"
-                  key={mode}
-                  maxLength={isPin ? 6 : 12}
-                  onChange={(event) => setValue(event.target.value)}
-                  placeholder={isPin ? "••••••" : "123456"}
-                  type={isPin ? "password" : "text"}
-                  value={value}
-                />
+                {!isPin && useRecovery ? (
+                  <input
+                    aria-label="Recovery code"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    className="rounded-md border border-border px-3 py-2 text-center font-mono text-lg"
+                    maxLength={12}
+                    onChange={(event) => setValue(event.target.value)}
+                    placeholder="abcde-12345"
+                    value={value}
+                  />
+                ) : (
+                  <PinInput
+                    autoFocus
+                    disabled={busy}
+                    id={isPin ? "step-up-pin" : "step-up-code"}
+                    invalid={Boolean(error)}
+                    key={mode}
+                    label={isPin ? "Transaction PIN" : "Authenticator code"}
+                    masked={isPin}
+                    onChange={(next) => {
+                      setValue(next);
+                      if (error) setError("");
+                    }}
+                    onComplete={(full) => void submit(full)}
+                    value={value}
+                  />
+                )}
                 {error && <p className="text-sm text-danger" role="alert">{error}</p>}
                 <div className="flex flex-wrap gap-3">
                   <Button disabled={busy || value.trim().length < 6} type="submit">
@@ -134,7 +155,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
                     Cancel
                   </Button>
                 </div>
-                {isPin && (
+                {isPin ? (
                   <button
                     className="justify-self-start text-xs text-muted underline underline-offset-4"
                     onClick={() => {
@@ -145,6 +166,18 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
                     type="button"
                   >
                     Forgot your PIN? Use the authenticator code instead
+                  </button>
+                ) : (
+                  <button
+                    className="justify-self-start text-xs text-muted underline underline-offset-4"
+                    onClick={() => {
+                      setUseRecovery((current) => !current);
+                      setValue("");
+                      setError("");
+                    }}
+                    type="button"
+                  >
+                    {useRecovery ? "Use the authenticator code instead" : "Lost your phone? Use a recovery code"}
                   </button>
                 )}
               </form>

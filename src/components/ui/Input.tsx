@@ -1,4 +1,7 @@
-import type { InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+"use client";
+
+import { useState, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { EyeIcon } from "@/components/ui/EyeIcon";
 
 const controlClasses =
   "min-h-11 w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm text-foreground placeholder:text-muted/70 transition-colors focus:border-brand-copper focus:bg-white";
@@ -14,9 +17,13 @@ export function Input({
   label,
   error,
   className,
+  type,
   ...props
 }: InputProps) {
   const errorId = `${id}-error`;
+  // Password fields get an eye button to show or hide what was typed.
+  const isPassword = type === "password";
+  const [revealed, setRevealed] = useState(false);
 
   return (
     <div className="grid gap-1.5">
@@ -24,13 +31,28 @@ export function Input({
         {label}
         {props.required && <span className="text-danger"> *</span>}
       </label>
-      <input
-        className={`${controlClasses} ${error ? "border-danger" : ""} ${className ?? ""}`}
-        id={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : props["aria-describedby"]}
-        {...props}
-      />
+      <div className="relative">
+        <input
+          className={`${controlClasses} ${isPassword ? "pr-12" : ""} ${error ? "border-danger" : ""} ${className ?? ""}`}
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : props["aria-describedby"]}
+          type={isPassword && revealed ? "text" : type}
+          {...props}
+        />
+        {isPassword && (
+          <button
+            aria-controls={id}
+            aria-label={revealed ? "Hide password" : "Show password"}
+            aria-pressed={revealed}
+            className="absolute inset-y-0 right-1 my-auto grid size-9 place-items-center rounded-md text-muted hover:text-foreground"
+            onClick={() => setRevealed((current) => !current)}
+            type="button"
+          >
+            <EyeIcon open={!revealed} />
+          </button>
+        )}
+      </div>
       {error && (
         <p className="text-sm text-danger" id={errorId}>
           {error}
