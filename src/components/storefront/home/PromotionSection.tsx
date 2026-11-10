@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PublicPromotion } from "@/services/promotionsApi";
 
-const SLIDE_SECONDS = 5;
+const SLIDE_SECONDS = 4;
 
 /**
  * Promotion tiles from Admin → Promotions as a slideshow: one per screen on
  * phones, two side by side on larger screens. Slides move on by themselves
  * every few seconds (pausing while someone touches or hovers), can be
- * swiped, and the photos slowly zoom. No movement with reduced motion.
+ * swiped, and the photos slowly zoom. No dots: there may be many tiles.
+ * No movement with reduced motion.
  */
 export function PromotionSection({ tiles }: { tiles: PublicPromotion[] }) {
   const scroller = useRef<HTMLUListElement>(null);
@@ -85,22 +86,6 @@ export function PromotionSection({ tiles }: { tiles: PublicPromotion[] }) {
           </li>
         ))}
       </ul>
-      {tiles.length > 1 && (
-        <div className="mt-3 flex justify-center gap-2">
-          {tiles.map((promotion, index) => (
-            <button
-              aria-current={index === active}
-              aria-label={`Show promotion ${index + 1}`}
-              className={`h-2 rounded-full transition-all duration-300 ${
-                index === active ? "w-6 bg-brand-copper" : "w-2 bg-border hover:bg-muted"
-              }`}
-              key={promotion.id}
-              onClick={() => goTo(index)}
-              type="button"
-            />
-          ))}
-        </div>
-      )}
     </section>
   );
 }
