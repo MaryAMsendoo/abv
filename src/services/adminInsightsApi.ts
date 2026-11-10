@@ -13,6 +13,8 @@ export type AdminDashboardSummary = {
   };
   payments: {
     paystack: { settledOrders: number; settledKobo: number };
+    /** Approved bank transfers (older API versions may not send it). */
+    bankTransfer?: { settledOrders: number; settledKobo: number };
     cashOnDelivery: {
       collectedOrders: number;
       collectedKobo: number;

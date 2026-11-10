@@ -26,8 +26,17 @@ function defaultRange(): AdminDateRange {
   return { from, to };
 }
 
+const STATUS_LABEL: Record<string, string> = {
+  pending: "New",
+  accepted: "Preparing",
+  on_transit: "On the way",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  rejected: "Rejected",
+};
+
 function orderStatusLabel(status: string) {
-  return status.replaceAll("_", " ");
+  return STATUS_LABEL[status] ?? status.replaceAll("_", " ");
 }
 
 function orderStatusTone(status: string): "brand" | "success" | "danger" | "neutral" {
@@ -56,7 +65,7 @@ export function DashboardPage() {
       })
       .catch((requestError: unknown) => {
         if (active) {
-          setError(requestError instanceof Error ? requestError.message : "The dashboard could not be loaded.");
+          setError(requestError instanceof Error ? requestError.message : "The dashboard didn't load. Try again.");
         }
       })
       .finally(() => {
@@ -82,17 +91,22 @@ export function DashboardPage() {
     orders: point.orders,
     revenue: point.settledKobo / 100,
   }));
+  const bank = summary?.payments.bankTransfer ?? { settledOrders: 0, settledKobo: 0 };
+  const cod = summary?.payments.cashOnDelivery;
   const settledKobo =
-    (summary?.payments.paystack.settledKobo ?? 0) +
-    (summary?.payments.cashOnDelivery.collectedKobo ?? 0);
+    (summary?.payments.paystack.settledKobo ?? 0) + bank.settledKobo + (cod?.collectedKobo ?? 0);
+  const settledOrders =
+    (summary?.payments.paystack.settledOrders ?? 0) + bank.settledOrders + (cod?.collectedOrders ?? 0);
+  // Cash on delivery is switched off; only show it for old orders.
+  const showCod = Boolean(cod && (cod.collectedKobo > 0 || cod.outstandingKobo > 0));
 
   return (
     <div className="mx-auto grid min-w-0 w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
-        eyebrow="Store administration"
+        eyebrow="Overview"
         title="Dashboard"
-        description="Live order, payment, stock, product, and customer summaries from the store."
-        action={<ButtonLink href="/admin/orders" variant="outline">Review orders</ButtonLink>}
+        description="How the shop is doing for the dates you pick."
+        action={<ButtonLink href="/admin/orders" variant="outline">See orders</ButtonLink>}
       />
 
       <Card>
@@ -128,8 +142,7 @@ export function DashboardPage() {
           </Button>
         </form>
         <p className="mt-3 text-xs leading-5 text-muted">
-          Order and settled-payment figures use this inclusive UTC date range. Only verified Paystack payments
-          and recorded COD collections count as settled revenue.
+          Sales only count money actually received (card or approved bank transfer). Refunded orders aren&apos;t counted.
         </p>
       </Card>
 
@@ -141,104 +154,106 @@ export function DashboardPage() {
       )}
 
       {loading && !summary ? (
-        <Card><p aria-live="polite" className="text-sm text-muted">Loading live dashboard…</p></Card>
+        <Card><p aria-live="polite" className="text-sm text-muted">Loading…</p></Card>
       ) : summary ? (
         <>
-          {loading && <p aria-live="polite" className="text-sm text-muted">Refreshing dashboard…</p>}
+          {loading && <p aria-live="polite" className="text-sm text-muted">Updating…</p>}
           <StatGrid>
             <StatCard
-              label="Settled revenue"
+              label="Sales"
               value={formatNaira(settledKobo / 100)}
-              hint={`${summary.payments.paystack.settledOrders + summary.payments.cashOnDelivery.collectedOrders} settled orders`}
+              hint={`From ${settledOrders} paid ${settledOrders === 1 ? "order" : "orders"}`}
             />
             <StatCard
               label="Orders"
               value={String(summary.orderCounts.total)}
-              hint={`${summary.orderCounts.byStatus.pending} pending, ${summary.orderCounts.byStatus.on_transit} in transit`}
+              hint={`${summary.orderCounts.byStatus.pending} new · ${summary.orderCounts.byStatus.on_transit} on the way`}
             />
             <StatCard
               label="Customers"
               value={String(summary.customers.total)}
-              hint={`${summary.customers.joinedInPeriod} joined in this period`}
+              hint={`${summary.customers.joinedInPeriod} new in these dates`}
             />
             <StatCard
               label="Products"
               value={String(summary.products.total)}
-              hint={`${summary.products.published} published · ${summary.products.draft} drafts`}
+              hint={`${summary.products.published} in the shop · ${summary.products.draft} drafts`}
             />
           </StatGrid>
 
           <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <Card className="min-w-0">
               <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-lg font-semibold text-foreground">Settled sales by day</h2>
-                <p className="text-sm text-muted">{formatNaira(settledKobo / 100)} for selected dates</p>
+                <h2 className="text-lg font-semibold text-foreground">Sales by day</h2>
+                <p className="text-sm text-muted">{formatNaira(settledKobo / 100)} in total</p>
               </div>
               <TrendChart
                 points={points}
-                summary={`Daily settled sales from ${summary.period.from} to ${summary.period.to}.`}
+                summary={`Daily sales from ${summary.period.from} to ${summary.period.to}.`}
                 valueLabel={(value) => `NGN ${Math.round(value / 1000)}k`}
               />
             </Card>
             <Card className="min-w-0">
-              <h2 className="mb-5 text-lg font-semibold text-foreground">Payments</h2>
+              <h2 className="mb-5 text-lg font-semibold text-foreground">Money received</h2>
               <dl className="grid gap-4 text-sm">
                 <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 sm:flex-nowrap">
-                  <dt className="text-muted">Paystack settled</dt>
+                  <dt className="text-muted">Card (Paystack)</dt>
                   <dd className="break-all text-right font-semibold tabular-nums">{formatNaira(summary.payments.paystack.settledKobo / 100)}</dd>
                 </div>
                 <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 sm:flex-nowrap">
-                  <dt className="text-muted">COD collected</dt>
-                  <dd className="break-all text-right font-semibold tabular-nums">{formatNaira(summary.payments.cashOnDelivery.collectedKobo / 100)}</dd>
+                  <dt className="text-muted">Bank transfer</dt>
+                  <dd className="break-all text-right font-semibold tabular-nums">{formatNaira(bank.settledKobo / 100)}</dd>
                 </div>
-                <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 sm:flex-nowrap">
-                  <dt className="text-muted">COD outstanding</dt>
-                  <dd className="break-all text-right font-semibold tabular-nums">{formatNaira(summary.payments.cashOnDelivery.outstandingKobo / 100)}</dd>
-                </div>
+                {showCod && cod && (
+                  <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 sm:flex-nowrap">
+                    <dt className="text-muted">Cash on delivery (old orders)</dt>
+                    <dd className="break-all text-right font-semibold tabular-nums">{formatNaira(cod.collectedKobo / 100)}</dd>
+                  </div>
+                )}
               </dl>
-              <ButtonLink className="mt-5" href="/admin/payments" variant="outline">View payments</ButtonLink>
+              <ButtonLink className="mt-5" href="/admin/payments" variant="outline">See payments</ButtonLink>
             </Card>
           </div>
 
-          <div className="grid min-w-0 gap-6 xl:grid-cols-2">
-            <section>
+          <div className="grid min-w-0 gap-6 2xl:grid-cols-2">
+            <section className="min-w-0">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold text-foreground">Recent orders</h2>
+                <h2 className="text-lg font-semibold text-foreground">Latest orders</h2>
                 <ButtonLink href="/admin/orders" variant="outline">All orders</ButtonLink>
               </div>
               <DataTable
-                caption="Recent live orders"
+                caption="The 5 latest orders"
                 columns={[
                   { id: "number", header: "Order", render: (row) => <TableRowLink href={`/admin/orders/${row.id}`}>{row.orderNumber}</TableRowLink> },
                   { id: "customer", header: "Customer", render: (row) => row.customerName },
                   { id: "status", header: "Status", render: (row) => <Badge tone={orderStatusTone(row.status)}>{orderStatusLabel(row.status)}</Badge> },
                   { id: "total", header: "Total", cellClass: "text-right font-semibold tabular-nums", render: (row) => formatNaira(row.totalKobo / 100) },
                 ]}
-                emptyState={<EmptyState title="No orders in this period" description="New orders will appear here when customers check out." />}
+                emptyState={<EmptyState title="No orders in these dates" description="New orders show up here." />}
                 rowKey={(row) => row.id}
-                rows={summary.recentOrders}
+                rows={summary.recentOrders.slice(0, 5)}
               />
             </section>
-            <section>
+            <section className="min-w-0">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold text-foreground">Stock needing attention</h2>
-                <ButtonLink href="/admin/inventory" variant="outline">Open inventory</ButtonLink>
+                <h2 className="text-lg font-semibold text-foreground">Running low</h2>
+                <ButtonLink href="/admin/inventory" variant="outline">See stock</ButtonLink>
               </div>
               <DataTable
-                caption="Live variants at or below their reorder point"
+                caption="Items at or below their low-stock level"
                 columns={[
                   { id: "product", header: "Product", render: (row) => row.productName },
                   { id: "sku", header: "SKU", render: (row) => <span className="text-muted">{row.sku}</span> },
                   { id: "available", header: "Available", cellClass: "tabular-nums", render: (row) => row.available },
-                  { id: "reorder", header: "Reorder point", cellClass: "tabular-nums", render: (row) => row.reorderPoint },
+                  { id: "reorder", header: "Low at", cellClass: "tabular-nums", render: (row) => row.reorderPoint },
                 ]}
-                emptyState={<EmptyState title="No low-stock variants" description="All tracked variants are above their reorder points." />}
+                emptyState={<EmptyState title="Nothing is running low" description="Every item has more than its low-stock level." />}
                 rowKey={(row) => row.variantId}
                 rows={summary.lowStock.variants}
               />
               {summary.lowStock.totalVariants > summary.lowStock.variants.length && (
                 <p className="mt-2 text-xs text-muted">
-                  Showing {summary.lowStock.variants.length} of {summary.lowStock.totalVariants} low-stock variants.
+                  Showing {summary.lowStock.variants.length} of {summary.lowStock.totalVariants} items running low.
                 </p>
               )}
             </section>
@@ -247,10 +262,10 @@ export function DashboardPage() {
           <section>
             <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-foreground">Best sellers</h2>
-              <Badge tone="neutral">Settled orders only</Badge>
+              <Badge tone="neutral">Paid orders</Badge>
             </div>
             {summary.bestSellers.length === 0 ? (
-              <EmptyState title="No settled sales yet" description="Products will rank here once payments are settled." />
+              <EmptyState title="No sales yet" description="Your best-selling products show here once orders are paid." />
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                 {summary.bestSellers.map((product, index) => (
@@ -264,7 +279,7 @@ export function DashboardPage() {
                     )}
                     <div>
                       <p className="font-semibold text-foreground">{product.name}</p>
-                      <p className="text-xs text-muted">{product.unitsSold} units · {formatNaira(product.settledKobo / 100)}</p>
+                      <p className="text-xs text-muted">{product.unitsSold} sold · {formatNaira(product.settledKobo / 100)}</p>
                     </div>
                   </Card>
                 ))}
@@ -273,7 +288,7 @@ export function DashboardPage() {
           </section>
         </>
       ) : !error ? (
-        <EmptyState title="Dashboard unavailable" description="No dashboard summary is available right now." />
+        <EmptyState title="Dashboard unavailable" description="Try again in a moment." />
       ) : null}
     </div>
   );
