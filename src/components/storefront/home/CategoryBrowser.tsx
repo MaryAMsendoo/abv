@@ -3,21 +3,25 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "@/components/shared/Icon";
-import { SectionHeading } from "@/components/storefront/home/SectionHeading";
+import { Rail } from "@/components/storefront/home/Rail";
 import { fetchStoreCategories, type PublicCategory } from "@/services/storefrontApi";
 
-// Map well-known slugs to icons; unknown categories get a safe default
-const CATEGORY_ICONS: Record<string, IconName> = {
-  women: "user",
-  lifestyle: "layers",
-  sports: "package",
-  babies: "star",
-  "health-beauty": "shield",
-  men: "user",
-};
+// Icons for well-known category names; anything else gets a neutral one.
+const CATEGORY_ICONS: Array<[RegExp, IconName]> = [
+  [/bag|purse|clutch/i, "package"],
+  [/shoe|sneaker|heel|sandal/i, "star"],
+  [/women|lady|ladies/i, "user"],
+  [/men|gent/i, "user"],
+  [/beauty|health|skin|hair/i, "shield"],
+  [/eye|glass|sun/i, "search"],
+  [/dress|cloth|wear|fashion/i, "tag"],
+];
 
-const DEFAULT_ICON: IconName = "layers";
+function iconFor(category: PublicCategory): IconName {
+  return CATEGORY_ICONS.find(([pattern]) => pattern.test(`${category.name} ${category.slug}`))?.[1] ?? "layers";
+}
 
+/** Categories as a row of round icons that slides sideways, like shopping apps. */
 export function CategoryBrowser({ initial = [] }: { initial?: PublicCategory[] }) {
   // Starts from the categories the page already loaded; never shows made-up ones.
   const [categories, setCategories] = useState<PublicCategory[]>(initial);
@@ -33,29 +37,36 @@ export function CategoryBrowser({ initial = [] }: { initial?: PublicCategory[] }
   if (categories.length === 0) return null;
 
   return (
-    <section aria-labelledby="category-heading" className="border-y border-border py-8 sm:py-10">
-      <SectionHeading eyebrow="Categories" title="Browse by category" />
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {categories.map((category, index) => (
-          <li key={category.id}>
-            <Link
-              className={`group flex min-h-24 flex-col items-center justify-center gap-2 rounded-sm border px-3 py-4 text-center transition-colors ${
-                index === 3
-                  ? "border-brand-copper bg-brand-copper text-white hover:bg-[#9e4e22]"
-                  : "border-border bg-white text-foreground hover:border-brand-copper hover:text-brand-copper"
-              }`}
-              href={`/categories/${category.slug}`}
-              prefetch={false}
-            >
-              <Icon
-                className="size-6"
-                name={CATEGORY_ICONS[category.slug] ?? DEFAULT_ICON}
-              />
-              <span className="text-xs font-medium sm:text-sm">{category.name}</span>
-            </Link>
-          </li>
+    <section aria-labelledby="category-heading" className="border-y border-border py-6 sm:py-8">
+      <Rail
+        heading={
+          <>
+            <p className="flex items-center gap-2 text-sm font-medium text-brand-copper">
+              <span aria-hidden="true" className="h-5 w-1.5 rounded-full bg-brand-copper" />
+              Categories
+            </p>
+            <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-foreground sm:text-2xl" id="category-heading">
+              Shop by category
+            </h2>
+          </>
+        }
+        itemClassName="w-[5.5rem] sm:w-28"
+        label="Categories"
+      >
+        {categories.map((category) => (
+          <Link
+            className="group flex flex-col items-center gap-2 text-center"
+            href={`/categories/${category.slug}`}
+            key={category.id}
+            prefetch={false}
+          >
+            <span className="grid size-16 place-items-center rounded-full border border-border bg-surface text-foreground transition-colors group-hover:border-brand-copper group-hover:bg-brand-copper group-hover:text-white sm:size-20">
+              <Icon className="size-6 sm:size-7" name={iconFor(category)} />
+            </span>
+            <span className="line-clamp-2 text-xs font-medium text-foreground sm:text-sm">{category.name}</span>
+          </Link>
         ))}
-      </ul>
+      </Rail>
     </section>
   );
 }

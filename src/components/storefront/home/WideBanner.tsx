@@ -1,17 +1,19 @@
 import Image from "next/image";
 import { ButtonLink } from "@/components/ui/Button";
 import type { PublicPromotion } from "@/services/promotionsApi";
+import { Reveal } from "@/components/storefront/home/Reveal";
 
 /** The full-width banner set by staff in Admin → Promotions. Hidden when none is live. */
 export function WideBanner({ promotion }: { promotion: PublicPromotion | null }) {
   if (!promotion) return null;
 
   return (
+    <Reveal>
     <section
       aria-labelledby={`banner-${promotion.id}`}
       className="relative isolate my-4 flex min-h-[16rem] overflow-hidden rounded-sm bg-[#101010] text-white sm:min-h-[19rem]"
     >
-      <Image alt="" className="-z-10 object-cover opacity-70" fill sizes="100vw" src={promotion.imageUrl} unoptimized />
+      <Image alt="" className="abv-kenburns -z-10 object-cover opacity-70" fill sizes="100vw" src={promotion.imageUrl} unoptimized />
       <span aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/45 to-transparent" />
       <div className="relative z-10 flex max-w-xl flex-col items-start justify-center p-6 sm:p-10">
         {promotion.eyebrow && (
@@ -31,5 +33,6 @@ export function WideBanner({ promotion }: { promotion: PublicPromotion | null })
         </ButtonLink>
       </div>
     </section>
+    </Reveal>
   );
 }

@@ -134,3 +134,23 @@ textarea {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Homepage promotions: a slow zoom on the photo, like an advert. */
+@keyframes abv-kenburns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.08);
+  }
+}
+
+.abv-kenburns {
+  animation: abv-kenburns 9s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .abv-kenburns {
+    animation: none;
+  }
+}

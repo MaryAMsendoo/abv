@@ -1,62 +1,63 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Rail } from "@/components/storefront/home/Rail";
 import type { Product } from "@/types/product";
 
 type NewArrivalsSectionProps = {
   products: Product[];
 };
 
+/** "Fresh in": products marked New, as wide cards in a row that slides sideways. */
 export function NewArrivalsSection({ products }: NewArrivalsSectionProps) {
   if (products.length === 0) return null;
 
   return (
-    <section aria-label="New arrivals" className="py-10 sm:py-12">
-      <div className="mb-5">
-        <p className="flex items-center gap-2 text-sm font-medium text-brand-copper">
-          <span aria-hidden="true" className="h-6 w-1.5 rounded-full bg-brand-copper" />
-          Fresh in
-        </p>
-        <h2 className="mt-2 text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-          New arrivals
-        </h2>
-      </div>
-      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <section aria-labelledby="new-arrivals-heading" className="py-8 sm:py-10">
+      <Rail
+        heading={
+          <>
+            <p className="flex items-center gap-2 text-sm font-medium text-brand-copper">
+              <span aria-hidden="true" className="h-5 w-1.5 rounded-full bg-brand-copper" />
+              Fresh in
+            </p>
+            <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-foreground sm:text-2xl" id="new-arrivals-heading">
+              New arrivals
+            </h2>
+          </>
+        }
+        itemClassName="w-[82%] sm:w-[48%] lg:w-[32%]"
+        label="New arrivals"
+      >
         {products.map((product) => (
-          <li key={product.id}>
-            <Link
-              className="group relative flex min-h-52 items-end overflow-hidden rounded-sm bg-surface p-5 transition-shadow hover:shadow-[var(--shadow-card)] sm:min-h-64"
-              href={`/products/${product.slug}`}
-              prefetch={false}
-            >
-              <span className="relative z-10 max-w-[72%]">
-                <span className="block text-xs font-medium uppercase tracking-[0.14em] text-brand-copper">
-                  New arrival
-                </span>
-                <span className="mt-2 block text-lg font-semibold text-foreground group-hover:text-brand-copper">
-                  {product.name}
-                </span>
-                <span className="mt-1 block text-sm text-muted">
-                  {product.description}
-                </span>
+          <Link
+            className="group relative flex min-h-52 items-end overflow-hidden rounded-lg bg-surface p-5 transition-shadow hover:shadow-[var(--shadow-card)] sm:min-h-60"
+            href={`/products/${product.slug}`}
+            key={product.id}
+            prefetch={false}
+          >
+            <span className="relative z-10 max-w-[58%]">
+              <span className="inline-block rounded-full bg-brand-copper px-2.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-white">
+                New
               </span>
-              <span className="absolute inset-0">
-                <span className="absolute inset-0 bg-gradient-to-r from-white via-white/85 to-white/5" />
+              <span className="mt-2 block text-lg font-semibold leading-snug text-foreground group-hover:text-brand-copper">
+                {product.name}
               </span>
-              <span className="relative ml-auto block h-40 w-2/5 sm:h-48">
-                <Image
-                  alt=""
-                  className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
-                  fill
-                  loading="lazy"
-                  sizes="(max-width: 639px) 75vw, (max-width: 1023px) 40vw, 25vw"
-                  src={product.image}
-                  unoptimized
-                />
-              </span>
-            </Link>
-          </li>
+              <span className="mt-1 line-clamp-2 block text-sm text-muted">{product.description}</span>
+            </span>
+            <span className="absolute inset-y-0 right-0 block w-1/2">
+              <Image
+                alt=""
+                className="object-contain p-3 transition-transform duration-500 group-hover:scale-105"
+                fill
+                loading="lazy"
+                sizes="(max-width: 639px) 40vw, (max-width: 1023px) 24vw, 16vw"
+                src={product.image}
+                unoptimized
+              />
+            </span>
+          </Link>
         ))}
-      </ul>
+      </Rail>
     </section>
   );
 }

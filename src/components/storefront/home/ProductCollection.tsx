@@ -1,5 +1,7 @@
+import Link from "next/link";
+import { Icon } from "@/components/shared/Icon";
 import { ProductCard } from "@/components/storefront/home/ProductCard";
-import { SectionHeading } from "@/components/storefront/home/SectionHeading";
+import { Rail } from "@/components/storefront/home/Rail";
 import type { Product } from "@/types/product";
 
 type ProductCollectionProps = {
@@ -7,29 +9,45 @@ type ProductCollectionProps = {
   title: string;
   products: Product[];
   id?: string;
+  viewAllHref?: string;
 };
 
-export function ProductCollection({
-  eyebrow,
-  title,
-  products,
-  id,
-}: ProductCollectionProps) {
+/** A homepage product section: one row that slides sideways. */
+export function ProductCollection({ eyebrow, title, products, id, viewAllHref = "/shop" }: ProductCollectionProps) {
+  if (products.length === 0) return null;
   return (
-    <section aria-labelledby={id} className="py-8 sm:py-10" id={id}>
-      <SectionHeading
-        eyebrow={eyebrow}
-        title={title}
-        titleId={id ? `${id}-heading` : undefined}
-        viewAllHref="/shop"
-      />
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-x-6">
+    <section aria-labelledby={id ? `${id}-heading` : undefined} className="py-6 sm:py-8" id={id}>
+      <Rail
+        actions={
+          <Link
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-brand-copper hover:underline"
+            href={viewAllHref}
+            prefetch={false}
+          >
+            See all
+            <Icon className="size-4" name="arrow-right" />
+          </Link>
+        }
+        heading={
+          <>
+            <p className="flex items-center gap-2 text-sm font-medium text-brand-copper">
+              <span aria-hidden="true" className="h-5 w-1.5 rounded-full bg-brand-copper" />
+              {eyebrow}
+            </p>
+            <h2
+              className="mt-1.5 text-xl font-semibold tracking-tight text-foreground sm:text-2xl"
+              id={id ? `${id}-heading` : undefined}
+            >
+              {title}
+            </h2>
+          </>
+        }
+        label={title}
+      >
         {products.map((product) => (
-          <li className="min-w-0" key={product.id}>
-            <ProductCard product={product} />
-          </li>
+          <ProductCard key={product.id} product={product} />
         ))}
-      </ul>
+      </Rail>
     </section>
   );
 }
