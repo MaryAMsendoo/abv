@@ -18,13 +18,7 @@ export type IconName =
   | "chevron-down"
   | "arrow-right"
   | "check"
-  | "home"
-  | "bag"
-  | "glasses"
-  | "shoe"
-  | "dress"
-  | "sparkle"
-  | "gem";
+  | "home";
 
 type IconProps = {
   name: IconName;
@@ -80,18 +74,6 @@ export function Icon({ name, className = "size-5" }: IconProps) {
       return <svg {...sharedProps}><path d="m6 9 6 6 6-6" /></svg>;
     case "arrow-right":
       return <svg {...sharedProps}><path d="M4 12h16m-7-7 7 7-7 7" /></svg>;
-    case "bag":
-      return <svg {...sharedProps}><path d="M5 8h14l-1.2 12H6.2L5 8Z" /><path d="M9 8V6.5a3 3 0 0 1 6 0V8" /></svg>;
-    case "glasses":
-      return <svg {...sharedProps}><circle cx="6.5" cy="14.5" r="3.5" /><circle cx="17.5" cy="14.5" r="3.5" /><path d="M10 14.5h4M3.2 13 5 7.5h2M20.8 13 19 7.5h-2" /></svg>;
-    case "shoe":
-      return <svg {...sharedProps}><path d="M3 17.5V9l4.5 1.5 2.5 3h3.5l5 1.5a3 3 0 0 1 2.5 3v-.5" /><path d="M3 17.5h18M10 13.5l1.5-1.5M12.5 13.5l1.5-1.5" /></svg>;
-    case "dress":
-      return <svg {...sharedProps}><path d="M9.5 3h5l-1.2 4.5L18 20H6l4.7-12.5L9.5 3Z" /><path d="M9 11h6" /></svg>;
-    case "sparkle":
-      return <svg {...sharedProps}><path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7Z" /><path d="M19 16v4M17 18h4" /></svg>;
-    case "gem":
-      return <svg {...sharedProps}><path d="M6.5 4h11L21 9l-9 11L3 9l3.5-5Z" /><path d="M3 9h18M9 4l3 16 3-16" /></svg>;
     case "home":
       return <svg {...sharedProps}><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11h5v-6h4v6h5V9" /></svg>;
     case "check":
