@@ -318,7 +318,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
               <Badge className="mb-3 bg-surface text-foreground">New arrival</Badge>
             )}
             <h1
-              className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
+              className="text-lg font-semibold leading-snug tracking-tight text-foreground sm:text-xl"
               id="product-title"
             >
               {name}
@@ -354,7 +354,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                 </span>
               )}
             </div>
-            <p className="mt-4 text-sm leading-6 text-muted">{description}</p>
+            <p className="mt-3 text-[0.8125rem] leading-5 text-muted">{description}</p>
 
             {/* Option groups from backend */}
             {optionGroups.map((group) => {

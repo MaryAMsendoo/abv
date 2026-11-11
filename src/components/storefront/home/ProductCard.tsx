@@ -88,20 +88,24 @@ export function ProductCard({ product }: ProductCardProps) {
         </button>
         )}
       </div>
-      <div className="pt-3">
+      <div className="pt-2.5">
         <Link
-          className="text-sm font-semibold text-foreground hover:text-brand-copper"
+          className="line-clamp-1 text-[0.8125rem] font-medium leading-snug text-foreground hover:text-brand-copper"
           href={`/products/${product.slug}`}
           prefetch={false}
+          title={product.name}
         >
           {product.name}
         </Link>
-        <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+        {product.description && (
+          <p className="mt-0.5 line-clamp-2 text-[0.6875rem] leading-4 text-muted">{product.description}</p>
+        )}
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
           <span className="text-sm font-semibold text-brand-copper">
             {formatNaira(product.price)}
           </span>
           {product.compareAtPrice && product.compareAtPrice > product.price && (
-            <span className="text-xs text-muted line-through">
+            <span className="text-[0.6875rem] text-muted line-through">
               {formatNaira(product.compareAtPrice)}
             </span>
           )}
