@@ -17,6 +17,7 @@ import { formatNaira } from "@/lib/currency";
 import { choose, initialSelection, pricesDiffer, valueState } from "@/lib/variant-picker";
 import { saleTimeLeft, soldLabel } from "@/lib/sales";
 import { ProductReviews } from "@/components/storefront/product/ProductReviews";
+import { RecentlyViewed, rememberViewed } from "@/components/storefront/home/RecentlyViewed";
 import type { PublicProductDetail } from "@/services/storefrontApi";
 import type { Product } from "@/types/product";
 
@@ -91,6 +92,9 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
   // Phones: once the Add to cart row scrolls off the top, a bar keeps it in reach.
   const buyRow = useRef<HTMLDivElement>(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
+  useEffect(() => {
+    rememberViewed(productId);
+  }, [productId]);
   useEffect(() => {
     const row = buyRow.current;
     if (!row) return;
@@ -619,6 +623,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
             reviewCount={detail?.reviewCount ?? product!.reviewCount}
           />
         </div>
+        <RecentlyViewed excludeId={productId} />
       </div>
       <div
         aria-hidden={!showStickyBar}

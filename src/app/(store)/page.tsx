@@ -1,6 +1,7 @@
 import { Container } from "@/components/ui/Container";
 import { CategoryBrowser } from "@/components/storefront/home/CategoryBrowser";
 import { DealsSection } from "@/components/storefront/home/DealsSection";
+import { RecentlyViewed } from "@/components/storefront/home/RecentlyViewed";
 import { HeroSection } from "@/components/storefront/home/HeroSection";
 import { ProductCollection } from "@/components/storefront/home/ProductCollection";
 import { PromotionSection } from "@/components/storefront/home/PromotionSection";
@@ -84,6 +85,7 @@ export default async function StorefrontHomePage() {
         )}
         <PromotionSection tiles={promotions.tiles} />
         <NewArrivalsSection products={newArrivals.slice(0, 6)} />
+        <RecentlyViewed />
         <ServiceHighlights />
       </Container>
     </main>
