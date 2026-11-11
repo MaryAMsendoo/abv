@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/shared/Icon";
 import { useStorefrontState } from "@/context/StorefrontState";
 import { usePublicSettings, whatsappHref } from "@/lib/public-settings";
@@ -88,6 +88,18 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
     },
   );
   const [notice, setNotice] = useState("");
+  // Phones: once the Add to cart row scrolls off the top, a bar keeps it in reach.
+  const buyRow = useRef<HTMLDivElement>(null);
+  const [showStickyBar, setShowStickyBar] = useState(false);
+  useEffect(() => {
+    const row = buyRow.current;
+    if (!row) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+    });
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
 
   // Photos for the chosen option first, then photos for every option; other
   // choices' photos are hidden. Without linked photos this is every photo.
@@ -512,7 +524,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
             )}
 
             {/* Quantity + Add to cart */}
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="mt-7 flex flex-wrap items-center gap-3" ref={buyRow}>
               <div
                 aria-label="Quantity"
                 className="inline-flex h-11 items-center overflow-hidden rounded-md border border-border"
@@ -606,6 +618,33 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
             rating={detail?.rating ?? product!.rating}
             reviewCount={detail?.reviewCount ?? product!.reviewCount}
           />
+        </div>
+      </div>
+      <div
+        aria-hidden={!showStickyBar}
+        className={`fixed inset-x-0 z-30 border-t border-border bg-white/95 px-4 py-2.5 backdrop-blur transition-transform duration-300 md:hidden bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] ${
+          showStickyBar ? "translate-y-0" : "pointer-events-none translate-y-[200%]"
+        }`}
+      >
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs text-muted">{name}</p>
+            <p className="flex items-baseline gap-1.5">
+              <span className="text-base font-semibold text-brand-copper">{formatNaira(displayPriceNaira)}</span>
+              {compareAtNaira && compareAtNaira > displayPriceNaira && (
+                <span className="text-xs text-muted line-through">{formatNaira(compareAtNaira)}</span>
+              )}
+            </p>
+          </div>
+          <Button
+            className="min-h-11 shrink-0 px-5"
+            disabled={outOfStock || isAddingToCart}
+            onClick={handleAddToCart}
+            tabIndex={showStickyBar ? undefined : -1}
+            variant="secondary"
+          >
+            {missingCombination ? "Choose an option" : outOfStock ? "Sold out" : isAddingToCart ? "Adding…" : "Add to cart"}
+          </Button>
         </div>
       </div>
     </main>

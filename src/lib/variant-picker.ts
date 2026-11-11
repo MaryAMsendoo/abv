@@ -24,7 +24,7 @@ function matches(variant: PickerVariant, selection: Selection): boolean {
 }
 
 /** The variant for exactly these choices, if that combination exists. */
-export function variantFor(variants: PickerVariant[], selection: Selection): PickerVariant | undefined {
+export function variantFor<V extends PickerVariant>(variants: V[], selection: Selection): V | undefined {
   return variants.find((variant) => matches(variant, selection));
 }
 

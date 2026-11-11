@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
+import { QuickAddSheet } from "@/components/storefront/product/QuickAddSheet";
 import { Badge } from "@/components/ui/Badge";
 import { Icon } from "@/components/shared/Icon";
 import { useStorefrontState } from "@/context/StorefrontState";
@@ -30,6 +32,8 @@ export function ProductCard({ product }: ProductCardProps) {
   const discount = getDiscount(product);
   const fullStars = Math.round(product.rating);
   const isWishlisted = wishlistIds.includes(product.id);
+  // The quick-add sheet mounts on first open, then stays for a quick reopen.
+  const [quickAdd, setQuickAdd] = useState<"closed" | "open" | "hidden">("closed");
   const sold = soldLabel(product.soldCount);
   const timeLeft = discount ? saleTimeLeft(product.saleEndsAt) : null;
 
@@ -69,6 +73,16 @@ export function ProductCard({ product }: ProductCardProps) {
             </Badge>
           )}
         </Link>
+        {product.inStock !== false && (
+          <button
+            aria-label={`Add ${product.name} to cart`}
+            className="absolute bottom-3 right-3 inline-flex size-10 items-center justify-center rounded-full border border-border bg-white/95 text-foreground shadow-[var(--shadow-card)] transition-colors hover:border-brand-copper hover:bg-brand-copper hover:text-white"
+            onClick={() => setQuickAdd("open")}
+            type="button"
+          >
+            <Icon className="size-5" name="cart" />
+          </button>
+        )}
         {wishlistEnabled && (
         <button
           aria-label={
@@ -138,6 +152,9 @@ export function ProductCard({ product }: ProductCardProps) {
           )}
         </p>
       </div>
+      {quickAdd !== "closed" && (
+        <QuickAddSheet onClose={() => setQuickAdd("hidden")} open={quickAdd === "open"} slug={product.slug} />
+      )}
     </article>
   );
 }

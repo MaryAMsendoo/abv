@@ -21,11 +21,15 @@ export function WhatsAppButton() {
   const { whatsapp_number: number } = usePublicSettings();
   const pathname = usePathname();
   if (!number || pathname.startsWith("/checkout")) return null;
+  // On phones, product pages have an Add to cart bar above the bottom tabs.
+  const raised = pathname.startsWith("/products/");
 
   return (
     <a
       aria-label="Chat with us on WhatsApp"
-      className="group fixed right-4 z-40 flex items-center gap-2 rounded-full bg-[#25D366] p-3 text-white shadow-lg shadow-black/20 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#128C7E] bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] md:bottom-6 md:right-6"
+      className={`group fixed right-4 z-40 flex items-center gap-2 rounded-full bg-[#25D366] p-3 text-white shadow-lg shadow-black/20 transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#128C7E] md:bottom-6 md:right-6 ${
+        raised ? "bottom-[calc(9rem+env(safe-area-inset-bottom,0px))]" : "bottom-[calc(5rem+env(safe-area-inset-bottom,0px))]"
+      }`}
       href={whatsappHref(number, "Hello Attractions by Vera, I have a question.")}
       rel="noopener noreferrer"
       target="_blank"
