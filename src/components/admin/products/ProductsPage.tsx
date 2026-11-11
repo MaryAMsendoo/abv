@@ -98,7 +98,13 @@ export function ProductsPage() {
           ? { ...entry, publicationState: updated.publicationState, updatedAt: updated.updatedAt }
           : entry),
       );
-      setNotice(`${product.name} is now ${publicationState}.`);
+      setNotice(
+        publicationState === "published"
+          ? `${product.name} is in the shop now.`
+          : publicationState === "archived"
+            ? `${product.name} is archived and hidden from the shop. Restore it any time from Products (Status: Archived).`
+            : `${product.name} is a draft now, hidden from the shop.`,
+      );
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -246,6 +252,16 @@ export function ProductsPage() {
                         type="button"
                       >
                         Archive
+                      </button>
+                    )}
+                    {product.publicationState === "archived" && (
+                      <button
+                        className="min-h-9 rounded-md border border-brand-copper px-3 text-xs font-semibold text-brand-copper hover:bg-brand-copper hover:text-white disabled:opacity-50"
+                        disabled={savingId === product.id}
+                        onClick={() => void changePublication(product, "published")}
+                        type="button"
+                      >
+                        Restore to shop
                       </button>
                     )}
                     <ButtonLink className="min-h-9 rounded-md px-3 py-1 text-xs" href={`/admin/products/${product.id}`} variant="outline">Edit</ButtonLink>
