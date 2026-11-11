@@ -1,6 +1,7 @@
 import { StorefrontStateProvider } from "@/context/StorefrontState";
 import { StorefrontFooter } from "@/components/storefront/layout/StorefrontFooter";
 import { StorefrontHeader } from "@/components/storefront/layout/StorefrontHeader";
+import { MobileTabBar } from "@/components/storefront/layout/MobileTabBar";
 
 export default function StoreLayout({
   children,
@@ -19,6 +20,7 @@ export default function StoreLayout({
         <StorefrontHeader />
         {children}
         <StorefrontFooter />
+        <MobileTabBar />
       </StorefrontStateProvider>
     </>
   );

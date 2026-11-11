@@ -17,7 +17,8 @@ export type IconName =
   | "shield"
   | "chevron-down"
   | "arrow-right"
-  | "check";
+  | "check"
+  | "home";
 
 type IconProps = {
   name: IconName;
@@ -73,6 +74,8 @@ export function Icon({ name, className = "size-5" }: IconProps) {
       return <svg {...sharedProps}><path d="m6 9 6 6 6-6" /></svg>;
     case "arrow-right":
       return <svg {...sharedProps}><path d="M4 12h16m-7-7 7 7-7 7" /></svg>;
+    case "home":
+      return <svg {...sharedProps}><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9v11h5v-6h4v6h5V9" /></svg>;
     case "check":
       return <svg {...sharedProps}><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
   }

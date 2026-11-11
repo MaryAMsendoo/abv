@@ -18,6 +18,10 @@ const baseNavigation = [
   { href: "/about", label: "About" },
 ];
 
+// On phones these sit in the bottom bar (MobileTabBar), so the menu and the
+// top icons leave them out there.
+const IN_TAB_BAR = new Set(["/", "/categories", "/cart"]);
+
 const quickLinks = [
   { href: "/wishlist", label: "Wishlist", icon: "heart" as const },
   { href: "/cart", label: "Cart", icon: "cart" as const },
@@ -290,13 +294,15 @@ export function StorefrontHeader() {
 
         {/* Mobile icon bar */}
         <div className="flex items-center gap-1 xl:hidden">
-          {quickLinks.map((item) => (
+          {visibleQuickLinks.map((item) => (
             <Link
               aria-label={getQuickLinkLabel(
                 item.label,
                 isHydrated ? quickLinkCounts[item.label] : 0,
               )}
-              className="relative inline-flex size-10 items-center justify-center text-foreground hover:text-brand-copper sm:size-11"
+              className={`relative size-10 items-center justify-center text-foreground hover:text-brand-copper sm:size-11 ${
+                IN_TAB_BAR.has(item.href) ? "hidden md:inline-flex" : "inline-flex"
+              }`}
               href={item.href}
               key={item.label}
               prefetch={false}
@@ -367,7 +373,7 @@ export function StorefrontHeader() {
                   aria-current={isActive ? "page" : undefined}
                   className={`border-t border-border py-3 text-sm font-medium hover:text-brand-copper ${
                     isActive ? "text-brand-copper" : "text-foreground"
-                  }`}
+                  } ${IN_TAB_BAR.has(item.href) ? "md:block hidden" : "block"}`}
                   href={item.href}
                   key={item.label}
                   prefetch={item.href === "/" ? undefined : false}
