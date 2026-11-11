@@ -94,8 +94,12 @@ export function CheckoutPage() {
   const [couponNotice, setCouponNotice] = useState("");
   const subtotalKobo = Number(checkoutCart?.subtotalKobo ?? 0);
   const discountKobo = coupon?.discountKobo ?? 0;
-  const totalKobo = subtotalKobo + deliveryFeeKobo - discountKobo;
-  const deliveryFee = deliveryFeeKobo / 100;
+  // The same free-delivery rule as the server (Settings → "Free delivery from").
+  const freeDelivery =
+    settings.free_delivery_from_naira > 0 && subtotalKobo >= settings.free_delivery_from_naira * 100;
+  const chargedDeliveryKobo = freeDelivery ? 0 : deliveryFeeKobo;
+  const totalKobo = subtotalKobo + chargedDeliveryKobo - discountKobo;
+  const deliveryFee = chargedDeliveryKobo / 100;
   const subtotal = subtotalKobo / 100;
   const total = totalKobo / 100;
 
@@ -648,7 +652,16 @@ export function CheckoutPage() {
                   Delivery to {selectedState || "select a state"} {isQuoting ? "(calculating...)" : ""}
                 </dt>
                 <dd className="font-medium text-foreground">
-                  {formatNaira(deliveryFee)}
+                  {freeDelivery ? (
+                    <span className="text-success">
+                      {deliveryFeeKobo > 0 && (
+                        <span className="mr-1.5 text-muted line-through">{formatNaira(deliveryFeeKobo / 100)}</span>
+                      )}
+                      Free
+                    </span>
+                  ) : (
+                    formatNaira(deliveryFee)
+                  )}
                 </dd>
               </div>
               {coupon && (

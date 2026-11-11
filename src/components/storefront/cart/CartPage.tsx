@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Icon, type IconName } from "@/components/shared/Icon";
 import { ProductCard } from "@/components/storefront/home/ProductCard";
 import { useStorefrontState } from "@/context/StorefrontState";
+import { usePublicSettings } from "@/lib/public-settings";
 import { formatNaira } from "@/lib/currency";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
@@ -129,6 +130,7 @@ export function CartPage() {
   const subtotal = available.reduce((sum, line) => sum + (line.unitPriceKobo / 100) * line.quantity, 0);
   const itemCount = available.reduce((sum, line) => sum + line.quantity, 0);
   const blocked = soldOut.length > 0 || tooMany.length > 0;
+  const freeFrom = usePublicSettings().free_delivery_from_naira;
 
   return (
     <main className="flex-1 py-8 sm:py-12" id="main-content">
@@ -235,13 +237,16 @@ export function CartPage() {
                 </div>
                 <div className="flex justify-between gap-4">
                   <dt className="text-muted">Delivery fee</dt>
-                  <dd className="font-medium text-foreground">Calculated at checkout</dd>
+                  <dd className="font-medium text-foreground">
+                    {freeFrom > 0 && subtotal >= freeFrom ? <span className="text-success">Free</span> : "Calculated at checkout"}
+                  </dd>
                 </div>
                 <div className="mt-2 flex justify-between gap-4 border-t border-border pt-4 text-base">
                   <dt className="font-semibold text-foreground">Subtotal</dt>
                   <dd className="font-semibold text-foreground tabular-nums">{formatNaira(subtotal)}</dd>
                 </div>
               </dl>
+              {freeFrom > 0 && available.length > 0 && <FreeDeliveryGoal freeFrom={freeFrom} subtotal={subtotal} />}
               {blocked && (
                 <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="status">
                   {soldOut.length > 0
@@ -406,5 +411,38 @@ function CartRow({
         {formatNaira((item.unitPriceKobo / 100) * item.quantity)}
       </p>
     </li>
+  );
+}
+
+/** "Add ₦8,500 more for free delivery", with a bar that fills up. */
+function FreeDeliveryGoal({ freeFrom, subtotal }: { freeFrom: number; subtotal: number }) {
+  const reached = subtotal >= freeFrom;
+  const progress = Math.min(100, Math.round((subtotal / freeFrom) * 100));
+  return (
+    <div className={`mt-5 rounded-md border p-3 ${reached ? "border-success/30 bg-success/5" : "border-border bg-white"}`}>
+      <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <Icon className={`size-4 shrink-0 ${reached ? "text-success" : "text-brand-copper"}`} name={reached ? "check" : "package"} />
+        {reached ? (
+          "You get free delivery."
+        ) : (
+          <span>
+            Add <span className="font-semibold text-brand-copper">{formatNaira(freeFrom - subtotal)}</span> more for free delivery
+          </span>
+        )}
+      </p>
+      <div
+        aria-label="Progress towards free delivery"
+        aria-valuemax={100}
+        aria-valuemin={0}
+        aria-valuenow={progress}
+        className="mt-2.5 h-2 overflow-hidden rounded-full bg-surface"
+        role="progressbar"
+      >
+        <div
+          className={`h-full rounded-full transition-[width] duration-500 ${reached ? "bg-success" : "bg-brand-copper"}`}
+          style={{ width: `${progress}%` }}
+        />
+      </div>
+    </div>
   );
 }
