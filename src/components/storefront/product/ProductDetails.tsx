@@ -10,6 +10,7 @@ import { usePublicSettings } from "@/lib/public-settings";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { formatNaira } from "@/lib/currency";
+import { choose, initialSelection, pricesDiffer, valueState } from "@/lib/variant-picker";
 import { ProductReviews } from "@/components/storefront/product/ProductReviews";
 import type { PublicProductDetail } from "@/services/storefrontApi";
 import type { Product } from "@/types/product";
@@ -27,6 +28,18 @@ function resolveSelectedVariant(
     Object.entries(selectedOptions).every(
       ([groupName, val]) => v.options[groupName] === val,
     ),
+  );
+}
+
+/** A small tick in a circle, marking the chosen swatch. */
+function ChosenTick() {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute bottom-1 right-1 grid size-5 place-items-center rounded-full bg-foreground text-white ring-2 ring-white"
+    >
+      <Icon className="size-3" name="check" />
+    </span>
   );
 }
 
@@ -62,11 +75,8 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
   const [activeGalleryIndex, setActiveGalleryIndex] = useState(0);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>(
     () => {
-      if (detail) {
-        return Object.fromEntries(
-          detail.optionGroups.map((g) => [g.name, g.values[0] ?? ""]),
-        );
-      }
+      // Start on a combination that's in stock.
+      if (detail) return initialSelection(detail.optionGroups, detail.variants);
       return Object.fromEntries(
         (product?.variants ?? []).map((v) => [v.name, v.options[0] ?? ""]),
       );
@@ -98,10 +108,16 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
   const displayPriceNaira = selectedVariant
     ? Math.round(Number(selectedVariant.priceKobo) / 100)
     : basePriceNaira;
+  // With real variants, a combination that doesn't exist can't be bought.
   const availableStock = selectedVariant
     ? Number(selectedVariant.availableQuantity)
-    : 9999;
+    : detail
+      ? 0
+      : 9999;
   const outOfStock = availableStock === 0;
+  const missingCombination = Boolean(detail) && !selectedVariant;
+  // The option with photos (usually Colour) leads; the rest follow it.
+  const leadGroup = photoGroup ?? optionGroups[0]?.name ?? "";
 
   // Discount badge
   const discount =
@@ -113,7 +129,13 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
   const activeImage = gallery[activeGalleryIndex] ?? { url: mainImageUrl, altText: mainImageAlt };
 
   function updateOption(groupName: string, value: string) {
-    setSelectedOptions((prev) => ({ ...prev, [groupName]: value }));
+    const next = detail ? choose(detail.variants, selectedOptions, groupName, value) : { ...selectedOptions, [groupName]: value };
+    setSelectedOptions(next);
+    // Keep the quantity within what the new choice has in stock.
+    const nextVariant = detail ? resolveSelectedVariant(detail, next) : null;
+    if (nextVariant) {
+      setQuantity((q) => Math.max(1, Math.min(q, Number(nextVariant.availableQuantity))));
+    }
     // A new colour starts on its own first photo.
     if (groupName === photoGroup) setActiveGalleryIndex(0);
     setNotice("");
@@ -121,7 +143,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
 
   async function handleAddToCart() {
     if (outOfStock) {
-      setNotice("This variant is out of stock.");
+      setNotice(missingCombination ? "This combination isn't available. Choose another option." : "This option is sold out.");
       return;
     }
     setIsAddingToCart(true);
@@ -150,7 +172,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
 
   async function handleBuyNow() {
     if (outOfStock) {
-      setNotice("This variant is out of stock.");
+      setNotice(missingCombination ? "This combination isn't available. Choose another option." : "This option is sold out.");
       return;
     }
     setIsAddingToCart(true);
@@ -317,7 +339,9 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
             <p className="mt-4 text-sm leading-6 text-muted">{description}</p>
 
             {/* Option groups from backend */}
-            {optionGroups.map((group) => (
+            {optionGroups.map((group) => {
+              const showPrices = detail ? pricesDiffer(detail.variants, group.name) : false;
+              return (
               <fieldset className="mt-6" key={group.id ?? group.name}>
                 <legend className="mb-3 text-sm font-medium text-foreground">
                   {group.name}:{" "}
@@ -325,21 +349,15 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                     {selectedOptions[group.name]}
                   </span>
                 </legend>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2.5">
                   {(group.values ?? []).map((value) => {
                     const selected = selectedOptions[group.name] === value;
-                    // Check stock for this option if variants are available
-                    const matchingVariant = detail?.variants.find(
-                      (v) =>
-                        v.options[group.name] === value &&
-                        Object.entries(selectedOptions)
-                          .filter(([k]) => k !== group.name)
-                          .every(([k, val]) => v.options[k] === val),
-                    );
-                    const optionOutOfStock =
-                      detail && matchingVariant
-                        ? Number(matchingVariant.availableQuantity) === 0
-                        : false;
+                    const state = detail
+                      ? valueState(detail.variants, selectedOptions, group.name, value, leadGroup)
+                      : { available: true, priceKobo: null };
+                    const optionOutOfStock = !state.available;
+                    const priceText =
+                      showPrices && state.priceKobo !== null ? formatNaira(Math.round(state.priceKobo / 100)) : null;
                     const swatch = group.name === photoGroup ? photoFor(value) : undefined;
 
                     if (swatch) {
@@ -347,9 +365,9 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                       return (
                         <button
                           aria-disabled={optionOutOfStock}
-                          aria-label={`${group.name}: ${value}${optionOutOfStock ? " (sold out)" : ""}`}
+                          aria-label={`${group.name}: ${value}${priceText ? `, ${priceText}` : ""}${optionOutOfStock ? " (sold out)" : ""}`}
                           aria-pressed={selected}
-                          className={`grid w-16 gap-1 text-center text-xs ${optionOutOfStock ? "cursor-not-allowed opacity-50" : ""}`}
+                          className={`grid w-[4.5rem] gap-1 text-center text-xs ${optionOutOfStock ? "cursor-not-allowed" : ""}`}
                           key={value}
                           onClick={() => {
                             if (!optionOutOfStock) updateOption(group.name, value);
@@ -358,15 +376,33 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                           type="button"
                         >
                           <span
-                            className={`relative block size-16 overflow-hidden rounded-md border-2 bg-surface ${
-                              selected ? "border-brand-copper" : "border-border hover:border-brand-copper/60"
+                            className={`relative block size-[4.5rem] overflow-hidden rounded-md border-2 bg-surface ${
+                              selected ? "border-foreground" : "border-border hover:border-brand-copper/60"
                             }`}
                           >
-                            <Image alt="" className="object-cover" fill sizes="64px" src={swatch.url} unoptimized />
+                            <Image
+                              alt=""
+                              className={`object-cover ${optionOutOfStock ? "opacity-40 grayscale" : ""}`}
+                              fill
+                              sizes="72px"
+                              src={swatch.url}
+                              unoptimized
+                            />
+                            {optionOutOfStock && (
+                              <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-[0.625rem] font-medium text-white">
+                                Sold out
+                              </span>
+                            )}
+                            {selected && !optionOutOfStock && <ChosenTick />}
                           </span>
-                          <span className={`truncate ${selected ? "font-semibold text-foreground" : "text-muted"} ${optionOutOfStock ? "line-through" : ""}`}>
+                          <span className={`truncate ${selected ? "font-semibold text-foreground" : "text-muted"}`}>
                             {value}
                           </span>
+                          {priceText && (
+                            <span className={`-mt-1 truncate tabular-nums ${selected ? "font-semibold text-brand-copper" : "text-muted"}`}>
+                              {priceText}
+                            </span>
+                          )}
                         </button>
                       );
                     }
@@ -374,27 +410,33 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                     return (
                       <button
                         aria-disabled={optionOutOfStock}
+                        aria-label={`${group.name}: ${value}${priceText ? `, ${priceText}` : ""}${optionOutOfStock ? " (not available)" : ""}`}
                         aria-pressed={selected}
-                        className={`min-h-10 min-w-10 rounded-md border px-3 text-sm transition-colors ${
+                        className={`inline-flex min-h-10 min-w-12 flex-col items-center justify-center rounded-full border px-4 text-sm transition-colors ${
                           optionOutOfStock
-                            ? "cursor-not-allowed border-border bg-surface text-muted/50 line-through"
+                            ? "cursor-not-allowed border-dashed border-border bg-surface text-muted/60 line-through"
                             : selected
-                              ? "border-brand-copper bg-brand-copper text-white"
+                              ? "border-2 border-foreground bg-white font-semibold text-foreground"
                               : "border-border bg-white text-foreground hover:border-brand-copper"
                         }`}
                         key={value}
                         onClick={() => {
                           if (!optionOutOfStock) updateOption(group.name, value);
                         }}
+                        title={optionOutOfStock ? `${value} isn't available with your other choices` : undefined}
                         type="button"
                       >
-                        {value}
+                        <span>{value}</span>
+                        {priceText && !optionOutOfStock && (
+                          <span className="text-[0.6875rem] font-normal text-muted tabular-nums">{priceText}</span>
+                        )}
                       </button>
                     );
                   })}
                 </div>
               </fieldset>
-            ))}
+              );
+            })}
 
             {/* Legacy variant groups (static products only) */}
             {optionGroups.length === 0 &&
@@ -431,16 +473,18 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
 
             {/* Stock indicator */}
             {detail && (
-              <p
-                className={`mt-4 text-sm font-medium ${
-                  outOfStock ? "text-danger" : availableStock <= 5 ? "text-amber-600" : "text-success"
-                }`}
-              >
-                {outOfStock
-                  ? "Out of stock"
-                  : availableStock <= 5
-                    ? `Only ${availableStock} left in stock`
-                    : "In stock"}
+              <p className="mt-5 text-sm font-medium">
+                {missingCombination ? (
+                  <span className="text-danger">This combination isn&apos;t available. Choose another option.</span>
+                ) : outOfStock ? (
+                  <span className="text-danger">Sold out</span>
+                ) : availableStock <= 5 ? (
+                  <span className="inline-flex rounded-sm bg-brand-copper px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-white">
+                    Only {availableStock} left
+                  </span>
+                ) : (
+                  <span className="text-success">In stock</span>
+                )}
               </p>
             )}
 
@@ -478,7 +522,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                 onClick={handleAddToCart}
                 variant="secondary"
               >
-                {outOfStock ? "Out of stock" : isAddingToCart ? "Adding…" : "Add to cart"}
+                {missingCombination ? "Choose an option" : outOfStock ? "Sold out" : isAddingToCart ? "Adding…" : "Add to cart"}
               </Button>
               {wishlistEnabled && (
               <Button
