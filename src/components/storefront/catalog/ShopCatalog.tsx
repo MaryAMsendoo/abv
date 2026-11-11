@@ -58,6 +58,7 @@ function syncUrl(filters: CatalogFilters, fixedCategory: boolean) {
   if (parseNaira(filters.min) !== undefined) params.set("min", filters.min.trim());
   if (parseNaira(filters.max) !== undefined) params.set("max", filters.max.trim());
   if (filters.inStock) params.set("stock", "1");
+  if (filters.onSale) params.set("sale", "1");
   const query = params.toString();
   window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
 }
@@ -122,6 +123,7 @@ export function ShopCatalog({ initial, categories, fixedCategory }: ShopCatalogP
           minPrice,
           maxPrice,
           inStock: filters.inStock,
+          onSale: filters.onSale,
           limit: 24,
           cursor,
         });
@@ -160,10 +162,11 @@ export function ShopCatalog({ initial, categories, fixedCategory }: ShopCatalogP
     (!fixedCategory && Boolean(draft.category)) ||
     Boolean(draft.min.trim()) ||
     Boolean(draft.max.trim()) ||
-    draft.inStock;
+    draft.inStock ||
+    draft.onSale;
 
   function resetFilters() {
-    const cleared: CatalogFilters = { q: "", category: "", sort: draft.sort, min: "", max: "", inStock: false };
+    const cleared: CatalogFilters = { q: "", category: "", sort: draft.sort, min: "", max: "", inStock: false, onSale: false };
     setDraft(cleared);
     setFilters(cleared);
   }
@@ -184,6 +187,7 @@ export function ShopCatalog({ initial, categories, fixedCategory }: ShopCatalogP
         }]
       : []),
     ...(draft.inStock ? [{ key: "stock", label: "In stock", clear: () => update({ inStock: false }, true) }] : []),
+    ...(draft.onSale ? [{ key: "sale", label: "On sale", clear: () => update({ onSale: false }, true) }] : []),
     ...(draft.sort !== "newest" ? [{ key: "sort", label: sortLabel, clear: () => update({ sort: "newest" }, true) }] : []),
   ];
   const activeCount = chips.length;
@@ -294,6 +298,16 @@ export function ShopCatalog({ initial, categories, fixedCategory }: ShopCatalogP
                   type="checkbox"
                 />
                 In stock
+              </label>
+              <label className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap text-sm text-foreground">
+                <input
+                  checked={draft.onSale}
+                  className="size-4 accent-brand-copper"
+                  id="product-on-sale"
+                  onChange={(event) => update({ onSale: event.target.checked }, true)}
+                  type="checkbox"
+                />
+                On sale
               </label>
               <select
                 aria-label="Sort by"
@@ -442,6 +456,15 @@ export function ShopCatalog({ initial, categories, fixedCategory }: ShopCatalogP
                     checked={draft.inStock}
                     className="size-5 accent-brand-copper"
                     onChange={(event) => update({ inStock: event.target.checked }, true)}
+                    type="checkbox"
+                  />
+                </label>
+                <label className="flex min-h-11 items-center justify-between gap-4 text-sm font-semibold text-foreground">
+                  On sale only
+                  <input
+                    checked={draft.onSale}
+                    className="size-5 accent-brand-copper"
+                    onChange={(event) => update({ onSale: event.target.checked }, true)}
                     type="checkbox"
                   />
                 </label>

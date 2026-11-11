@@ -1,5 +1,6 @@
 import { Container } from "@/components/ui/Container";
 import { CategoryBrowser } from "@/components/storefront/home/CategoryBrowser";
+import { DealsSection } from "@/components/storefront/home/DealsSection";
 import { HeroSection } from "@/components/storefront/home/HeroSection";
 import { ProductCollection } from "@/components/storefront/home/ProductCollection";
 import { PromotionSection } from "@/components/storefront/home/PromotionSection";
@@ -38,13 +39,14 @@ export default async function StorefrontHomePage() {
 
   const unavailable = latestResult.status === "rejected";
   const latest: Product[] = latestResult.status === "fulfilled" ? latestResult.value.products.map(toProductCard) : [];
-  const empty: ProductHighlights = { featured: [], newArrivals: [], bestSellers: [] };
+  const empty: ProductHighlights = { featured: [], newArrivals: [], bestSellers: [], deals: [] };
   const highlights = highlightsResult.status === "fulfilled" ? highlightsResult.value : empty;
   const categories: PublicCategory[] = categoriesResult.status === "fulfilled" ? categoriesResult.value : [];
 
   const featured = highlights.featured.map(toProductCard);
   const bestSellers = highlights.bestSellers.map(toProductCard);
   const newArrivals = highlights.newArrivals.map(toProductCard);
+  const deals = highlights.deals.map(toProductCard);
   const hasProducts = latest.length > 0;
 
   return (
@@ -63,6 +65,7 @@ export default async function StorefrontHomePage() {
             />
           </section>
         )}
+        <DealsSection products={deals} />
         {featured.length > 0 && (
           <ProductCollection eyebrow="Picked for you" id="featured-products" products={featured} title="Featured" />
         )}

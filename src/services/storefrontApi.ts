@@ -155,6 +155,8 @@ export async function fetchStoreProducts(params?: {
   /** Whole naira. */
   maxPrice?: number;
   inStock?: boolean;
+  /** Only products with a running discount. */
+  onSale?: boolean;
   /** Only these products (up to 50), e.g. a saved wishlist. */
   ids?: string[];
   limit?: number;
@@ -166,6 +168,7 @@ export async function fetchStoreProducts(params?: {
   if (params?.minPrice !== undefined) query.set("minPriceKobo", String(params.minPrice * 100));
   if (params?.maxPrice !== undefined) query.set("maxPriceKobo", String(params.maxPrice * 100));
   if (params?.inStock) query.set("inStock", "true");
+  if (params?.onSale) query.set("onSale", "true");
   if (params?.ids?.length) query.set("ids", params.ids.slice(0, 50).join(","));
   if (params?.sort) query.set("sort", params.sort);
   if (params?.limit) query.set("limit", String(params.limit));
@@ -192,16 +195,19 @@ export type ProductHighlights = {
   featured: PublicProductSummary[];
   newArrivals: PublicProductSummary[];
   bestSellers: PublicProductSummary[];
+  /** On sale and in stock, the sale ending soonest first. */
+  deals: PublicProductSummary[];
 };
 
 /** Homepage sections: staff-flagged featured and new, and real best sellers. */
 export async function fetchProductHighlights(): Promise<ProductHighlights> {
   type Raw = Omit<PublicProductSummary, "startingPriceNaira">;
-  const data = await api<{ featured: Raw[]; newArrivals: Raw[]; bestSellers: Raw[] }>("/products/highlights");
+  const data = await api<{ featured: Raw[]; newArrivals: Raw[]; bestSellers: Raw[]; deals?: Raw[] }>("/products/highlights");
   return {
     featured: data.featured.map(withNaira),
     newArrivals: data.newArrivals.map(withNaira),
     bestSellers: data.bestSellers.map(withNaira),
+    deals: (data.deals ?? []).map(withNaira),
   };
 }
 

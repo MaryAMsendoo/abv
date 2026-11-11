@@ -1,4 +1,4 @@
-// Shop filters as they appear in the address bar (?q=&category=&sort=&min=&max=&stock=1).
+// Shop filters as they appear in the address bar (?q=&category=&sort=&min=&max=&stock=1&sale=1).
 
 export type SortOption = "newest" | "price-asc" | "price-desc";
 
@@ -10,6 +10,8 @@ export type CatalogFilters = {
   min: string;
   max: string;
   inStock: boolean;
+  /** Only products with a running discount. */
+  onSale: boolean;
 };
 
 export type CatalogSearchParams = {
@@ -19,6 +21,7 @@ export type CatalogSearchParams = {
   min?: string;
   max?: string;
   stock?: string;
+  sale?: string;
 };
 
 export function isSortOption(value: string | undefined): value is SortOption {
@@ -39,5 +42,6 @@ export function filtersFromSearchParams(params: CatalogSearchParams): CatalogFil
     min: parseNaira(params.min) !== undefined ? params.min!.trim() : "",
     max: parseNaira(params.max) !== undefined ? params.max!.trim() : "",
     inStock: params.stock === "1",
+    onSale: params.sale === "1",
   };
 }
