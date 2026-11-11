@@ -25,6 +25,8 @@ export type PublicSettings = {
   minimum_order_naira: number;
   /** Items worth this much or more ship free; 0 means never. */
   free_delivery_from_naira: number;
+  /** A coupon offered to first-time visitors; empty means none. */
+  welcome_coupon_code: string;
 };
 
 // Shown until the server answers (and if it cannot be reached).
@@ -43,6 +45,7 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   problem_report_days: 7,
   minimum_order_naira: 0,
   free_delivery_from_naira: 0,
+  welcome_coupon_code: "",
 };
 
 let cached: PublicSettings | null = null;

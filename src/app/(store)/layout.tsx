@@ -3,6 +3,7 @@ import { StorefrontFooter } from "@/components/storefront/layout/StorefrontFoote
 import { StorefrontHeader } from "@/components/storefront/layout/StorefrontHeader";
 import { MobileTabBar } from "@/components/storefront/layout/MobileTabBar";
 import { WhatsAppButton } from "@/components/storefront/layout/WhatsAppButton";
+import { WelcomeOffer } from "@/components/storefront/layout/WelcomeOffer";
 
 export default function StoreLayout({
   children,
@@ -24,6 +25,7 @@ export default function StoreLayout({
         <StorefrontFooter />
         <MobileTabBar />
         <WhatsAppButton />
+        <WelcomeOffer />
        </div>
       </StorefrontStateProvider>
     </>
