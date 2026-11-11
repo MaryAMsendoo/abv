@@ -2,19 +2,31 @@ import Image from "next/image";
 import { Icon, type IconName } from "@/components/shared/Icon";
 import type { PublicCategory } from "@/services/storefrontApi";
 
-// Icons for well-known category names, used only when there is no photo.
-const CATEGORY_ICONS: Array<[RegExp, IconName]> = [
-  [/bag|purse|clutch/i, "package"],
-  [/shoe|sneaker|heel|sandal/i, "star"],
-  [/women|lady|ladies/i, "user"],
-  [/men|gent/i, "user"],
-  [/beauty|health|skin|hair/i, "shield"],
-  [/eye|glass|sun/i, "search"],
-  [/dress|cloth|wear|fashion/i, "tag"],
+// An icon and a soft colour for well-known category names. Tailwind needs
+// whole class names, so each colour is written out.
+const CATEGORY_STYLES: Array<[RegExp, IconName, string]> = [
+  [/bag|purse|clutch|tote/i, "bag", "bg-amber-100 text-amber-800"],
+  [/shoe|sneaker|heel|sandal|slipper|boot|foot/i, "shoe", "bg-sky-100 text-sky-800"],
+  [/eye|glass|sun|shade|spectacle/i, "glasses", "bg-emerald-100 text-emerald-800"],
+  [/jewel|neck|ring|ear|bracelet|watch|gold/i, "gem", "bg-violet-100 text-violet-800"],
+  [/beauty|health|skin|hair|wig|perfume|makeup/i, "sparkle", "bg-pink-100 text-pink-800"],
+  [/dress|gown|cloth|wear|fashion|skirt|shirt/i, "dress", "bg-rose-100 text-rose-800"],
+  [/women|lady|ladies|men|gent/i, "user", "bg-orange-100 text-orange-800"],
+];
+// Anything else gets a colour picked from its name, so it stays the same.
+const OTHER_COLOURS = [
+  "bg-teal-100 text-teal-800",
+  "bg-indigo-100 text-indigo-800",
+  "bg-lime-100 text-lime-800",
+  "bg-fuchsia-100 text-fuchsia-800",
 ];
 
-function iconFor(category: PublicCategory): IconName {
-  return CATEGORY_ICONS.find(([pattern]) => pattern.test(`${category.name} ${category.slug}`))?.[1] ?? "layers";
+function styleFor(category: PublicCategory): { icon: IconName; colour: string } {
+  const text = `${category.name} ${category.slug}`;
+  const match = CATEGORY_STYLES.find(([pattern]) => pattern.test(text));
+  if (match) return { icon: match[1], colour: match[2] };
+  const hash = [...category.slug].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  return { icon: "layers", colour: OTHER_COLOURS[hash % OTHER_COLOURS.length]! };
 }
 
 /**
@@ -48,11 +60,12 @@ export function CategoryAvatar({
       </span>
     );
   }
+  const { icon, colour } = styleFor(category);
   return (
     <span
-      className={`grid shrink-0 place-items-center rounded-full border border-border bg-surface text-foreground transition-colors group-hover:border-brand-copper group-hover:bg-brand-copper group-hover:text-white ${className}`}
+      className={`grid shrink-0 place-items-center rounded-full transition-[background-color,color,transform] duration-200 group-hover:-translate-y-0.5 group-hover:bg-brand-copper group-hover:text-white ${colour} ${className}`}
     >
-      <Icon className="size-6 sm:size-7" name={iconFor(category)} />
+      <Icon className="size-7 sm:size-8" name={icon} />
     </span>
   );
 }

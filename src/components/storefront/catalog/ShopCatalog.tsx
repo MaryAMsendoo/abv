@@ -188,11 +188,11 @@ export function ShopCatalog({ initial, categories, fixedCategory }: ShopCatalogP
   ];
   const activeCount = chips.length;
 
-  const countLabel = loading
+  // No product counts on show; screen readers still hear how many loaded.
+  const searchLabel = filters.q.trim() ? `Results for “${filters.q.trim()}”` : "";
+  const spokenCount = loading
     ? "Loading products…"
-    : `${products.length}${nextCursor ? "+" : ""} ${products.length === 1 && !nextCursor ? "product" : "products"}${
-        filters.q.trim() ? ` for “${filters.q.trim()}”` : ""
-      }`;
+    : `${products.length}${nextCursor ? "+" : ""} ${products.length === 1 && !nextCursor ? "product" : "products"}`;
 
   return (
     <main className="flex-1 py-8 sm:py-12" id="main-content">
@@ -452,15 +452,16 @@ export function ShopCatalog({ initial, categories, fixedCategory }: ShopCatalogP
                   Clear all
                 </Button>
                 <Button className="flex-1" onClick={() => setSheetOpen(false)}>
-                  {loading ? "Show results" : `Show ${products.length}${nextCursor ? "+" : ""} result${products.length === 1 && !nextCursor ? "" : "s"}`}
+                  Show results
                 </Button>
               </div>
             </div>
           </div>
         )}
 
-        <p aria-live="polite" className="mb-5 mt-7 text-sm text-muted">
-          {countLabel}
+        <p aria-live="polite" className={searchLabel || loading ? "mb-5 mt-7 text-sm text-muted" : "mt-7"}>
+          {loading ? "Loading products…" : searchLabel}
+          <span className="sr-only">{loading ? "" : ` ${spokenCount}`}</span>
         </p>
 
         {priceRangeInvalid ? (

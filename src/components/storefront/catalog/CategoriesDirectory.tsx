@@ -8,13 +8,12 @@ import { PageHeading } from "@/components/ui/PageHeading";
 import type { PublicCategory } from "@/services/storefrontApi";
 
 /**
- * Every category with products, as round cover photos in a grid, like the
+ * Every category with products, as round cover photos in a grid (no counts), like the
  * category pages of big shopping apps. Empty categories are left out so a
  * tap never lands on an empty page.
  */
 export function CategoriesDirectory({ categories, unavailable }: { categories: PublicCategory[]; unavailable: boolean }) {
   const stocked = categories.filter((category) => category.productCount > 0);
-  const total = stocked.reduce((sum, category) => sum + category.productCount, 0);
 
   return (
     <main className="flex-1 py-8 sm:py-12" id="main-content">
@@ -24,7 +23,7 @@ export function CategoriesDirectory({ categories, unavailable }: { categories: P
           action={
             stocked.length > 0 ? (
               <ButtonLink href="/shop" variant="outline">
-                See all {total} {total === 1 ? "product" : "products"}
+                See all products
               </ButtonLink>
             ) : undefined
           }
@@ -59,13 +58,8 @@ export function CategoriesDirectory({ categories, unavailable }: { categories: P
                   prefetch={false}
                 >
                   <CategoryAvatar category={category} className="size-[5.5rem] sm:size-28 lg:size-32" />
-                  <span className="grid gap-0.5">
-                    <span className="line-clamp-2 text-sm font-medium leading-snug text-foreground group-hover:text-brand-copper">
-                      {category.name}
-                    </span>
-                    <span className="text-xs text-muted tabular-nums">
-                      {category.productCount} {category.productCount === 1 ? "item" : "items"}
-                    </span>
+                  <span className="line-clamp-2 text-sm font-medium leading-snug text-foreground group-hover:text-brand-copper">
+                    {category.name}
                   </span>
                 </Link>
               </li>
