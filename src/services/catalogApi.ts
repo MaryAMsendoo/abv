@@ -68,6 +68,8 @@ export type AdminProductDetail = {
     id: string;
     name: string;
     values: string[];
+    /** Short notes per choice, e.g. { Brown: "Matte finish" }. */
+    notes?: Record<string, string>;
   }>;
   variants: Array<{
     id: string;
@@ -343,6 +345,27 @@ export async function replaceProductOptions(
   const { data } = await api<{ data: { kept: number; added: number; switchedOff: number } }>(
     `/admin/products/${encodeURIComponent(productId)}/options`,
     { method: "PUT", body: JSON.stringify({ optionGroups }) },
+  );
+  return data;
+}
+
+/**
+ * The photo-card editor's save: colours (with notes and prices), sizes and
+ * units, all at once. Stock can't go below what open orders hold.
+ */
+export async function saveProductStockGrid(
+  productId: string,
+  grid: {
+    colours: Array<{ name: string; note: string; priceKobo: string | null }>;
+    sizes: string[];
+    units: Array<{ colour: string | null; size: string | null; onHand: number }>;
+    colourGroup?: string;
+    sizeGroup?: string;
+  },
+): Promise<{ kept: number; added: number; switchedOff: number }> {
+  const { data } = await api<{ data: { kept: number; added: number; switchedOff: number } }>(
+    `/admin/products/${encodeURIComponent(productId)}/stock-grid`,
+    { method: "PUT", body: JSON.stringify(grid) },
   );
   return data;
 }

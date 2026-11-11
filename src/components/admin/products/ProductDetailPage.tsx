@@ -26,6 +26,8 @@ import {
 } from "@/components/admin/products/ProductImagesEditor";
 import { ProductDiscountCard } from "@/components/admin/products/ProductDiscountCard";
 import { ProductOptionsEditor } from "@/components/admin/products/ProductOptionsEditor";
+import { PhotoStockEditor } from "@/components/admin/products/PhotoStockEditor";
+import { cardsFromProduct, saveCards, type ProductCards } from "@/components/admin/products/productCards";
 import { useAuth } from "@/context/auth-context";
 
 import { useNoticeToast } from "@/components/ui/Toast";
@@ -72,12 +74,55 @@ export function ProductDetailPage({ productId }: { productId: string }) {
   const [savingPrices, setSavingPrices] = useState(false);
   const [priceError, setPriceError] = useState("");
   const [optionsOpen, setOptionsOpen] = useState(false);
+  // The photo cards (colours, sizes and stock), when the product's options fit them.
+  const [cards, setCards] = useState<ProductCards | null>(null);
+  const [cardPhotos, setCardPhotos] = useState<ProductImageDraft[]>([]);
+  const [cardSizes, setCardSizes] = useState<string[]>([]);
+  const [cardsKey, setCardsKey] = useState(0);
+  const [savingCards, setSavingCards] = useState(false);
+  const [cardsError, setCardsError] = useState("");
+
+  function loadCards(record: AdminProductDetail) {
+    const next = cardsFromProduct(record);
+    setCards(next);
+    setCardPhotos(next?.photos ?? []);
+    setCardSizes(next?.sizes ?? []);
+    setCardsKey((current) => current + 1);
+  }
+
+  async function saveCardChanges() {
+    if (!product || !cards || !draft) return;
+    if (cardPhotos.some((photo) => photo.status === "uploading")) {
+      setCardsError("Wait for the photos to finish uploading.");
+      return;
+    }
+    setSavingCards(true);
+    setCardsError("");
+    try {
+      const summary = await saveCards(product.id, cards, cardPhotos, cardSizes, String(Number(product.basePriceKobo) / 100));
+      const refreshed = await fetchAdminProductDetail(product.id);
+      setProduct(refreshed);
+      setPhotos(draftsFromImages(refreshed.images));
+      setPrices(savedPrices(refreshed));
+      loadCards(refreshed);
+      setNotice(
+        `Photos, colours, sizes and stock saved.${summary.switchedOff ? ` ${summary.switchedOff} no longer offered (kept for past orders).` : ""}`,
+      );
+    } catch (requestError) {
+      setCardsError(requestError instanceof Error ? requestError.message : "Couldn't save. Try again.");
+    } finally {
+      setSavingCards(false);
+    }
+  }
 
   // Confirm a product that was just created (see ProductCreatePage).
   useEffect(() => {
     const created = new URLSearchParams(window.location.search).get("created");
     if (created === "published") setNotice("Product published. It's now in the shop.");
     if (created === "draft") setNotice("Product saved as a draft. Publish it when it's ready.");
+    if (created === "incomplete") {
+      setNotice("The product was saved as a draft, but its colours and stock didn't finish saving. Check them below and save.");
+    }
     if (created) window.history.replaceState(null, "", window.location.pathname);
   }, []);
 
@@ -158,6 +203,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
         setDraft(draftFrom(record));
         setPhotos(draftsFromImages(record.images));
         setPrices(savedPrices(record));
+        loadCards(record);
       })
       .catch((requestError: unknown) => {
         if (!active) return;
@@ -305,6 +351,49 @@ export function ProductDetailPage({ productId }: { productId: string }) {
         />
       )}
 
+      {cards && (
+        <Card>
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">Photos, colours, sizes and stock</h2>
+            <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
+              Each photo can be a colour with its own note, price and units per size. Photos with the same colour name
+              are one colour; photos without a name show for every colour. The first colour sells at the main price.
+            </p>
+          </div>
+          {cards.coloursWithoutPhoto.length > 0 && (
+            <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+              No photo yet for: <strong>{cards.coloursWithoutPhoto.join(", ")}</strong>. Add a photo and name it, or saving
+              will stop selling {cards.coloursWithoutPhoto.length === 1 ? "it" : "them"} (kept on past orders).
+            </p>
+          )}
+          <div className="mt-5" key={cardsKey}>
+            <PhotoStockEditor
+              disabled={savingCards}
+              images={cardPhotos}
+              mainPrice={String(Number(product.basePriceKobo) / 100)}
+              productName={product.name}
+              setImages={setCardPhotos}
+              setSizes={setCardSizes}
+              sizes={cardSizes}
+            />
+          </div>
+          {cardsError && (
+            <p className="mt-3 text-sm text-danger" role="alert">
+              {cardsError}
+            </p>
+          )}
+          <div className="mt-5 flex flex-wrap justify-end gap-3">
+            <Button disabled={savingCards} onClick={() => { loadCards(product); setCardsError(""); }} variant="outline">
+              Undo changes
+            </Button>
+            <Button disabled={savingCards} onClick={() => void saveCardChanges()}>
+              {savingCards ? "Saving..." : "Save photos, colours and stock"}
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {!cards && (
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -353,8 +442,18 @@ export function ProductDetailPage({ productId }: { productId: string }) {
           </Button>
         </div>
       </Card>
+      )}
 
-      <section className="grid gap-4">
+      <details className="group rounded-lg border border-border bg-white p-5" open={!cards}>
+        <summary className="cursor-pointer list-none text-sm font-semibold text-foreground">
+          {cards ? "Advanced: every combination, with a price per size" : "Options, prices and stock"}
+          <span className="ml-2 text-xs font-normal text-muted">
+            {cards
+              ? "For when one size costs more than another of the same colour. Saving the photo cards above sets one price per colour again."
+              : ""}
+          </span>
+        </summary>
+      <section className="mt-5 grid gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-foreground">Options, prices and stock</h2>
@@ -377,6 +476,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
               setProduct(refreshed);
               setPrices(savedPrices(refreshed));
               setPhotos(draftsFromImages(refreshed.images));
+              loadCards(refreshed);
             }}
             open={optionsOpen}
             optionGroups={product.optionGroups}
@@ -440,6 +540,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
           </Button>
         </div>
       </section>
+      </details>
 
       <div className="flex justify-end">
         <Link className="text-sm font-semibold text-brand-copper underline" href="/admin/inventory">

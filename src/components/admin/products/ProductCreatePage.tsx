@@ -19,7 +19,15 @@ import {
   readyImages,
   type ProductImageDraft,
 } from "@/components/admin/products/ProductImagesEditor";
-import { createRealProduct, listRealCategories, type RealCategory } from "@/services/catalogApi";
+import {
+  createRealProduct,
+  listRealCategories,
+  replaceProductImages,
+  saveProductStockGrid,
+  updateRealProduct,
+  type RealCategory,
+} from "@/services/catalogApi";
+import { buildStockGrid, emptyPhotoDetails } from "@/lib/photo-stock";
 
 const FIELD_IDS: Record<string, string> = {
   name: "product-name",
@@ -43,6 +51,7 @@ export function ProductCreatePage() {
   const [values, setValues] = useState<ProductFormValues>(emptyProductForm);
   const [errors, setErrors] = useState<ProductFormErrors>({});
   const [images, setImages] = useState<ProductImageDraft[]>([]);
+  const [sizes, setSizes] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<"draft" | "published" | null>(null);
   const [error, setError] = useState("");
@@ -76,7 +85,7 @@ export function ProductCreatePage() {
   }
 
   async function submit(publicationState: "draft" | "published") {
-    const found = validateProductForm(values, true, images);
+    const found = validateProductForm(values, true, images, sizes);
     setErrors(found);
     if (Object.keys(found).length) {
       showFirstError(Object.keys(found)[0]);
@@ -86,20 +95,55 @@ export function ProductCreatePage() {
     setSaving(publicationState);
     setError("");
     try {
+      const ready = images.filter((image) => image.status === "ready");
+      const built = buildStockGrid(
+        ready.map((image) => ({ id: image.id, details: image.details ?? emptyPhotoDetails() })),
+        sizes,
+        values.price,
+      );
+      // A product needs at least one photo for the photo cards; without one, it's a single item.
+      const grid = built.grid ?? { colours: [], sizes: [], units: [{ colour: null, size: null, onHand: 0 }] };
+
+      // 1. The product as a draft, with its photos.
       const created = await createRealProduct({
         name: values.name,
         brand: values.brand,
         description: values.description,
         categoryId: values.categoryId,
         price: values.price,
-        images: readyImages(images, photoOptionChoices(values)),
-        groups: parseVariantGroups(values),
-        variantPrices: values.variantPrices,
-        onHand: values.onHand,
+        images: readyImages(images),
+        groups: [],
+        variantPrices: {},
+        onHand: "0",
         reorderPoint: values.reorderPoint,
-        publicationState,
+        publicationState: "draft",
       });
-      router.push(`/admin/products/${created.product.id}?created=${publicationState}`);
+      const productId = created.product.id;
+      try {
+        // 2. Colours, sizes, prices, notes and stock.
+        await saveProductStockGrid(productId, grid);
+        // 3. Each photo linked to its colour.
+        if (grid.colours.length > 0) {
+          await replaceProductImages(
+            productId,
+            ready.map((image) => {
+              const name = image.details?.colour.trim().toLocaleLowerCase();
+              const colour = grid.colours.find((entry) => entry.name.toLocaleLowerCase() === name);
+              return {
+                url: image.url,
+                altText: image.altText.trim(),
+                option: colour ? { group: "Colour", value: colour.name } : null,
+              };
+            }),
+          );
+        }
+        // 4. Live, if asked.
+        if (publicationState === "published") await updateRealProduct(productId, { publicationState: "published" });
+      } catch (finishError) {
+        router.push(`/admin/products/${productId}?created=incomplete`);
+        throw finishError;
+      }
+      router.push(`/admin/products/${productId}?created=${publicationState}`);
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -157,6 +201,8 @@ export function ProductCreatePage() {
               images={images}
               includeStock
               setImages={setImages}
+              setSizes={setSizes}
+              sizes={sizes}
               onAddGroup={() => patch({ groups: [...values.groups, { name: "", options: "" }] })}
               onChange={patch}
               onRemoveGroup={(index) => patch({ groups: values.groups.filter((_, position) => position !== index) })}

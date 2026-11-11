@@ -77,6 +77,8 @@ export type PublicProductDetail = {
     id: string;
     name: string;
     values: string[];
+    /** Short notes per choice, e.g. { Brown: "Matte finish" }. */
+    notes?: Record<string, string>;
   }>;
   variants: Array<{
     id: string;

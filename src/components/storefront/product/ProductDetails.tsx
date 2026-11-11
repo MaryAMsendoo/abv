@@ -453,6 +453,9 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                     </button>
                   )}
                 </legend>
+                {group.notes?.[selectedOptions[group.name] ?? ""] && (
+                  <p className="-mt-1 mb-3 text-sm text-muted">{group.notes[selectedOptions[group.name]!]}</p>
+                )}
                 <div className="flex flex-wrap gap-2.5">
                   {(group.values ?? []).map((value) => {
                     const selected = selectedOptions[group.name] === value;
@@ -585,7 +588,16 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                 {missingCombination ? (
                   <span className="text-danger">This combination isn&apos;t available. Choose another option.</span>
                 ) : outOfStock ? (
-                  <span className="text-danger">Sold out</span>
+                  <span className="text-danger">
+                    {optionGroups.length > 1
+                      ? `${optionGroups
+                          .filter((group) => group.name !== leadGroup)
+                          .map((group) => `${group.name} ${selectedOptions[group.name]}`)
+                          .join(", ")} isn't available in ${selectedOptions[leadGroup]} right now.`
+                      : optionGroups.length === 1
+                        ? `${selectedOptions[leadGroup]} isn't available right now.`
+                        : "Sold out"}
+                  </span>
                 ) : availableStock <= 5 ? (
                   <span className="inline-flex rounded-sm bg-brand-copper px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-white">
                     Only {availableStock} left

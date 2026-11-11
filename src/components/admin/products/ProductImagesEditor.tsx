@@ -6,8 +6,10 @@ import {
   type ChangeEvent,
   type Dispatch,
   type DragEvent,
+  type ReactNode,
   type SetStateAction,
 } from "react";
+import type { PhotoDetails } from "@/lib/photo-stock";
 import { Button } from "@/components/ui/Button";
 import { uploadProductImage } from "@/services/catalogApi";
 
@@ -30,6 +32,8 @@ export type ProductImageDraft = {
   fileName?: string;
   /** The option value this photo shows, e.g. { group: "Colour", value: "Red" }. */
   option?: PhotoOption | null;
+  /** Photo-card editor: this photo's colour, note, price and units. */
+  details?: PhotoDetails;
 };
 
 export type PhotoOption = { group: string; value: string };
@@ -86,6 +90,8 @@ type Props = {
   disabled?: boolean;
   /** When given, each photo can be linked to one option value (like a colour). */
   optionChoices?: PhotoOptionChoices;
+  /** Extra fields under each photo (the photo-card editor); replaces the link box. */
+  renderDetails?: (image: ProductImageDraft, index: number) => ReactNode;
 };
 
 /**
@@ -94,7 +100,14 @@ type Props = {
  * photo, describe each one, and remove photos. Works before the product is
  * saved; nothing is stored on the product until the form is saved.
  */
-export function ProductImagesEditor({ images, setImages, productName, disabled = false, optionChoices = [] }: Props) {
+export function ProductImagesEditor({
+  images,
+  setImages,
+  productName,
+  disabled = false,
+  optionChoices = [],
+  renderDetails,
+}: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState("");
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -186,7 +199,7 @@ export function ProductImagesEditor({ images, setImages, productName, disabled =
     setImages((current) => current.map((item) => (item.id === id ? { ...item, option } : item)));
   }
 
-  const hasChoices = optionChoices.some((choice) => choice.values.length > 0);
+  const hasChoices = !renderDetails && optionChoices.some((choice) => choice.values.length > 0);
   // Photos not yet linked to a choice: the shop can't show them as choices.
   const unlinked = images.filter((image) => image.status === "ready" && !image.option).length;
 
@@ -264,13 +277,20 @@ export function ProductImagesEditor({ images, setImages, productName, disabled =
       )}
 
       {images.length > 0 && (
-        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Product photos in display order">
+        <ol
+          aria-label="Product photos in display order"
+          className={
+            renderDetails
+              ? "grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3"
+              : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+          }
+        >
           {images.map((image, index) => {
             const isMain = index === 0;
             return (
               <li
                 className={`group relative flex flex-col overflow-hidden rounded-lg border bg-white ${
-                  isMain ? "col-span-2 row-span-2 border-brand-copper" : "border-border"
+                  isMain ? `${renderDetails ? "" : "col-span-2 row-span-2"} border-brand-copper` : "border-border"
                 } ${dragIndex === index ? "opacity-50" : ""}`}
                 draggable={!disabled && image.status !== "uploading"}
                 key={image.id}
@@ -289,7 +309,7 @@ export function ProductImagesEditor({ images, setImages, productName, disabled =
                   setDragIndex(null);
                 }}
               >
-                <div className="relative aspect-square w-full bg-surface">
+                <div className={`relative w-full bg-surface ${renderDetails ? "aspect-[4/3]" : "aspect-square"}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     alt={image.altText || productName || `Photo ${index + 1}`}
@@ -383,6 +403,10 @@ export function ProductImagesEditor({ images, setImages, productName, disabled =
                       ))}
                     </select>
                   </div>
+                )}
+
+                {renderDetails && image.status === "ready" && (
+                  <div className="border-t border-border p-3">{renderDetails(image, index)}</div>
                 )}
 
                 {openAlt === image.id && (

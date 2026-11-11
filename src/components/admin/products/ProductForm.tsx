@@ -1,12 +1,10 @@
 "use client";
 
-import { useState, type Dispatch, type SetStateAction } from "react";
-import { Button } from "@/components/ui/Button";
+import { type Dispatch, type SetStateAction } from "react";
 import { Input, Select, Textarea } from "@/components/ui/Input";
-import {
-  ProductImagesEditor,
-  type ProductImageDraft,
-} from "@/components/admin/products/ProductImagesEditor";
+import { type ProductImageDraft } from "@/components/admin/products/ProductImagesEditor";
+import { PhotoStockEditor } from "@/components/admin/products/PhotoStockEditor";
+import { buildStockGrid } from "@/lib/photo-stock";
 
 export type ProductFormValues = {
   name: string;
@@ -38,6 +36,8 @@ type ProductFormProps = {
   onRemoveGroup: (index: number) => void;
   images: ProductImageDraft[];
   setImages: Dispatch<SetStateAction<ProductImageDraft[]>>;
+  sizes: string[];
+  setSizes: (sizes: string[]) => void;
   disabled?: boolean;
 };
 
@@ -57,6 +57,7 @@ export function validateProductForm(
   values: ProductFormValues,
   includeStock: boolean,
   images: ProductImageDraft[] = [],
+  sizes: string[] = [],
 ): ProductFormErrors {
   const errors: ProductFormErrors = {};
   const price = Number(values.price);
@@ -73,12 +74,21 @@ export function validateProductForm(
     errors.images = "Wait for the photos to finish uploading.";
   } else if (images.some((image) => image.status === "error")) {
     errors.images = "Remove the photos that failed to upload, or add them again.";
+  } else {
+    const ready = images.filter((image) => image.status === "ready");
+    if (ready.length === 0) {
+      errors.images = "Add at least one photo. Its card is where you enter the stock.";
+    } else {
+      const { problem } = buildStockGrid(
+        ready.map((image) => ({ id: image.id, details: image.details ?? { colour: "", note: "", price: "", units: {} } })),
+        sizes,
+        values.price,
+      );
+      if (problem) errors.images = problem;
+    }
   }
 
   if (includeStock) {
-    if (!Number.isInteger(Number(values.onHand)) || Number(values.onHand) < 0) {
-      errors.onHand = "Stock on hand must be zero or more.";
-    }
     if (!Number.isInteger(Number(values.reorderPoint)) || Number(values.reorderPoint) < 0) {
       errors.reorderPoint = "The reorder point must be zero or more.";
     }
@@ -145,10 +155,10 @@ export function ProductForm({
   onRemoveGroup,
   images,
   setImages,
+  sizes,
+  setSizes,
   disabled = false,
 }: ProductFormProps) {
-  const [optionHelpOpen, setOptionHelpOpen] = useState(false);
-  const variants = previewVariants(values);
 
   return (
     <div className="grid gap-6">
@@ -190,7 +200,7 @@ export function ProductForm({
             error={errors.price}
             id="product-price"
             inputMode="decimal"
-            label="Price (NGN)"
+            label="Main price (NGN)"
             min="0"
             onChange={(event) => onChange({ price: event.target.value })}
             placeholder="e.g. 20000"
@@ -212,23 +222,18 @@ export function ProductForm({
       </FormSection>
 
       <FormSection
-        title="Photos"
-        hint="Add photos from different angles. The first one is the main photo."
+        title="Photos, colours, sizes and stock"
+        hint="Add a photo for each colour or style. Under each photo, name its colour and enter how many you have of each size. The first photo sells at the main price; other colours can have their own price. Photos without a colour name show for every colour."
       >
-        <ProductImagesEditor
+        <PhotoStockEditor
           disabled={disabled}
           images={images}
-          optionChoices={photoOptionChoices(values)}
+          mainPrice={values.price}
           productName={values.name.trim()}
           setImages={setImages}
+          setSizes={setSizes}
+          sizes={sizes}
         />
-        {photoOptionChoices(values).length > 0 && (
-          <p className="mt-3 text-xs leading-5 text-muted">
-            Under each photo, choose which option it shows (for example <strong>Colour: Red</strong>). On the
-            product page, shoppers pick a colour by its photo, and the gallery shows that colour&apos;s photos.
-            Photos left on &quot;Every option&quot; show for all choices.
-          </p>
-        )}
         {errors.images && (
           <p className="mt-3 text-sm text-danger" role="alert">
             {errors.images}
@@ -236,140 +241,9 @@ export function ProductForm({
         )}
       </FormSection>
 
-      <FormSection
-        title="Variants"
-        hint="Like size or colour. Skip this if there's only one version."
-        action={
-          <Button onClick={onAddGroup} type="button" variant="outline">
-            Add an option
-          </Button>
-        }
-      >
-        <button
-          className="text-left text-sm text-muted underline underline-offset-4 hover:text-foreground"
-          onClick={() => setOptionHelpOpen((open) => !open)}
-          type="button"
-        >
-          {optionHelpOpen ? "Hide help" : "How do options work?"}
-        </button>
-        {optionHelpOpen && (
-          <p className="mt-2 rounded-md border border-border bg-surface-subtle px-4 py-3 text-sm leading-6 text-muted">
-            Name the option (for example <strong>Size</strong>) and list its choices separated by commas
-            (<strong>S, M, L</strong>). With two options, every combination becomes a variant with its own
-            stock: Size S, M, L and Colour Black, Tan make 6 variants.
-          </p>
-        )}
-        <div className="mt-4 grid gap-4">
-          {values.groups.map((group, index) => (
-            <div
-              className="grid gap-4 rounded-md border border-border p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] sm:items-end"
-              key={index}
-            >
-              <Input
-                id={`variant-name-${index}`}
-                label="Option name"
-                onChange={(event) =>
-                  onChange({
-                    groups: values.groups.map((entry, position) =>
-                      position === index ? { ...entry, name: event.target.value } : entry,
-                    ),
-                  })
-                }
-                placeholder="Size"
-                value={group.name}
-              />
-              <Input
-                id={`variant-options-${index}`}
-                label="Choices, separated by commas"
-                onChange={(event) =>
-                  onChange({
-                    groups: values.groups.map((entry, position) =>
-                      position === index ? { ...entry, options: event.target.value } : entry,
-                    ),
-                  })
-                }
-                placeholder="S, M, L"
-                value={group.options}
-              />
-              <button
-                aria-label={`Remove the ${group.name || `option ${index + 1}`}`}
-                className="min-h-11 rounded-md border border-border px-3 text-sm font-semibold text-foreground hover:bg-surface"
-                onClick={() => onRemoveGroup(index)}
-                type="button"
-              >
-                Remove
-              </button>
-            </div>
-          ))}
-          <p className="text-sm text-muted" role="status">
-            {variants.length === 0
-              ? "No options: shoppers buy this product as a single item."
-              : `This creates ${variants.length} variant${variants.length === 1 ? "" : "s"}: ${variants.slice(0, 12).join(", ")}${variants.length > 12 ? ", ..." : ""}.`}
-          </p>
-        </div>
-      </FormSection>
-
-      {variants.length > 1 && (
-        <FormSection
-          title="Prices"
-          hint="Leave a box empty to use the main price. Fill it in if, say, XL costs more."
-        >
-          <div className="overflow-x-auto rounded-md border border-border">
-            <table className="w-full min-w-[22rem] text-left text-sm">
-              <thead className="bg-surface-subtle text-xs uppercase tracking-wide text-muted">
-                <tr>
-                  <th className="px-3 py-2 font-semibold">Variant</th>
-                  <th className="px-3 py-2 font-semibold">Price (NGN)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {variants.map((label) => (
-                  <tr key={label}>
-                    <td className="px-3 py-2 text-foreground">{label}</td>
-                    <td className="px-3 py-2">
-                      <input
-                        aria-label={`Price for ${label} in naira`}
-                        className="min-h-10 w-full max-w-40 rounded-md border border-border px-3 tabular-nums"
-                        inputMode="decimal"
-                        onChange={(event) =>
-                          onChange({ variantPrices: { ...values.variantPrices, [label]: event.target.value } })
-                        }
-                        placeholder={values.price || "Main price"}
-                        value={values.variantPrices[label] ?? ""}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {errors.variantPrices && (
-            <p className="mt-3 text-sm text-danger" role="alert">
-              {errors.variantPrices}
-            </p>
-          )}
-        </FormSection>
-      )}
-
       {includeStock && (
-        <FormSection
-          title="Opening stock"
-          hint={
-            variants.length > 1
-              ? `How many you have of each of the ${variants.length} options right now. You can change this later in Stock.`
-              : "How many you have right now. You can change this later in Stock."
-          }
-        >
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Input
-              error={errors.onHand}
-              id="product-on-hand"
-              label={variants.length > 1 ? "Units of each variant" : "Units in stock"}
-              min="0"
-              onChange={(event) => onChange({ onHand: event.target.value })}
-              type="number"
-              value={values.onHand}
-            />
+        <FormSection title="Low stock warning" hint="We'll flag a colour or size in Inventory when it falls to this many.">
+          <div className="max-w-xs">
             <Input
               error={errors.reorderPoint}
               id="product-reorder"
