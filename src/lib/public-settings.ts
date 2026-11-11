@@ -9,6 +9,8 @@ export type PublicSettings = {
   store_name: string;
   support_email: string;
   support_phone: string;
+  /** Empty hides WhatsApp. */
+  whatsapp_number: string;
   store_address: string;
   product_reviews_enabled: boolean;
   /** Heart buttons and the wishlist page. */
@@ -28,6 +30,7 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   store_name: "Attractions by Vera",
   support_email: storeContact.email,
   support_phone: storeContact.phone,
+  whatsapp_number: "+234 805 778 9650",
   store_address: storeContact.address,
   product_reviews_enabled: true,
   wishlist_enabled: true,
@@ -75,4 +78,14 @@ export function usePublicSettings(): PublicSettings {
 /** "+234 803 785 8334" -> "+2348037858334" for tel: links. */
 export function phoneHref(phone: string): string {
   return `tel:${phone.replace(/[^\d+]/g, "")}`;
+}
+
+/**
+ * A WhatsApp chat link with a message typed in. Numbers are written for
+ * Nigeria: "0805 778 9650" and "+234 805 778 9650" both become 2348057789650.
+ */
+export function whatsappHref(phone: string, message: string): string {
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("0")) digits = `234${digits.slice(1)}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }

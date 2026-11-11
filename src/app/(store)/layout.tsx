@@ -2,6 +2,7 @@ import { StorefrontStateProvider } from "@/context/StorefrontState";
 import { StorefrontFooter } from "@/components/storefront/layout/StorefrontFooter";
 import { StorefrontHeader } from "@/components/storefront/layout/StorefrontHeader";
 import { MobileTabBar } from "@/components/storefront/layout/MobileTabBar";
+import { WhatsAppButton } from "@/components/storefront/layout/WhatsAppButton";
 
 export default function StoreLayout({
   children,
@@ -21,6 +22,7 @@ export default function StoreLayout({
         {children}
         <StorefrontFooter />
         <MobileTabBar />
+        <WhatsAppButton />
       </StorefrontStateProvider>
     </>
   );

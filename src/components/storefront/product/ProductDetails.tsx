@@ -6,7 +6,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/shared/Icon";
 import { useStorefrontState } from "@/context/StorefrontState";
-import { usePublicSettings } from "@/lib/public-settings";
+import { usePublicSettings, whatsappHref } from "@/lib/public-settings";
+import { WhatsAppMark } from "@/components/storefront/layout/WhatsAppButton";
+
+// The shop's public address, for links shared outside the site.
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://attractionsbyvera.com";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { formatNaira } from "@/lib/currency";
@@ -47,7 +51,8 @@ function ChosenTick() {
 export function ProductDetails({ product, detail }: ProductDetailsProps) {
   const router = useRouter();
   const { addToCart, toggleWishlist, wishlistIds } = useStorefrontState();
-  const wishlistEnabled = usePublicSettings().wishlist_enabled;
+  const settings = usePublicSettings();
+  const wishlistEnabled = settings.wishlist_enabled;
 
   // Resolved display values
   const name = detail?.name ?? product!.name;
@@ -574,6 +579,24 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
             <p aria-live="polite" className="mt-3 min-h-6 text-sm text-brand-copper">
               {notice}
             </p>
+            {settings.whatsapp_number && (
+              <a
+                className="mt-1 inline-flex min-h-10 items-center gap-2 rounded-full border border-[#25D366]/40 bg-[#25D366]/10 px-4 text-sm font-semibold text-[#0b7a3e] hover:bg-[#25D366]/20"
+                href={whatsappHref(
+                  settings.whatsapp_number,
+                  `Hello, I'd like to ask about ${name}${
+                    Object.keys(selectedOptions).length
+                      ? ` (${Object.entries(selectedOptions).map(([group, value]) => `${group}: ${value}`).join(", ")})`
+                      : ""
+                  }: ${SITE_URL}/products/${slug}`,
+                )}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                <WhatsAppMark className="size-5 text-[#25D366]" />
+                Ask about this item on WhatsApp
+              </a>
+            )}
           </section>
         </div>
 
