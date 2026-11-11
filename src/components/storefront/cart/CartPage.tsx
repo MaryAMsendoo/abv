@@ -2,34 +2,53 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Icon, type IconName } from "@/components/shared/Icon";
+import { ProductCard } from "@/components/storefront/home/ProductCard";
 import { useStorefrontState } from "@/context/StorefrontState";
 import { formatNaira } from "@/lib/currency";
-import { ButtonLink } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
+import { fetchStoreProducts, toProductCard, type PublicProductSummary } from "@/services/storefrontApi";
+import type { Product } from "@/types/product";
+
+type CartLine = {
+  key: string;
+  productId: string;
+  quantity: number;
+  variants: Record<string, string>;
+  name: string;
+  slug: string;
+  image: string;
+  imageAlt: string;
+  unitPriceKobo: number;
+  availableStock: number;
+};
+
+const SUGGESTION_COUNT = 8;
+
+// Promises the store keeps (see ServiceHighlights and the cancellation rules).
+const REASSURANCES: { icon: IconName; label: string }[] = [
+  { icon: "shield", label: "Secure payment with Paystack" },
+  { icon: "package", label: "Delivery across Nigeria" },
+  { icon: "check", label: "Free cancellation until we accept your order" },
+];
 
 export function CartPage() {
-  const {
-    cartItems,
-    isHydrated,
-    removeFromCart,
-    setCartQuantity,
-    backendCart,
-  } = useStorefrontState();
+  const { cartItems, isHydrated, removeFromCart, removeManyFromCart, setCartQuantity, backendCart } =
+    useStorefrontState();
 
   // Signed in: the server cart is the source of truth. Guests: the items
   // saved on this device, each carrying the name, photo and price it was
   // added with (the server re-prices everything at checkout).
-  const lines = useMemo(() => {
+  const lines = useMemo<CartLine[]>(() => {
     if (backendCart) {
       return backendCart.items.map((item) => ({
         key: item.variantId,
-        productId: item.variantId,
+        productId: item.product.id,
         quantity: item.quantity,
         variants: item.options,
-        // Display fields from backend
         name: item.product.name,
         slug: item.product.slug,
         image: item.product.imageUrl ?? "/assets/abv-logo.png",
@@ -45,7 +64,7 @@ export function CartPage() {
       return [
         {
           key: item.key,
-          productId: item.variantId ?? item.productId,
+          productId: item.productId,
           quantity: item.quantity,
           variants: item.variants,
           name: item.name,
@@ -59,169 +78,333 @@ export function CartPage() {
     });
   }, [backendCart, cartItems]);
 
-  const subtotal = backendCart
-    ? Number(backendCart.subtotalKobo) / 100
-    : lines.reduce((sum, line) => sum + (line.unitPriceKobo / 100) * line.quantity, 0);
+  // The cart's products as the shop sees them now: their category (for
+  // "Similar") and whether any of them sold out since a guest added them.
+  const productIds = useMemo(() => [...new Set(lines.map((line) => line.productId))].sort(), [lines]);
+  const productKey = productIds.join(",");
+  const [current, setCurrent] = useState<Map<string, PublicProductSummary>>(new Map());
+  const [suggestions, setSuggestions] = useState<Product[]>([]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    let active = true;
+    const ids = productKey ? productKey.split(",") : [];
+
+    (async () => {
+      const inCart = ids.length > 0 ? (await fetchStoreProducts({ ids, limit: 50 })).products : [];
+      if (!active) return;
+      setCurrent(new Map(inCart.map((product) => [product.id, product])));
+
+      // "You may also like": first from the cart's categories, then the newest pieces.
+      const categories = [...new Set(inCart.map((product) => product.category.slug))].slice(0, 2);
+      const batches = await Promise.all([
+        ...categories.map((category) => fetchStoreProducts({ category, inStock: true, limit: 12 })),
+        fetchStoreProducts({ inStock: true, sort: "newest", limit: 12 }),
+      ]);
+      if (!active) return;
+      const seen = new Set(ids);
+      const picked: Product[] = [];
+      for (const product of batches.flatMap((batch) => batch.products)) {
+        if (seen.has(product.id)) continue;
+        seen.add(product.id);
+        picked.push(toProductCard(product));
+        if (picked.length === SUGGESTION_COUNT) break;
+      }
+      setSuggestions(picked);
+    })().catch(() => {
+      // Suggestions are extra: the cart works without them.
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [isHydrated, productKey]);
+
+  const soldOut = lines.filter(
+    (line) => line.availableStock <= 0 || current.get(line.productId)?.inStock === false,
+  );
+  const soldOutKeys = new Set(soldOut.map((line) => line.key));
+  const available = lines.filter((line) => !soldOutKeys.has(line.key));
+  const tooMany = available.filter((line) => line.quantity > line.availableStock);
+  const subtotal = available.reduce((sum, line) => sum + (line.unitPriceKobo / 100) * line.quantity, 0);
+  const itemCount = available.reduce((sum, line) => sum + line.quantity, 0);
+  const blocked = soldOut.length > 0 || tooMany.length > 0;
 
   return (
     <main className="flex-1 py-8 sm:py-12" id="main-content">
       <Container>
         <PageHeading
-          description="Review the products you have selected."
+          description={
+            lines.length > 0
+              ? `${itemCount} ${itemCount === 1 ? "item" : "items"} ready to order.`
+              : "Products you add will appear here."
+          }
           eyebrow="Your selection"
           title="Shopping cart"
         />
+
         {!isHydrated ? (
           <p aria-busy="true" className="mt-8 text-sm text-muted">
             Loading your saved cart…
           </p>
         ) : lines.length === 0 ? (
-          <div className="mt-8">
-            <EmptyState
-              action={
-                <ButtonLink href="/shop" variant="secondary">
-                  Continue shopping
-                </ButtonLink>
-              }
-              description="Products you add to your cart will appear here."
-              title="Your cart is empty"
-            />
-          </div>
+          <EmptyCart />
         ) : (
           <div className="mt-8 grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <ul className="divide-y divide-border border-y border-border">
-              {lines.map((item) => (
-                <li
-                  className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[7rem_minmax(0,1fr)_auto]"
-                  key={item.key}
+            <div className="grid gap-8">
+              {available.length > 0 && (
+                <ul className="divide-y divide-border border-y border-border">
+                  {available.map((item) => (
+                    <CartRow item={item} key={item.key} onQuantity={setCartQuantity} onRemove={removeFromCart} />
+                  ))}
+                </ul>
+              )}
+
+              {soldOut.length > 0 && (
+                <section
+                  aria-labelledby="sold-out-heading"
+                  className="rounded-lg border border-border bg-surface-subtle p-4 sm:p-5"
                 >
-                  <Link
-                    aria-label={`View ${item.name}`}
-                    className="relative aspect-square overflow-hidden rounded-md bg-surface"
-                    href={`/products/${item.slug}`}
-                    prefetch={false}
-                  >
-                    <Image
-                      alt={item.imageAlt}
-                      className="object-contain p-2"
-                      fill
-                      sizes="(max-width: 639px) 88px, 112px"
-                      src={item.image}
-                      unoptimized
-                    />
-                  </Link>
-                  <div className="min-w-0">
-                    <Link
-                      className="font-semibold text-foreground hover:text-brand-copper"
-                      href={`/products/${item.slug}`}
-                      prefetch={false}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-base font-semibold text-foreground" id="sold-out-heading">
+                      Sold out ({soldOut.length})
+                    </h2>
+                    <button
+                      className="min-h-9 rounded-full border border-border bg-white px-4 text-sm font-medium text-foreground hover:border-danger hover:text-danger"
+                      onClick={() => removeManyFromCart(soldOut.map((line) => line.key))}
+                      type="button"
                     >
-                      {item.name}
-                    </Link>
-                    {Object.entries(item.variants).length > 0 && (
-                      <p className="mt-1 text-sm text-muted">
-                        {Object.entries(item.variants)
-                          .map(([name, value]) => `${name}: ${value}`)
-                          .join(" · ")}
-                      </p>
-                    )}
-                    <p className="mt-2 text-sm font-semibold text-brand-copper">
-                      {formatNaira(item.unitPriceKobo / 100)}
-                    </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-3">
-                      <div
-                        aria-label={`Quantity for ${item.name}`}
-                        className="inline-flex h-9 items-center overflow-hidden rounded-md border border-border"
-                      >
-                        <button
-                          aria-label={`Decrease ${item.name} quantity`}
-                          className="inline-flex size-9 items-center justify-center hover:bg-surface disabled:text-muted/50"
-                          disabled={item.quantity <= 1}
-                          onClick={() =>
-                            setCartQuantity(item.key, item.quantity - 1)
-                          }
-                          type="button"
-                        >
-                          −
-                        </button>
-                        <span
-                          aria-live="polite"
-                          className="min-w-8 text-center text-sm"
-                        >
-                          {item.quantity}
-                        </span>
-                        <button
-                          aria-label={`Increase ${item.name} quantity`}
-                          className="inline-flex size-9 items-center justify-center hover:bg-surface disabled:text-muted/50"
-                          disabled={item.quantity >= item.availableStock}
-                          onClick={() =>
-                            setCartQuantity(item.key, item.quantity + 1)
-                          }
-                          type="button"
-                        >
-                          +
-                        </button>
-                      </div>
-                      <button
-                        className="min-h-9 text-sm text-muted underline-offset-4 hover:text-danger hover:underline"
-                        onClick={() => removeFromCart(item.key)}
-                        type="button"
-                      >
-                        Remove
-                      </button>
-                    </div>
+                      Remove all
+                    </button>
                   </div>
-                  <p className="col-start-2 text-right text-sm font-semibold text-foreground sm:col-start-auto sm:pt-1">
-                    {formatNaira((item.unitPriceKobo / 100) * item.quantity)}
+                  <ul className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
+                    {soldOut.map((item) => {
+                      const category = current.get(item.productId)?.category;
+                      return (
+                        <li className="grid gap-2" key={item.key}>
+                          <Link
+                            aria-label={`${item.name} (sold out)`}
+                            className="relative block aspect-square overflow-hidden rounded-md bg-surface"
+                            href={`/products/${item.slug}`}
+                            prefetch={false}
+                          >
+                            <Image
+                              alt=""
+                              className="object-contain p-2 opacity-60 grayscale"
+                              fill
+                              sizes="(max-width: 639px) 30vw, 140px"
+                              src={item.image}
+                              unoptimized
+                            />
+                            <span className="absolute inset-x-0 bottom-0 bg-black/60 py-1 text-center text-xs font-medium text-white">
+                              Sold out
+                            </span>
+                          </Link>
+                          <Link
+                            className="inline-flex min-h-8 items-center justify-center gap-1 rounded-full border border-border bg-white px-2 text-xs font-medium text-foreground hover:border-brand-copper hover:text-brand-copper"
+                            href={category ? `/categories/${category.slug}` : "/shop"}
+                            prefetch={false}
+                          >
+                            Similar
+                            <Icon className="size-3.5" name="arrow-right" />
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="mt-4 text-xs text-muted">
+                    These sold out after you added them, so they can&apos;t be ordered.
                   </p>
-                </li>
-              ))}
-            </ul>
+                </section>
+              )}
+            </div>
 
             <aside
               aria-labelledby="order-summary-heading"
-              className="rounded-lg border border-border bg-surface-subtle p-5 sm:p-6"
+              className="rounded-lg border border-border bg-surface-subtle p-5 sm:p-6 lg:sticky lg:top-24"
             >
-              <h2
-                className="text-lg font-semibold text-foreground"
-                id="order-summary-heading"
-              >
+              <h2 className="text-lg font-semibold text-foreground" id="order-summary-heading">
                 Order summary
               </h2>
               <dl className="mt-5 grid gap-3 text-sm">
                 <div className="flex justify-between gap-4">
-                  <dt className="text-muted">Subtotal</dt>
-                  <dd className="font-medium text-foreground">
-                    {formatNaira(subtotal)}
-                  </dd>
+                  <dt className="text-muted">
+                    Items ({itemCount})
+                  </dt>
+                  <dd className="font-medium text-foreground tabular-nums">{formatNaira(subtotal)}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
                   <dt className="text-muted">Delivery fee</dt>
-                  <dd className="font-medium text-foreground">
-                    Calculated at checkout
-                  </dd>
+                  <dd className="font-medium text-foreground">Calculated at checkout</dd>
                 </div>
                 <div className="mt-2 flex justify-between gap-4 border-t border-border pt-4 text-base">
                   <dt className="font-semibold text-foreground">Subtotal</dt>
-                  <dd className="font-semibold text-foreground">
-                    {formatNaira(subtotal)}
-                  </dd>
+                  <dd className="font-semibold text-foreground tabular-nums">{formatNaira(subtotal)}</dd>
                 </div>
               </dl>
-              <ButtonLink className="mt-6 w-full" href="/checkout" variant="secondary">
-                Continue to checkout
-              </ButtonLink>
-              <ButtonLink
-                className="mt-3 w-full"
-                href="/shop"
-                variant="outline"
-              >
+              {blocked && (
+                <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+                  {soldOut.length > 0
+                    ? "Remove the sold-out items to continue."
+                    : "Lower the quantity where it says how many are left to continue."}
+                </p>
+              )}
+              {blocked || available.length === 0 ? (
+                <Button className="mt-6 w-full" disabled variant="secondary">
+                  Continue to checkout
+                </Button>
+              ) : (
+                <ButtonLink className="mt-6 w-full" href="/checkout" variant="secondary">
+                  Continue to checkout
+                </ButtonLink>
+              )}
+              <ButtonLink className="mt-3 w-full" href="/shop" variant="outline">
                 Continue shopping
               </ButtonLink>
+              <ul className="mt-6 grid gap-2.5 border-t border-border pt-5">
+                {REASSURANCES.map((item) => (
+                  <li className="flex items-center gap-2.5 text-xs text-muted" key={item.label}>
+                    <Icon className="size-4 shrink-0 text-success" name={item.icon} />
+                    {item.label}
+                  </li>
+                ))}
+              </ul>
             </aside>
           </div>
         )}
+
+        {isHydrated && suggestions.length > 0 && (
+          <section aria-labelledby="suggestions-heading" className="mt-14 border-t border-border pt-10">
+            <p className="flex items-center gap-2 text-sm font-medium text-brand-copper">
+              <span aria-hidden="true" className="h-5 w-1.5 rounded-full bg-brand-copper" />
+              {lines.length > 0 ? "Goes well with your cart" : "Start here"}
+            </p>
+            <h2 className="mt-1.5 text-xl font-semibold tracking-tight text-foreground sm:text-2xl" id="suggestions-heading">
+              You may also like
+            </h2>
+            <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+              {suggestions.map((product) => (
+                <ProductCard key={product.id} product={product} />
+              ))}
+            </div>
+          </section>
+        )}
       </Container>
     </main>
+  );
+}
+
+function EmptyCart() {
+  return (
+    <div className="mt-8 flex flex-col items-center gap-4 rounded-lg border border-dashed border-border px-6 py-10 text-center sm:flex-row sm:text-left">
+      <span className="grid size-16 shrink-0 place-items-center rounded-full bg-surface text-muted">
+        <Icon className="size-7" name="cart" />
+      </span>
+      <div className="flex-1">
+        <h2 className="text-lg font-semibold text-foreground">Your cart is empty</h2>
+        <p className="mt-1 text-sm text-muted">Add your favourite pieces and they&apos;ll wait for you here.</p>
+      </div>
+      <ButtonLink href="/categories" variant="secondary">
+        Browse categories
+      </ButtonLink>
+    </div>
+  );
+}
+
+function CartRow({
+  item,
+  onQuantity,
+  onRemove,
+}: {
+  item: CartLine;
+  onQuantity: (key: string, quantity: number) => void;
+  onRemove: (key: string) => void;
+}) {
+  const options = Object.entries(item.variants);
+  const tooMany = item.quantity > item.availableStock;
+  const fewLeft = Number.isFinite(item.availableStock) && item.availableStock <= 5;
+
+  return (
+    <li className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-4 py-5 sm:grid-cols-[7rem_minmax(0,1fr)_auto]">
+      <Link
+        aria-label={`View ${item.name}`}
+        className="relative aspect-square overflow-hidden rounded-md bg-surface"
+        href={`/products/${item.slug}`}
+        prefetch={false}
+      >
+        <Image
+          alt={item.imageAlt}
+          className="object-contain p-2"
+          fill
+          sizes="(max-width: 639px) 88px, 112px"
+          src={item.image}
+          unoptimized
+        />
+      </Link>
+      <div className="min-w-0">
+        <Link
+          className="font-semibold text-foreground hover:text-brand-copper"
+          href={`/products/${item.slug}`}
+          prefetch={false}
+        >
+          {item.name}
+        </Link>
+        {options.length > 0 && (
+          <p className="mt-1 flex flex-wrap gap-1.5">
+            {options.map(([name, value]) => (
+              <span className="rounded-full bg-surface px-2 py-0.5 text-xs text-muted" key={name}>
+                {name}: <span className="font-medium text-foreground">{value}</span>
+              </span>
+            ))}
+          </p>
+        )}
+        <p className="mt-2 text-sm font-semibold text-brand-copper">{formatNaira(item.unitPriceKobo / 100)}</p>
+        {(tooMany || fewLeft) && (
+          <p className={`mt-1 text-xs font-medium ${tooMany ? "text-danger" : "text-amber-700"}`}>
+            {tooMany
+              ? `Only ${item.availableStock} left. Lower the quantity to continue.`
+              : `Only ${item.availableStock} left`}
+          </p>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div
+            aria-label={`Quantity for ${item.name}`}
+            className="inline-flex h-9 items-center overflow-hidden rounded-md border border-border"
+          >
+            <button
+              aria-label={`Decrease ${item.name} quantity`}
+              className="inline-flex size-9 items-center justify-center hover:bg-surface disabled:text-muted/50"
+              disabled={item.quantity <= 1}
+              onClick={() => onQuantity(item.key, item.quantity - 1)}
+              type="button"
+            >
+              −
+            </button>
+            <span aria-live="polite" className="min-w-8 text-center text-sm tabular-nums">
+              {item.quantity}
+            </span>
+            <button
+              aria-label={`Increase ${item.name} quantity`}
+              className="inline-flex size-9 items-center justify-center hover:bg-surface disabled:text-muted/50"
+              disabled={item.quantity >= item.availableStock}
+              onClick={() => onQuantity(item.key, item.quantity + 1)}
+              type="button"
+            >
+              +
+            </button>
+          </div>
+          <button
+            className="min-h-9 text-sm text-muted underline-offset-4 hover:text-danger hover:underline"
+            onClick={() => onRemove(item.key)}
+            type="button"
+          >
+            Remove
+          </button>
+        </div>
+      </div>
+      <p className="col-start-2 text-right text-sm font-semibold text-foreground tabular-nums sm:col-start-auto sm:pt-1">
+        {formatNaira((item.unitPriceKobo / 100) * item.quantity)}
+      </p>
+    </li>
   );
 }

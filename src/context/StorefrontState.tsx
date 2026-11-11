@@ -51,6 +51,8 @@ type StorefrontState = {
   ) => Promise<void>;
   setCartQuantity: (key: string, quantity: number) => void;
   removeFromCart: (key: string) => void;
+  /** Removes several lines at once (e.g. every sold-out item), one request at a time. */
+  removeManyFromCart: (keys: string[]) => void;
   clearCart: () => void;
   toggleWishlist: (productId: string) => void;
   removeFromWishlist: (productId: string) => void;
@@ -358,6 +360,29 @@ export function StorefrontStateProvider({
     [account],
   );
 
+  const removeManyFromCart = useCallback(
+    (keys: string[]) => {
+      if (keys.length === 0) return;
+      setCartItems((current) =>
+        current.filter((cartItem) => !keys.some((key) => matchesCartKey(cartItem, key))),
+      );
+      if (!account) return;
+      // Signed in, the keys are variant IDs. Hide them at once, then remove
+      // them in turn so the last reply holds every removal.
+      setBackendCart((cart) =>
+        cart ? { ...cart, items: cart.items.filter((item) => !keys.includes(item.variantId)) } : cart,
+      );
+      void (async () => {
+        let latest: BackendCart | null = null;
+        for (const key of keys) latest = await removeCustomerCartItem(key);
+        if (latest) setBackendCart(latest);
+      })().catch((error: unknown) =>
+        console.error("Unable to remove the items from the saved cart.", error),
+      );
+    },
+    [account],
+  );
+
   const clearCart = useCallback(() => {
     setCartItems([]);
     setBackendCart(null);
@@ -520,6 +545,7 @@ export function StorefrontStateProvider({
       addToCart,
       setCartQuantity,
       removeFromCart,
+      removeManyFromCart,
       clearCart,
       toggleWishlist,
       removeFromWishlist,
@@ -539,6 +565,7 @@ export function StorefrontStateProvider({
       cartItems,
       isHydrated,
       removeFromCart,
+      removeManyFromCart,
       clearCart,
       removeFromWishlist,
       setCartQuantity,
