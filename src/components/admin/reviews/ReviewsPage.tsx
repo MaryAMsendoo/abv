@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ReviewPhotoStrip } from "@/components/storefront/product/ReviewPhotos";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -205,6 +206,12 @@ export function ReviewsPage() {
 
                 {review.title && <h2 className="font-semibold text-foreground">{review.title}</h2>}
                 <p className="whitespace-pre-wrap text-sm leading-6 text-muted">{review.body}</p>
+                {(review.photos?.length ?? 0) > 0 && (
+                  <div>
+                    <p className="text-xs font-medium text-muted">Customer photos, shown in the shop once approved:</p>
+                    <ReviewPhotoStrip label={review.reviewerName} photos={review.photos ?? []} />
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
                   {review.status !== "approved" && (

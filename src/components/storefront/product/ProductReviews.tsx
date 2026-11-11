@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
+import { ReviewPhotoEditor, ReviewPhotoStrip } from "@/components/storefront/product/ReviewPhotos";
 import { useAuth } from "@/context/auth-context";
 import { usePublicSettings } from "@/lib/public-settings";
 import {
@@ -243,6 +244,7 @@ export function ProductReviews({
               value={body}
             />
           </label>
+          <p className="text-xs text-muted">You can add up to 3 photos after you submit.</p>
           <div>
             <button
               className="min-h-11 rounded-md bg-brand-copper px-5 text-sm font-semibold text-white disabled:opacity-60"
@@ -293,6 +295,13 @@ export function ProductReviews({
               value={body}
             />
           </label>
+          {myReview && (
+            <ReviewPhotoEditor
+              onChange={(photos) => setMyReview({ ...myReview, photos })}
+              photos={myReview.photos ?? []}
+              reviewId={myReview.id}
+            />
+          )}
           <div className="flex flex-wrap gap-2">
             <button
               className="min-h-11 rounded-md bg-brand-copper px-5 text-sm font-semibold text-white disabled:opacity-60"
@@ -343,6 +352,7 @@ export function ProductReviews({
               <div className="mt-2"><StarRating rating={review.rating} /></div>
               {review.title && <h3 className="mt-2 font-semibold text-foreground">{review.title}</h3>}
               <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted">{review.body}</p>
+              <ReviewPhotoStrip label={review.reviewerName} photos={review.photos ?? []} />
             </article>
           ))}
         </div>

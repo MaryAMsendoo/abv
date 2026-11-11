@@ -2,6 +2,9 @@ import { api } from "@/lib/api";
 
 export type ReviewStatus = "pending" | "approved" | "rejected" | "hidden";
 
+/** A customer's photo on a review; `url` loads through the API, which checks who may see it. */
+export type ReviewPhoto = { id: string; url: string };
+
 export type CustomerReview = {
   id: string;
   productId: string;
@@ -11,6 +14,7 @@ export type CustomerReview = {
   status: ReviewStatus;
   createdAt: string;
   updatedAt: string;
+  photos?: ReviewPhoto[];
 };
 
 export type PublicProductReview = {
@@ -20,6 +24,7 @@ export type PublicProductReview = {
   body: string;
   reviewerName: string;
   createdAt: string;
+  photos?: ReviewPhoto[];
 };
 
 export type AdminProductReview = CustomerReview & {
@@ -105,4 +110,21 @@ export async function moderateAdminReview(
     { method: "PATCH", body: JSON.stringify(input) },
   );
   return review;
+}
+
+/** Adds a photo to your own review while it waits for approval (up to 3). */
+export async function addReviewPhoto(reviewId: string, file: File): Promise<ReviewPhoto> {
+  const body = new FormData();
+  body.append("image", file);
+  const { image } = await api<{ image: ReviewPhoto }>(`/account/reviews/${encodeURIComponent(reviewId)}/photos`, {
+    method: "POST",
+    body,
+  });
+  return { id: image.id, url: image.url };
+}
+
+export async function removeReviewPhoto(reviewId: string, photoId: string): Promise<void> {
+  await api(`/account/reviews/${encodeURIComponent(reviewId)}/photos/${encodeURIComponent(photoId)}`, {
+    method: "DELETE",
+  });
 }
