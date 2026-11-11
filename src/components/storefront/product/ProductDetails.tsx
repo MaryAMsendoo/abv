@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { formatNaira } from "@/lib/currency";
 import { choose, initialSelection, pricesDiffer, valueState } from "@/lib/variant-picker";
+import { saleTimeLeft, soldLabel } from "@/lib/sales";
 import { ProductReviews } from "@/components/storefront/product/ProductReviews";
 import type { PublicProductDetail } from "@/services/storefrontApi";
 import type { Product } from "@/types/product";
@@ -67,7 +68,6 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
   const basePriceNaira = detail
     ? Math.round(Number(detail.priceKobo) / 100)
     : product!.price;
-  const compareAtNaira = product?.compareAtPrice;
 
   // State
   const [quantity, setQuantity] = useState(1);
@@ -118,6 +118,13 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
   const missingCombination = Boolean(detail) && !selectedVariant;
   // The option with photos (usually Colour) leads; the rest follow it.
   const leadGroup = photoGroup ?? optionGroups[0]?.name ?? "";
+
+  // A running discount: the regular price of the chosen option, crossed out.
+  const compareAtNaira = detail?.discount
+    ? Math.round(Number(selectedVariant?.regularPriceKobo ?? detail.regularPriceKobo) / 100)
+    : product?.compareAtPrice;
+  const timeLeft = saleTimeLeft(detail?.discount?.endsAt);
+  const sold = soldLabel(detail?.soldCount);
 
   // Discount badge
   const discount =
@@ -324,6 +331,12 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
               )}
               {detail?.reviewCount ?? product!.reviewCount}{" "}
               {(detail?.reviewCount ?? product!.reviewCount) === 1 ? "review" : "reviews"}
+              {sold && (
+                <span className="text-muted">
+                  <span aria-hidden="true">· </span>
+                  {sold}
+                </span>
+              )}
             </a>
 
             <div className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -333,6 +346,11 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
               {compareAtNaira && compareAtNaira > displayPriceNaira && (
                 <span className="text-sm text-muted line-through">
                   {formatNaira(compareAtNaira)}
+                </span>
+              )}
+              {discount && timeLeft && (
+                <span className="rounded-sm bg-brand-copper px-2 py-0.5 text-xs font-semibold text-white">
+                  {discount}% off · {timeLeft}
                 </span>
               )}
             </div>

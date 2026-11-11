@@ -24,6 +24,8 @@ import {
   readyImages,
   type ProductImageDraft,
 } from "@/components/admin/products/ProductImagesEditor";
+import { ProductDiscountCard } from "@/components/admin/products/ProductDiscountCard";
+import { useAuth } from "@/context/auth-context";
 
 type ProductDraft = {
   name: string;
@@ -50,6 +52,8 @@ function draftFrom(product: AdminProductDetail): ProductDraft {
 }
 
 export function ProductDetailPage({ productId }: { productId: string }) {
+  const { account } = useAuth();
+  const canDiscount = account?.permissions.includes("products.discount") ?? false;
   const [product, setProduct] = useState<AdminProductDetail | null>(null);
   const [draft, setDraft] = useState<ProductDraft | null>(null);
   const [loading, setLoading] = useState(true);
@@ -286,6 +290,17 @@ export function ProductDetailPage({ productId }: { productId: string }) {
           </Button>
         </div>
       </Card>
+
+      {canDiscount && (
+        <ProductDiscountCard
+          key={`${product.discount?.percent}-${product.discount?.endsAt}-${product.discount?.startsAt}`}
+          onSaved={async (message) => {
+            setProduct(await fetchAdminProductDetail(product.id));
+            setNotice(message);
+          }}
+          product={product}
+        />
+      )}
 
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">

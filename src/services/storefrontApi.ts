@@ -15,6 +15,9 @@ export type PublicCategory = {
   productCount: number;
 };
 
+/** A running discount set by a Super Admin. */
+export type ProductDiscount = { percent: number; endsAt: string };
+
 export type PublicProductSummary = {
   id: string;
   slug: string;
@@ -22,6 +25,11 @@ export type PublicProductSummary = {
   description: string;
   brand: string | null;
   priceKobo: string;
+  /** The price before a running discount; equals priceKobo without one. */
+  regularPriceKobo: string;
+  discount: ProductDiscount | null;
+  /** Units in paid orders that still stand. */
+  soldCount: number;
   category: {
     name: string;
     slug: string;
@@ -43,6 +51,11 @@ export type PublicProductDetail = {
   description: string;
   brand: string | null;
   priceKobo: string;
+  /** The price before a running discount; equals priceKobo without one. */
+  regularPriceKobo: string;
+  discount: ProductDiscount | null;
+  /** Units in paid orders that still stand. */
+  soldCount: number;
   category: {
     name: string;
     slug: string;
@@ -65,6 +78,7 @@ export type PublicProductDetail = {
     id: string;
     sku: string;
     priceKobo: string;
+    regularPriceKobo: string;
     isDefault: boolean;
     availableQuantity: string;
     options: Record<string, string>;
@@ -200,6 +214,9 @@ export function toProductCard(p: PublicProductSummary): Product {
     description: p.description,
     categoryId: p.category.slug,
     price: p.startingPriceNaira,
+    compareAtPrice: p.discount ? Math.round(Number(p.regularPriceKobo) / 100) : undefined,
+    saleEndsAt: p.discount?.endsAt,
+    soldCount: p.soldCount,
     image: p.imageUrl ?? "/assets/abv-logo.png",
     imageAlt: p.name,
     rating: p.rating,

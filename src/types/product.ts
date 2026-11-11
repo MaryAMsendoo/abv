@@ -20,4 +20,8 @@ export type Product = {
   isNew?: boolean;
   /** False when every variant is sold out. */
   inStock?: boolean;
+  /** When a running discount ends (compareAtPrice is the regular price). */
+  saleEndsAt?: string;
+  /** Units sold in orders that still stand. */
+  soldCount?: number;
 };

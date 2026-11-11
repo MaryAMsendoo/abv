@@ -31,6 +31,14 @@ export type RealAdminProduct = {
   updatedAt: string;
 };
 
+export type AdminProductDiscount = {
+  percent: number;
+  /** Null: it started when it was saved. */
+  startsAt: string | null;
+  endsAt: string;
+  active: boolean;
+};
+
 export type AdminProductDetail = {
   id: string;
   categoryId: string;
@@ -43,6 +51,8 @@ export type AdminProductDetail = {
   publicationState: "draft" | "published" | "archived";
   isFeatured: boolean;
   isNew: boolean;
+  /** Set by a Super Admin; `active` while it is running. */
+  discount?: AdminProductDiscount | null;
   images: Array<{
     id: string;
     url: string;
@@ -300,4 +310,20 @@ export async function replaceProductImages(
     body: JSON.stringify({ images }),
   });
   return result.images;
+}
+
+/** Puts a product on sale until `endsAt` (Super Admin only). */
+export async function setProductDiscount(
+  productId: string,
+  input: { percent: number; startsAt: string | null; endsAt: string },
+): Promise<void> {
+  await api(`/admin/products/${encodeURIComponent(productId)}/discount`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+}
+
+/** Ends a product's sale now (Super Admin only). */
+export async function endProductDiscount(productId: string): Promise<void> {
+  await api(`/admin/products/${encodeURIComponent(productId)}/discount`, { method: "DELETE" });
 }

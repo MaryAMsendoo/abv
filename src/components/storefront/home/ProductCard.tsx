@@ -7,6 +7,7 @@ import { Icon } from "@/components/shared/Icon";
 import { useStorefrontState } from "@/context/StorefrontState";
 import { usePublicSettings } from "@/lib/public-settings";
 import { formatNaira } from "@/lib/currency";
+import { saleTimeLeft, soldLabel } from "@/lib/sales";
 import type { Product } from "@/types/product";
 
 type ProductCardProps = {
@@ -29,6 +30,8 @@ export function ProductCard({ product }: ProductCardProps) {
   const discount = getDiscount(product);
   const fullStars = Math.round(product.rating);
   const isWishlisted = wishlistIds.includes(product.id);
+  const sold = soldLabel(product.soldCount);
+  const timeLeft = discount ? saleTimeLeft(product.saleEndsAt) : null;
 
   return (
     <article className="group min-w-0">
@@ -103,20 +106,33 @@ export function ProductCard({ product }: ProductCardProps) {
             </span>
           )}
         </div>
-        {product.reviewCount > 0 ? (
-          <p
-            aria-label={`${product.rating} out of 5 stars, ${product.reviewCount} reviews`}
-            className="mt-1.5 flex items-center gap-1 text-xs"
-          >
-            <span aria-hidden="true" className="tracking-[0.12em] text-[#f49a24]">
-              {"★".repeat(fullStars)}
-              <span className="text-border">{"★".repeat(5 - fullStars)}</span>
-            </span>
-            <span className="text-muted">({product.reviewCount})</span>
+        {timeLeft && (
+          <p className="mt-1 inline-flex items-center gap-1 rounded-sm bg-brand-copper/10 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-brand-copper">
+            Sale · {timeLeft}
           </p>
-        ) : (
-          <p className="mt-1.5 text-xs text-muted">No reviews yet</p>
         )}
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
+          {product.reviewCount > 0 ? (
+            <span
+              aria-label={`${product.rating} out of 5 stars, ${product.reviewCount} reviews`}
+              className="inline-flex items-center gap-1"
+            >
+              <span aria-hidden="true" className="tracking-[0.12em] text-[#f49a24]">
+                {"★".repeat(fullStars)}
+                <span className="text-border">{"★".repeat(5 - fullStars)}</span>
+              </span>
+              <span className="text-muted">({product.reviewCount})</span>
+            </span>
+          ) : (
+            !sold && <span className="text-muted">No reviews yet</span>
+          )}
+          {sold && (
+            <span className="text-muted">
+              {product.reviewCount > 0 && <span aria-hidden="true">· </span>}
+              {sold}
+            </span>
+          )}
+        </p>
       </div>
     </article>
   );
