@@ -349,11 +349,10 @@ export async function setCustomerCartItem(
   return cart;
 }
 
+/** Removes a line, then returns the cart as it is now (the DELETE itself has no body). */
 export async function removeCustomerCartItem(variantId: string): Promise<BackendCart> {
-  const { cart } = await api<{ cart: BackendCart }>(`/cart/items/${variantId}`, {
-    method: "DELETE",
-  });
-  return cart;
+  await api(`/cart/items/${encodeURIComponent(variantId)}`, { method: "DELETE" });
+  return fetchCustomerCart();
 }
 
 export async function clearCustomerCart(): Promise<void> {

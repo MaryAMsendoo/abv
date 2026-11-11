@@ -325,40 +325,25 @@ export function StorefrontStateProvider({
         throw new Error("Cart quantity must be a positive whole number.");
       }
 
-      setCartItems((current) => {
-        const item = current.find((cartItem) => matchesCartKey(cartItem, key));
-        // Mirror to backend
-        if (account && item) {
-          void setCustomerCartItem(item.variantId ?? item.productId, quantity)
-            .then((cart) => setBackendCart(cart))
-            .catch((error: unknown) =>
-              console.error("Unable to update the saved cart quantity.", error),
-            );
-        }
-        return current.map((cartItem) =>
-          matchesCartKey(cartItem, key) ? { ...cartItem, quantity } : cartItem,
-        );
-      });
+      setCartItems((current) =>
+        current.map((cartItem) => (matchesCartKey(cartItem, key) ? { ...cartItem, quantity } : cartItem)),
+      );
+      if (!account) return;
+      // Signed in, the key is the variant ID: update the saved cart even when
+      // the line was added on another device.
+      setBackendCart((cart) =>
+        cart
+          ? { ...cart, items: cart.items.map((item) => (item.variantId === key ? { ...item, quantity } : item)) }
+          : cart,
+      );
+      void setCustomerCartItem(key, quantity)
+        .then((cart) => setBackendCart(cart))
+        .catch((error: unknown) => console.error("Unable to update the saved cart quantity.", error));
     },
     [account],
   );
 
-  const removeFromCart = useCallback(
-    (key: string) => {
-      setCartItems((current) => {
-        const item = current.find((cartItem) => matchesCartKey(cartItem, key));
-        if (account && item) {
-          void removeCustomerCartItem(item.variantId ?? item.productId)
-            .then((cart) => setBackendCart(cart))
-            .catch((error: unknown) =>
-              console.error("Unable to remove the item from the saved cart.", error),
-            );
-        }
-        return current.filter((cartItem) => !matchesCartKey(cartItem, key));
-      });
-    },
-    [account],
-  );
+  const removeFromCart = useCallback((key: string) => removeManyFromCartRef.current([key]), []);
 
   const removeManyFromCart = useCallback(
     (keys: string[]) => {
@@ -382,6 +367,12 @@ export function StorefrontStateProvider({
     },
     [account],
   );
+
+  // removeFromCart is declared above removeManyFromCart; this keeps it current.
+  const removeManyFromCartRef = useRef(removeManyFromCart);
+  useEffect(() => {
+    removeManyFromCartRef.current = removeManyFromCart;
+  }, [removeManyFromCart]);
 
   const clearCart = useCallback(() => {
     setCartItems([]);
