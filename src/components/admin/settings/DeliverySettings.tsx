@@ -143,7 +143,7 @@ export function DeliverySettings() {
                 <Input
                   error={saveError || (dirty ? error || undefined : undefined)}
                   id={`delivery-fee-${zone.id}`}
-                  inputMode="numeric"
+                  type="number"
                   label="Delivery fee (NGN)"
                   onChange={(event) =>
                     setFees((current) => ({ ...current, [zone.id]: event.target.value }))

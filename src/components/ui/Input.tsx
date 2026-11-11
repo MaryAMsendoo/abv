@@ -2,6 +2,7 @@
 
 import { useState, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { EyeIcon } from "@/components/ui/EyeIcon";
+import { NumberInput } from "@/components/ui/NumberInput";
 
 const controlClasses =
   "min-h-11 w-full rounded-md border border-border bg-surface px-4 py-2.5 text-sm text-foreground placeholder:text-muted/70 transition-colors focus:border-brand-copper focus:bg-white";
@@ -32,14 +33,26 @@ export function Input({
         {props.required && <span className="text-danger"> *</span>}
       </label>
       <div className="relative">
-        <input
-          className={`${controlClasses} ${isPassword ? "pr-12" : ""} ${error ? "border-danger" : ""} ${className ?? ""}`}
-          id={id}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : props["aria-describedby"]}
-          type={isPassword && revealed ? "text" : type}
-          {...props}
-        />
+        {type === "number" ? (
+          // Formatted as typed (1,000,000), no arrows, no scroll-wheel changes.
+          <NumberInput
+            aria-describedby={error ? errorId : props["aria-describedby"]}
+            aria-invalid={error ? true : undefined}
+            className={`${controlClasses} tabular-nums ${error ? "border-danger" : ""} ${className ?? ""}`}
+            decimal={props.step === "any" || String(props.step ?? "").includes(".")}
+            id={id}
+            {...props}
+          />
+        ) : (
+          <input
+            className={`${controlClasses} ${isPassword ? "pr-12" : ""} ${error ? "border-danger" : ""} ${className ?? ""}`}
+            id={id}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : props["aria-describedby"]}
+            type={isPassword && revealed ? "text" : type}
+            {...props}
+          />
+        )}
         {isPassword && (
           <button
             aria-controls={id}

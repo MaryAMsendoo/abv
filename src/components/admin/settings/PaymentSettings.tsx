@@ -122,7 +122,9 @@ export function PaymentSettings({ settings, canManage, onSaved, group = "payment
                 />
                 <p className="text-xs leading-5 text-muted">
                   {field.description}
-                  {field.range ? ` Allowed: ${field.range.min} to ${field.range.max} ${field.range.unit}.` : ""}
+                  {field.range
+                    ? ` Allowed: ${field.range.min.toLocaleString("en-NG")} to ${field.range.max.toLocaleString("en-NG")} ${field.range.unit}.`
+                    : ""}
                 </p>
               </div>
             );

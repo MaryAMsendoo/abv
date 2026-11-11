@@ -144,11 +144,11 @@ export function CouponEditor({ existing, categories, products, busy, error, onSa
           </Select>
           {discountType === "percent" ? (
             <>
-              <Input id="coupon-percent" inputMode="numeric" label="Percent off (1–90)" onChange={(event) => setPercentOff(event.target.value)} value={percentOff} />
-              <Input id="coupon-max" inputMode="numeric" label="Most it can take off, ₦ (optional)" onChange={(event) => setMaxDiscount(event.target.value)} value={maxDiscount} />
+              <Input id="coupon-percent" type="number" label="Percent off (1–90)" onChange={(event) => setPercentOff(event.target.value)} value={percentOff} />
+              <Input id="coupon-max" type="number" label="Most it can take off, ₦ (optional)" onChange={(event) => setMaxDiscount(event.target.value)} value={maxDiscount} />
             </>
           ) : (
-            <Input id="coupon-amount" inputMode="numeric" label="Amount off, ₦" onChange={(event) => setAmountOff(event.target.value)} value={amountOff} />
+            <Input id="coupon-amount" type="number" label="Amount off, ₦" onChange={(event) => setAmountOff(event.target.value)} value={amountOff} />
           )}
         </fieldset>
 
@@ -207,7 +207,7 @@ export function CouponEditor({ existing, categories, products, busy, error, onSa
           )}
           <Input
             id="coupon-minimum"
-            inputMode="numeric"
+            type="number"
             label="Minimum cart value, ₦ (optional)"
             onChange={(event) => setMinimum(event.target.value)}
             value={minimum}
@@ -218,8 +218,8 @@ export function CouponEditor({ existing, categories, products, busy, error, onSa
           <legend className="mb-2 text-sm font-semibold text-foreground">When and how often</legend>
           <Input id="coupon-starts" label="Starts (empty: now)" onChange={(event) => setStartsAt(event.target.value)} type="datetime-local" value={startsAt} />
           <Input id="coupon-ends" label="Ends (empty: no end)" onChange={(event) => setEndsAt(event.target.value)} type="datetime-local" value={endsAt} />
-          <Input id="coupon-limit" inputMode="numeric" label="Total uses (empty: no limit)" onChange={(event) => setUsageLimit(event.target.value)} value={usageLimit} />
-          <Input id="coupon-per-customer" inputMode="numeric" label="Uses per customer" onChange={(event) => setPerCustomer(event.target.value)} value={perCustomer} />
+          <Input id="coupon-limit" type="number" label="Total uses (empty: no limit)" onChange={(event) => setUsageLimit(event.target.value)} value={usageLimit} />
+          <Input id="coupon-per-customer" type="number" label="Uses per customer" onChange={(event) => setPerCustomer(event.target.value)} value={perCustomer} />
         </fieldset>
 
         {shown && <p className="text-sm text-danger" role="alert">{shown}</p>}
