@@ -61,6 +61,8 @@ export type PublicProductDetail = {
   category: {
     name: string;
     slug: string;
+    /** Empty when the category has no size guide. */
+    sizeGuide?: string;
   };
   images: Array<{
     id: string;

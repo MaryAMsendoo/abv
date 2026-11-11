@@ -19,9 +19,9 @@ import {
   type RealCategory,
 } from "@/services/catalogApi";
 
-type CategoryDraft = { name: string; slug: string; description: string; imageUrl: string | null };
+type CategoryDraft = { name: string; slug: string; description: string; imageUrl: string | null; sizeGuide: string };
 
-const EMPTY_DRAFT: CategoryDraft = { name: "", slug: "", description: "", imageUrl: null };
+const EMPTY_DRAFT: CategoryDraft = { name: "", slug: "", description: "", imageUrl: null, sizeGuide: "" };
 
 function toSlug(value: string) {
   return value
@@ -97,6 +97,7 @@ export function CategoriesPage() {
           slug: draft.slug.trim(),
           description: draft.description.trim(),
           imageUrl: draft.imageUrl,
+          sizeGuide: draft.sizeGuide.trim(),
         });
         setCategories((current) => current.map((category) =>
           category.id === editingId ? updated : category,
@@ -109,6 +110,7 @@ export function CategoriesPage() {
           description: draft.description.trim(),
           isVisible: false,
           imageUrl: draft.imageUrl,
+          sizeGuide: draft.sizeGuide.trim(),
         });
         setCategories((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
         setNotice(`${created.name} was added. It's hidden from the shop until you click Show.`);
@@ -183,6 +185,7 @@ export function CategoriesPage() {
       slug: category.slug ?? "",
       description: category.description ?? "",
       imageUrl: category.imageUrl ?? null,
+      sizeGuide: category.sizeGuide ?? "",
     });
     setSlugTouched(true);
   }
@@ -323,6 +326,20 @@ export function CategoriesPage() {
             placeholder="A line shown at the top of the category page"
             value={draft.description}
           />
+          <div className="grid gap-1">
+            <Textarea
+              id="category-size-guide"
+              label="Size guide (optional)"
+              maxLength={4000}
+              onChange={(event) => setDraft((current) => ({ ...current, sizeGuide: event.target.value }))}
+              placeholder={"e.g.\nUK 5 = EU 38 = 24 cm\nUK 6 = EU 39 = 25 cm"}
+              rows={5}
+              value={draft.sizeGuide}
+            />
+            <p className="text-xs text-muted">
+              Products in this category show a &ldquo;Size guide&rdquo; link next to their sizes. Write one size per line.
+            </p>
+          </div>
           <div className="grid gap-2">
             <p className="text-sm font-medium text-foreground">Cover photo (optional)</p>
             <div className="flex items-center gap-4">

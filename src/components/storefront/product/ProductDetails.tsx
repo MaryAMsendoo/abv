@@ -8,6 +8,7 @@ import { Icon } from "@/components/shared/Icon";
 import { useStorefrontState } from "@/context/StorefrontState";
 import { usePublicSettings, whatsappHref } from "@/lib/public-settings";
 import { WhatsAppMark } from "@/components/storefront/layout/WhatsAppButton";
+import { Modal } from "@/components/admin/ui/Modal";
 
 // The shop's public address, for links shared outside the site.
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://attractionsbyvera.com";
@@ -89,6 +90,8 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
     },
   );
   const [notice, setNotice] = useState("");
+  const sizeGuide = detail?.category.sizeGuide?.trim() ?? "";
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
   // Phones: once the Add to cart row scrolls off the top, a bar keeps it in reach.
   const buyRow = useRef<HTMLDivElement>(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
@@ -382,11 +385,22 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
               const showPrices = detail ? pricesDiffer(detail.variants, group.name) : false;
               return (
               <fieldset className="mt-6" key={group.id ?? group.name}>
-                <legend className="mb-3 text-sm font-medium text-foreground">
-                  {group.name}:{" "}
-                  <span className="font-normal text-muted">
-                    {selectedOptions[group.name]}
+                <legend className="mb-3 flex w-full flex-wrap items-center justify-between gap-2 text-sm font-medium text-foreground">
+                  <span>
+                    {group.name}:{" "}
+                    <span className="font-normal text-muted">
+                      {selectedOptions[group.name]}
+                    </span>
                   </span>
+                  {sizeGuide && /size/i.test(group.name) && (
+                    <button
+                      className="inline-flex items-center gap-1 rounded-full border border-border px-3 py-1 text-xs font-medium text-foreground hover:border-brand-copper hover:text-brand-copper"
+                      onClick={() => setSizeGuideOpen(true)}
+                      type="button"
+                    >
+                      Size guide
+                    </button>
+                  )}
                 </legend>
                 <div className="flex flex-wrap gap-2.5">
                   {(group.values ?? []).map((value) => {
@@ -625,6 +639,17 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
         </div>
         <RecentlyViewed excludeId={productId} />
       </div>
+      {sizeGuide && (
+        <Modal
+          description={`For ${detail?.category.name ?? "this category"}`}
+          onClose={() => setSizeGuideOpen(false)}
+          open={sizeGuideOpen}
+          size="md"
+          title="Size guide"
+        >
+          <p className="whitespace-pre-line text-sm leading-7 text-foreground">{sizeGuide}</p>
+        </Modal>
+      )}
       <div
         aria-hidden={!showStickyBar}
         className={`fixed inset-x-0 z-30 border-t border-border bg-white/95 px-4 py-2.5 backdrop-blur transition-transform duration-300 md:hidden bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] ${
