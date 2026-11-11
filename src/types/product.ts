@@ -12,6 +12,8 @@ export type Product = {
   price: number;
   compareAtPrice?: number;
   image: string;
+  /** A second photo shown on hover. */
+  hoverImage?: string;
   imageAlt: string;
   rating: number;
   reviewCount: number;

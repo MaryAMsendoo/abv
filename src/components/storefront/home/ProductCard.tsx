@@ -48,12 +48,25 @@ export function ProductCard({ product }: ProductCardProps) {
         >
           <Image
             alt={product.imageAlt}
-            className="object-contain p-5 transition-transform duration-300 group-hover:scale-[1.04] sm:p-7"
+            className={`object-contain p-4 transition-[transform,opacity] duration-500 group-hover:scale-[1.04] sm:p-5 ${
+              product.hoverImage ? "group-hover:opacity-0" : ""
+            }`}
             fill
             sizes="(max-width: 639px) 76vw, (max-width: 1023px) 42vw, (max-width: 1279px) 30vw, 22vw"
             src={product.image}
             unoptimized
           />
+          {product.hoverImage && (
+            <Image
+              alt=""
+              className="object-contain p-4 opacity-0 transition-opacity duration-500 group-hover:opacity-100 sm:p-5"
+              fill
+              loading="lazy"
+              sizes="(max-width: 639px) 76vw, (max-width: 1023px) 42vw, (max-width: 1279px) 30vw, 22vw"
+              src={product.hoverImage}
+              unoptimized
+            />
+          )}
           {product.inStock === false ? (
             <Badge className="absolute left-3 top-3 rounded-sm px-2.5 py-1.5" tone="neutral">
               Sold out

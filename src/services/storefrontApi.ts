@@ -35,6 +35,8 @@ export type PublicProductSummary = {
     slug: string;
   };
   imageUrl: string | null;
+  /** The next photo, swapped in on hover. */
+  secondImageUrl?: string | null;
   rating: number;
   reviewCount: number;
   isFeatured: boolean;
@@ -224,6 +226,7 @@ export function toProductCard(p: PublicProductSummary): Product {
     saleEndsAt: p.discount?.endsAt,
     soldCount: p.soldCount,
     image: p.imageUrl ?? "/assets/abv-logo.png",
+    hoverImage: p.secondImageUrl ?? undefined,
     imageAlt: p.name,
     rating: p.rating,
     reviewCount: p.reviewCount,

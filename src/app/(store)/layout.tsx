@@ -18,11 +18,13 @@ export default function StoreLayout({
         Skip to content
       </a>
       <StorefrontStateProvider>
+       <div className="storefront contents">
         <StorefrontHeader />
         {children}
         <StorefrontFooter />
         <MobileTabBar />
         <WhatsAppButton />
+       </div>
       </StorefrontStateProvider>
     </>
   );

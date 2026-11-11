@@ -107,6 +107,14 @@ textarea {
   font: inherit;
 }
 
+/* Shop page headings in the display serif; admin, the footer and body text
+   keep the sans. Sizes stay as each heading sets them. */
+.storefront main :is(h1, h2) {
+  font-family: var(--font-display), Georgia, "Times New Roman", serif;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
 button,
 a,
 input,
