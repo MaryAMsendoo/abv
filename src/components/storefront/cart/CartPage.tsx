@@ -146,9 +146,19 @@ export function CartPage() {
         />
 
         {!isHydrated ? (
-          <p aria-busy="true" className="mt-8 text-sm text-muted">
-            Loading your saved cart…
-          </p>
+          <div aria-busy="true" className="mt-8 grid gap-5" role="status">
+            <span className="sr-only">Loading your saved cart…</span>
+            {[0, 1].map((row) => (
+              <div aria-hidden="true" className="flex animate-pulse gap-4 motion-reduce:animate-none" key={row}>
+                <div className="size-24 shrink-0 rounded-md bg-surface sm:size-28" />
+                <div className="flex-1 pt-1">
+                  <div className="h-3.5 w-1/2 rounded bg-surface" />
+                  <div className="mt-2.5 h-3 w-1/4 rounded bg-surface" />
+                  <div className="mt-4 h-8 w-28 rounded bg-surface" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : lines.length === 0 ? (
           <EmptyCart />
         ) : (

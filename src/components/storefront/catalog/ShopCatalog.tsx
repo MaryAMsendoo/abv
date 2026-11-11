@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Icon } from "@/components/shared/Icon";
 import { PageHeading } from "@/components/ui/PageHeading";
+import { ProductGridSkeleton } from "@/components/storefront/home/ProductCardSkeleton";
 import { ProductCard } from "@/components/storefront/home/ProductCard";
 import {
   fetchStoreProducts,
@@ -482,9 +483,9 @@ export function ShopCatalog({ initial, categories, fixedCategory }: ShopCatalogP
           </div>
         )}
 
-        <p aria-live="polite" className={searchLabel || loading ? "mb-5 mt-7 text-sm text-muted" : "mt-7"}>
-          {loading ? "Loading products…" : searchLabel}
-          <span className="sr-only">{loading ? "" : ` ${spokenCount}`}</span>
+        <p aria-live="polite" className={searchLabel ? "mb-5 mt-7 text-sm text-muted" : "mt-7"}>
+          {searchLabel}
+          <span className="sr-only">{loading ? "Loading products…" : ` ${spokenCount}`}</span>
         </p>
 
         {priceRangeInvalid ? (
@@ -498,6 +499,8 @@ export function ShopCatalog({ initial, categories, fixedCategory }: ShopCatalogP
             description={error}
             title="Products didn't load"
           />
+        ) : loading && products.length === 0 ? (
+          <ProductGridSkeleton className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4" />
         ) : !loading && products.length === 0 ? (
           <EmptyState
             action={
