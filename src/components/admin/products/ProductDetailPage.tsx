@@ -25,6 +25,7 @@ import {
   type ProductImageDraft,
 } from "@/components/admin/products/ProductImagesEditor";
 import { ProductDiscountCard } from "@/components/admin/products/ProductDiscountCard";
+import { ProductOptionsEditor } from "@/components/admin/products/ProductOptionsEditor";
 import { useAuth } from "@/context/auth-context";
 
 import { useNoticeToast } from "@/components/ui/Toast";
@@ -70,6 +71,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
   const [prices, setPrices] = useState<Record<string, string>>({});
   const [savingPrices, setSavingPrices] = useState(false);
   const [priceError, setPriceError] = useState("");
+  const [optionsOpen, setOptionsOpen] = useState(false);
 
   // Confirm a product that was just created (see ProductCreatePage).
   useEffect(() => {
@@ -353,10 +355,34 @@ export function ProductDetailPage({ productId }: { productId: string }) {
       </Card>
 
       <section className="grid gap-4">
-        <div>
-          <h2 className="text-lg font-semibold text-foreground">Options, prices and stock</h2>
-          <p className="text-sm text-muted">{product.optionGroups.length} option groups · {product.variants.length} sellable variants.</p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">Options, prices and stock</h2>
+            <p className="text-sm text-muted">
+              {product.optionGroups.length === 0
+                ? "No options"
+                : `${product.optionGroups.length} ${product.optionGroups.length === 1 ? "option" : "options"}`}{" "}
+              · {product.variants.filter((variant) => variant.isActive !== false).length} on sale
+            </p>
+          </div>
+          <Button onClick={() => setOptionsOpen(true)} variant="outline">
+            Edit options
+          </Button>
         </div>
+        {optionsOpen && (
+          <ProductOptionsEditor
+            onClose={() => setOptionsOpen(false)}
+            onSaved={async () => {
+              const refreshed = await fetchAdminProductDetail(product.id);
+              setProduct(refreshed);
+              setPrices(savedPrices(refreshed));
+              setPhotos(draftsFromImages(refreshed.images));
+            }}
+            open={optionsOpen}
+            optionGroups={product.optionGroups}
+            productId={product.id}
+          />
+        )}
         {product.optionGroups.length > 0 && (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {product.optionGroups.map((group) => (
@@ -395,11 +421,13 @@ export function ProductDetailPage({ productId }: { productId: string }) {
             { id: "state", header: "Status", render: (variant) => <div className="flex gap-2">{variant.isDefault && <Badge tone="brand">Default</Badge>}<Badge tone={variant.isActive ? "success" : "neutral"}>{variant.isActive ? "Active" : "Inactive"}</Badge></div> },
           ]}
           rowKey={(variant) => variant.id}
-          rows={product.variants}
+          rows={product.variants.filter((variant) => variant.isActive !== false)}
         />
         <div className="flex flex-wrap items-center justify-end gap-3">
           <p className="mr-auto text-xs text-muted">
             An empty price box sells at the main price ({formatNaira(Number(product.basePriceKobo) / 100)}).
+            {product.variants.some((variant) => variant.isActive === false) &&
+              ` ${product.variants.filter((variant) => variant.isActive === false).length} switched-off combinations are hidden here and kept for past orders.`}
           </p>
           {priceError && <p className="text-sm text-danger" role="alert">{priceError}</p>}
           {pricesChanged && (

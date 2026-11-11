@@ -331,3 +331,18 @@ export async function setProductDiscount(
 export async function endProductDiscount(productId: string): Promise<void> {
   await api(`/admin/products/${encodeURIComponent(productId)}/discount`, { method: "DELETE" });
 }
+
+/**
+ * Sets the options a product has now (e.g. add Size after publishing).
+ * Returns how many combinations were kept, added (with no stock) and switched off.
+ */
+export async function replaceProductOptions(
+  productId: string,
+  optionGroups: Array<{ name: string; values: string[] }>,
+): Promise<{ kept: number; added: number; switchedOff: number }> {
+  const { data } = await api<{ data: { kept: number; added: number; switchedOff: number } }>(
+    `/admin/products/${encodeURIComponent(productId)}/options`,
+    { method: "PUT", body: JSON.stringify({ optionGroups }) },
+  );
+  return data;
+}
