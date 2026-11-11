@@ -9,6 +9,10 @@ export type PublicCategory = {
   slug: string;
   description: string;
   isVisible: boolean;
+  /** Staff's cover photo, else the newest product's photo; null when neither exists. */
+  imageUrl: string | null;
+  /** Published products in the category. */
+  productCount: number;
 };
 
 export type PublicProductSummary = {

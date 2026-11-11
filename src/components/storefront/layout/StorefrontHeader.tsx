@@ -13,6 +13,7 @@ import { useAuth } from "@/context/auth-context";
 const baseNavigation = [
   { href: "/", label: "Home" },
   { href: "/shop", label: "Shop" },
+  { href: "/categories", label: "Categories" },
   { href: "/contact", label: "Contact" },
   { href: "/about", label: "About" },
 ];
@@ -125,7 +126,7 @@ export function StorefrontHeader() {
           {navItems.map((item) => {
             const isActive =
               pathname === item.href ||
-              (item.href === "/account" && pathname.startsWith("/account"));
+              (item.href !== "/" && pathname.startsWith(`${item.href}/`));
 
             return (
               <Link
@@ -359,7 +360,7 @@ export function StorefrontHeader() {
             {navItems.map((item) => {
               const isActive =
                 pathname === item.href ||
-                (item.href === "/account" && pathname.startsWith("/account"));
+                (item.href !== "/" && pathname.startsWith(`${item.href}/`));
 
               return (
                 <Link

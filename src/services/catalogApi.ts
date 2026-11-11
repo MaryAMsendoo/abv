@@ -6,6 +6,8 @@ export type RealCategory = {
   slug?: string;
   description?: string;
   isVisible?: boolean;
+  /** Cover photo on the shop's Categories page; null shows the newest product's photo. */
+  imageUrl?: string | null;
 };
 
 export type RealAdminProduct = {
@@ -93,6 +95,7 @@ export async function createRealCategory(input: {
   slug: string;
   description?: string;
   isVisible?: boolean;
+  imageUrl?: string | null;
 }): Promise<RealCategory> {
   const { category } = await api<{ category: RealCategory }>("/admin/categories", {
     method: "POST",
@@ -108,6 +111,7 @@ export async function updateRealCategory(
     slug?: string;
     description?: string;
     isVisible?: boolean;
+    imageUrl?: string | null;
   },
 ): Promise<RealCategory> {
   const { category } = await api<{ category: RealCategory }>(

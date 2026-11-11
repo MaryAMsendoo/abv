@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -13,11 +14,14 @@ import {
   listRealCategories,
   listRealProducts,
   updateRealCategory,
+  uploadProductImage,
   type RealAdminProduct,
   type RealCategory,
 } from "@/services/catalogApi";
 
-type CategoryDraft = { name: string; slug: string; description: string };
+type CategoryDraft = { name: string; slug: string; description: string; imageUrl: string | null };
+
+const EMPTY_DRAFT: CategoryDraft = { name: "", slug: "", description: "", imageUrl: null };
 
 function toSlug(value: string) {
   return value
@@ -32,7 +36,9 @@ function toSlug(value: string) {
 export function CategoriesPage() {
   const [categories, setCategories] = useState<RealCategory[]>([]);
   const [products, setProducts] = useState<RealAdminProduct[]>([]);
-  const [draft, setDraft] = useState<CategoryDraft>({ name: "", slug: "", description: "" });
+  const [draft, setDraft] = useState<CategoryDraft>(EMPTY_DRAFT);
+  const [uploading, setUploading] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [formError, setFormError] = useState("");
@@ -90,6 +96,7 @@ export function CategoriesPage() {
           name: draft.name.trim(),
           slug: draft.slug.trim(),
           description: draft.description.trim(),
+          imageUrl: draft.imageUrl,
         });
         setCategories((current) => current.map((category) =>
           category.id === editingId ? updated : category,
@@ -101,11 +108,12 @@ export function CategoriesPage() {
           slug: draft.slug.trim(),
           description: draft.description.trim(),
           isVisible: false,
+          imageUrl: draft.imageUrl,
         });
         setCategories((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
         setNotice(`${created.name} was added. It's hidden from the shop until you click Show.`);
       }
-      setDraft({ name: "", slug: "", description: "" });
+      setDraft(EMPTY_DRAFT);
       setEditingId(null);
       setSlugTouched(false);
       setFormOpen(false);
@@ -141,9 +149,26 @@ export function CategoriesPage() {
     }
   }
 
+  async function choosePhoto(file: File | undefined) {
+    if (!file) return;
+    setFormError("");
+    setUploading(true);
+    try {
+      const url = await uploadProductImage(file);
+      setDraft((current) => ({ ...current, imageUrl: url }));
+    } catch (requestError) {
+      setFormError(
+        requestError instanceof Error ? requestError.message : "The photo couldn't be uploaded. Try again.",
+      );
+    } finally {
+      setUploading(false);
+      if (photoInput.current) photoInput.current.value = "";
+    }
+  }
+
   function startAdding() {
     setEditingId(null);
-    setDraft({ name: "", slug: "", description: "" });
+    setDraft(EMPTY_DRAFT);
     setSlugTouched(false);
     setFormError("");
     setFormOpen(true);
@@ -157,6 +182,7 @@ export function CategoriesPage() {
       name: category.name,
       slug: category.slug ?? "",
       description: category.description ?? "",
+      imageUrl: category.imageUrl ?? null,
     });
     setSlugTouched(true);
   }
@@ -164,7 +190,7 @@ export function CategoriesPage() {
   function cancelEdit() {
     setFormOpen(false);
     setEditingId(null);
-    setDraft({ name: "", slug: "", description: "" });
+    setDraft(EMPTY_DRAFT);
     setSlugTouched(false);
   }
 
@@ -206,9 +232,18 @@ export function CategoriesPage() {
               id: "category",
               header: "Category",
               render: (category) => (
-                <div>
-                  <p className="font-semibold text-foreground">{category.name}</p>
-                  <p className="text-xs text-muted">/{category.slug}</p>
+                <div className="flex items-center gap-3">
+                  <span className="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-surface text-[0.625rem] text-muted">
+                    {category.imageUrl ? (
+                      <Image alt="" className="object-cover" fill sizes="44px" src={category.imageUrl} unoptimized />
+                    ) : (
+                      "No photo"
+                    )}
+                  </span>
+                  <div>
+                    <p className="font-semibold text-foreground">{category.name}</p>
+                    <p className="text-xs text-muted">/{category.slug}</p>
+                  </div>
                 </div>
               ),
             },
@@ -288,10 +323,54 @@ export function CategoriesPage() {
             placeholder="A line shown at the top of the category page"
             value={draft.description}
           />
+          <div className="grid gap-2">
+            <p className="text-sm font-medium text-foreground">Cover photo (optional)</p>
+            <div className="flex items-center gap-4">
+              <span className="relative grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-surface text-center text-xs text-muted">
+                {draft.imageUrl ? (
+                  <Image alt="" className="object-cover" fill sizes="80px" src={draft.imageUrl} unoptimized />
+                ) : (
+                  "No photo"
+                )}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  disabled={uploading || saving}
+                  onClick={() => photoInput.current?.click()}
+                  type="button"
+                  variant="outline"
+                >
+                  {uploading ? "Uploading…" : draft.imageUrl ? "Change photo" : "Upload photo"}
+                </Button>
+                {draft.imageUrl && (
+                  <Button
+                    disabled={uploading || saving}
+                    onClick={() => setDraft((current) => ({ ...current, imageUrl: null }))}
+                    type="button"
+                    variant="outline"
+                  >
+                    Remove
+                  </Button>
+                )}
+              </div>
+              <input
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                id="category-photo"
+                onChange={(event) => void choosePhoto(event.target.files?.[0])}
+                ref={photoInput}
+                tabIndex={-1}
+                type="file"
+              />
+            </div>
+            <p className="text-xs text-muted">
+              Shown in a circle on the shop&apos;s Categories page. Without one, the newest product&apos;s photo is used.
+            </p>
+          </div>
           {formError && <p className="text-sm text-danger" role="alert">{formError}</p>}
           <div className="flex flex-wrap justify-end gap-3">
             <Button disabled={saving} onClick={cancelEdit} type="button" variant="outline">Cancel</Button>
-            <Button disabled={saving} type="submit">
+            <Button disabled={saving || uploading} type="submit">
               {saving ? "Saving…" : editingId ? "Save changes" : "Add category"}
             </Button>
           </div>
