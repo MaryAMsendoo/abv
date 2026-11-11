@@ -56,7 +56,7 @@ export function QuickAddSheet({ slug, open, onClose }: { slug: string; open: boo
 
   function pick(group: string, value: string) {
     if (!detail) return;
-    const next = choose(detail.variants, selection, group, value);
+    const next = choose(detail.variants, selection, group, value, leadGroup);
     setSelection(next);
     const nextVariant = variantFor(detail.variants, next);
     if (nextVariant) setQuantity((q) => Math.max(1, Math.min(q, Number(nextVariant.availableQuantity))));

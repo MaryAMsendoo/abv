@@ -9,6 +9,7 @@ import { useStorefrontState } from "@/context/StorefrontState";
 import { usePublicSettings, whatsappHref } from "@/lib/public-settings";
 import { WhatsAppMark } from "@/components/storefront/layout/WhatsAppButton";
 import { Modal } from "@/components/admin/ui/Modal";
+import { BackInStockAlert } from "@/components/storefront/product/BackInStockAlert";
 
 // The shop's public address, for links shared outside the site.
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://attractionsbyvera.com";
@@ -160,7 +161,9 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
   const activeImage = gallery[activeGalleryIndex] ?? { url: mainImageUrl, altText: mainImageAlt };
 
   function updateOption(groupName: string, value: string) {
-    const next = detail ? choose(detail.variants, selectedOptions, groupName, value) : { ...selectedOptions, [groupName]: value };
+    const next = detail
+      ? choose(detail.variants, selectedOptions, groupName, value, leadGroup)
+      : { ...selectedOptions, [groupName]: value };
     setSelectedOptions(next);
     // Keep the quantity within what the new choice has in stock.
     const nextVariant = detail ? resolveSelectedVariant(detail, next) : null;
@@ -407,8 +410,10 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                     const selected = selectedOptions[group.name] === value;
                     const state = detail
                       ? valueState(detail.variants, selectedOptions, group.name, value, leadGroup)
-                      : { available: true, priceKobo: null };
+                      : { available: true, exists: true, priceKobo: null };
                     const optionOutOfStock = !state.available;
+                    // Sold out but real: can be picked, to ask for a back-in-stock email.
+                    const pickable = state.exists;
                     const priceText =
                       showPrices && state.priceKobo !== null ? formatNaira(Math.round(state.priceKobo / 100)) : null;
                     const swatch = group.name === photoGroup ? photoFor(value) : undefined;
@@ -417,13 +422,13 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                       // Choose a colour by its photo, like most fashion shops.
                       return (
                         <button
-                          aria-disabled={optionOutOfStock}
+                          aria-disabled={!pickable}
                           aria-label={`${group.name}: ${value}${priceText ? `, ${priceText}` : ""}${optionOutOfStock ? " (sold out)" : ""}`}
                           aria-pressed={selected}
-                          className={`grid w-[4.5rem] gap-1 text-center text-xs ${optionOutOfStock ? "cursor-not-allowed" : ""}`}
+                          className={`grid w-[4.5rem] gap-1 text-center text-xs ${pickable ? "" : "cursor-not-allowed"}`}
                           key={value}
                           onClick={() => {
-                            if (!optionOutOfStock) updateOption(group.name, value);
+                            if (pickable) updateOption(group.name, value);
                           }}
                           title={value}
                           type="button"
@@ -446,7 +451,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                                 Sold out
                               </span>
                             )}
-                            {selected && !optionOutOfStock && <ChosenTick />}
+                            {selected && <ChosenTick />}
                           </span>
                           <span className={`truncate ${selected ? "font-semibold text-foreground" : "text-muted"}`}>
                             {value}
@@ -462,21 +467,23 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
 
                     return (
                       <button
-                        aria-disabled={optionOutOfStock}
-                        aria-label={`${group.name}: ${value}${priceText ? `, ${priceText}` : ""}${optionOutOfStock ? " (not available)" : ""}`}
+                        aria-disabled={!pickable}
+                        aria-label={`${group.name}: ${value}${priceText ? `, ${priceText}` : ""}${!pickable ? " (not available)" : optionOutOfStock ? " (sold out)" : ""}`}
                         aria-pressed={selected}
                         className={`inline-flex min-h-10 min-w-12 flex-col items-center justify-center rounded-full border px-4 text-sm transition-colors ${
-                          optionOutOfStock
+                          !pickable
                             ? "cursor-not-allowed border-dashed border-border bg-surface text-muted/60 line-through"
-                            : selected
-                              ? "border-2 border-foreground bg-white font-semibold text-foreground"
-                              : "border-border bg-white text-foreground hover:border-brand-copper"
+                            : optionOutOfStock
+                              ? `border-dashed bg-surface text-muted line-through ${selected ? "border-2 border-foreground" : "border-border hover:border-brand-copper"}`
+                              : selected
+                                ? "border-2 border-foreground bg-white font-semibold text-foreground"
+                                : "border-border bg-white text-foreground hover:border-brand-copper"
                         }`}
                         key={value}
                         onClick={() => {
-                          if (!optionOutOfStock) updateOption(group.name, value);
+                          if (pickable) updateOption(group.name, value);
                         }}
-                        title={optionOutOfStock ? `${value} isn't available with your other choices` : undefined}
+                        title={!pickable ? `${value} isn't available with your other choices` : optionOutOfStock ? `${value} is sold out` : undefined}
                         type="button"
                       >
                         <span>{value}</span>
@@ -540,6 +547,8 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                 )}
               </p>
             )}
+
+            {selectedVariant && outOfStock && <BackInStockAlert slug={slug} variantId={selectedVariant.id} />}
 
             {/* Quantity + Add to cart */}
             <div className="mt-7 flex flex-wrap items-center gap-3" ref={buyRow}>

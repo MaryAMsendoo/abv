@@ -574,3 +574,18 @@ export async function reportOrderProblem(orderId: string, message: string): Prom
     body: JSON.stringify({ message }),
   });
 }
+
+/** The sold-out options this customer asked to hear about. */
+export async function fetchStockAlerts(): Promise<string[]> {
+  const { data } = await api<{ data: { variantIds: string[] } }>("/account/stock-alerts");
+  return data.variantIds;
+}
+
+/** "Tell me when it's back" for one sold-out option (signed in). */
+export async function addStockAlert(variantId: string): Promise<void> {
+  await api(`/account/stock-alerts/${encodeURIComponent(variantId)}`, { method: "PUT" });
+}
+
+export async function removeStockAlert(variantId: string): Promise<void> {
+  await api(`/account/stock-alerts/${encodeURIComponent(variantId)}`, { method: "DELETE" });
+}

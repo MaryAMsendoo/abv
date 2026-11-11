@@ -41,8 +41,10 @@ export function initialSelection(groups: PickerGroup[], variants: PickerVariant[
 }
 
 export type ValueState = {
-  /** Can be picked (see the rules at the top). */
+  /** In stock (see the rules at the top). */
   available: boolean;
+  /** Can be picked: the combination exists, even if it's sold out (for "Tell me when it's back"). */
+  exists: boolean;
   /** This value's price with the other current choices, else its lowest price. */
   priceKobo: number | null;
 };
@@ -63,25 +65,28 @@ export function valueState(
       ? withValue.some(inStock)
       : withValue.some((variant) => inStock(variant) && matches(variant, others));
 
+  const exists = group === leadGroup ? withValue.length > 0 : exact !== undefined;
+
   const prices = withValue.map((variant) => Number(variant.priceKobo));
   const priceKobo = exact ? Number(exact.priceKobo) : prices.length > 0 ? Math.min(...prices) : null;
-  return { available, priceKobo };
+  return { available, exists, priceKobo };
 }
 
 /**
- * The choices after picking `value`. When that combination isn't in stock,
- * the other options move to the in-stock combination closest to the current
- * choices.
+ * The choices after picking `value`. Picking the lead option (e.g. a colour)
+ * whose combination isn't in stock moves the others to the closest in-stock
+ * combination; any other option (e.g. a sold-out size) is kept as chosen.
  */
 export function choose(
   variants: PickerVariant[],
   selection: Selection,
   group: string,
   value: string,
+  leadGroup?: string,
 ): Selection {
   const next = { ...selection, [group]: value };
   const exact = variantFor(variants, next);
-  if (exact && inStock(exact)) return next;
+  if (exact && (inStock(exact) || (leadGroup !== undefined && group !== leadGroup))) return next;
 
   const candidates = variants.filter((variant) => variant.options[group] === value && inStock(variant));
   if (candidates.length === 0) return next;
