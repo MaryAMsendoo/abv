@@ -8,6 +8,7 @@ import { PinInput } from "@/components/ui/PinInput";
 import { setTransactionPin, type MfaStatus } from "@/services/mfaApi";
 import { api } from "@/lib/api";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 /** Same rules as the server (weakPinReason), checked here for a quick answer. */
 function weakPinReason(pin: string): string | undefined {
   if (!/^[0-9]{6}$/.test(pin)) return "The PIN must be exactly 6 digits.";
@@ -212,7 +213,7 @@ function PinDialog({ changing, onClose, onSaved }: { changing: boolean; onClose:
  */
 export function TransactionPinCard({ status, onSaved }: { status: MfaStatus; onSaved: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
   // PIN-only sign-in on this browser, until 24 hours after the last full sign-in.
   const [quickUntil, setQuickUntil] = useState<Date | null>(null);
 

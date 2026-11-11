@@ -23,6 +23,7 @@ import { RecentlyViewed, rememberViewed } from "@/components/storefront/home/Rec
 import type { PublicProductDetail } from "@/services/storefrontApi";
 import type { Product } from "@/types/product";
 
+import { useNoticeToast, useToast } from "@/components/ui/Toast";
 // Accept either a rich backend detail or a legacy flat Product
 type ProductDetailsProps =
   | { detail: PublicProductDetail; product?: never }
@@ -90,10 +91,11 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
       );
     },
   );
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
+  const toast = useToast();
   const sizeGuide = detail?.category.sizeGuide?.trim() ?? "";
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
-  // Phones: once the Add to cart row scrolls off the top, a bar keeps it in reach.
+  // Phones: while the Add to cart row is off screen, a bar keeps it in reach.
   const buyRow = useRef<HTMLDivElement>(null);
   const [showStickyBar, setShowStickyBar] = useState(false);
   useEffect(() => {
@@ -103,24 +105,34 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
     const row = buyRow.current;
     if (!row) return;
     const observer = new IntersectionObserver(([entry]) => {
-      setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      // Whenever the main Add to cart isn't on screen: above it or below it.
+      setShowStickyBar(!entry.isIntersecting);
     });
     observer.observe(row);
     return () => observer.disconnect();
   }, []);
 
-  // Photos for the chosen option first, then photos for every option; other
-  // choices' photos are hidden. Without linked photos this is every photo.
+  // Every photo, in the order staff set. Photos linked to a choice (usually a
+  // colour) are choices themselves: showing one selects it.
+  const gallery = allImages;
   const chosenValue = photoGroup ? selectedOptions[photoGroup] : undefined;
-  const gallery = photoGroup
-    ? [
-        ...allImages.filter((image) => image.option?.group === photoGroup && image.option.value === chosenValue),
-        ...allImages.filter((image) => !image.option || image.option.group !== photoGroup),
-      ]
-    : allImages;
+  const firstPhotoOf = (value: string | undefined) =>
+    value === undefined
+      ? -1
+      : gallery.findIndex((image) => image.option?.group === photoGroup && image.option?.value === value);
+
+  // Start on the photo of the choice selected when the page opens.
+  useEffect(() => {
+    const index = firstPhotoOf(chosenValue);
+    if (index > 0) setActiveGalleryIndex(index);
+    // Only on first load: afterwards the shopper drives the gallery.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Primary image
-  const primaryImg = photoGroup ? gallery[0] : (gallery.find((i) => i.isPrimary) ?? gallery[0]);
+  const primaryImg = gallery.find((i) => i.isPrimary) ?? gallery[0];
+  // The chosen colour's photo goes into the cart with it.
+  const chosenPhoto = photoGroup ? gallery[firstPhotoOf(chosenValue)] : undefined;
   const mainImageUrl = primaryImg?.url ?? product?.image ?? "/assets/abv-logo.png";
   const mainImageAlt = primaryImg?.altText ?? product?.imageAlt ?? name;
 
@@ -170,10 +182,37 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
     if (nextVariant) {
       setQuantity((q) => Math.max(1, Math.min(q, Number(nextVariant.availableQuantity))));
     }
-    // A new colour starts on its own first photo.
-    if (groupName === photoGroup) setActiveGalleryIndex(0);
+    // A new colour shows its own photo (unless one of its photos is showing).
+    if (groupName === photoGroup && gallery[activeGalleryIndex]?.option?.value !== value) {
+      const index = firstPhotoOf(value);
+      if (index >= 0) setActiveGalleryIndex(index);
+    }
     setNotice("");
   }
+
+  /** Shows a photo; a photo of another colour selects that colour (and its price). */
+  function showPhoto(index: number) {
+    setActiveGalleryIndex(index);
+    const option = gallery[index]?.option;
+    if (photoGroup && detail && option?.group === photoGroup && option.value !== selectedOptions[photoGroup]) {
+      const state = valueState(detail.variants, selectedOptions, photoGroup, option.value, leadGroup);
+      if (state.exists) {
+        const next = choose(detail.variants, selectedOptions, photoGroup, option.value, leadGroup);
+        setSelectedOptions(next);
+        const nextVariant = resolveSelectedVariant(detail, next);
+        if (nextVariant) setQuantity((q) => Math.max(1, Math.min(q, Number(nextVariant.availableQuantity))));
+        setNotice("");
+      }
+    }
+  }
+
+  // Price under each linked thumbnail, when the choices cost different amounts.
+  const photoPrices = photoGroup && detail && pricesDiffer(detail.variants, photoGroup);
+  const photoPrice = (value: string) => {
+    if (!detail || !photoGroup) return null;
+    const kobo = valueState(detail.variants, selectedOptions, photoGroup, value, leadGroup).priceKobo;
+    return kobo === null ? null : formatNaira(Math.round(kobo / 100));
+  };
 
   async function handleAddToCart() {
     if (outOfStock) {
@@ -185,14 +224,17 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
       await addToCart(productId, quantity, selectedOptions, selectedVariant?.id, {
         name,
         slug,
-        image: gallery[0]?.url ?? mainImageUrl,
-        imageAlt: gallery[0]?.altText ?? mainImageAlt,
+        image: chosenPhoto?.url ?? mainImageUrl,
+        imageAlt: chosenPhoto?.altText ?? mainImageAlt,
         priceKobo: Number(
           selectedVariant?.priceKobo ?? detail?.priceKobo ?? displayPriceNaira * 100,
         ),
         availableQuantity: availableStock,
       });
-      setNotice(`${quantity} × ${name} added to your cart.`);
+      toast(`${quantity} × ${name} added to your cart.`, {
+        tone: "success",
+        action: { label: "View cart", href: "/cart" },
+      });
     } catch (error) {
       setNotice(
         error instanceof Error
@@ -214,8 +256,8 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
       await addToCart(productId, quantity, selectedOptions, selectedVariant?.id, {
         name,
         slug,
-        image: mainImageUrl,
-        imageAlt: mainImageAlt,
+        image: chosenPhoto?.url ?? mainImageUrl,
+        imageAlt: chosenPhoto?.altText ?? mainImageAlt,
         priceKobo: Number(
           selectedVariant?.priceKobo ?? detail?.priceKobo ?? displayPriceNaira * 100,
         ),
@@ -287,9 +329,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                   <button
                     aria-label="Previous photo"
                     className="absolute left-3 top-1/2 z-10 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-lg text-foreground shadow-sm hover:bg-white"
-                    onClick={() =>
-                      setActiveGalleryIndex((index) => (index - 1 + gallery.length) % gallery.length)
-                    }
+                    onClick={() => showPhoto((activeGalleryIndex - 1 + gallery.length) % gallery.length)}
                     type="button"
                   >
                     ‹
@@ -297,7 +337,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                   <button
                     aria-label="Next photo"
                     className="absolute right-3 top-1/2 z-10 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-lg text-foreground shadow-sm hover:bg-white"
-                    onClick={() => setActiveGalleryIndex((index) => (index + 1) % gallery.length)}
+                    onClick={() => showPhoto((activeGalleryIndex + 1) % gallery.length)}
                     type="button"
                   >
                     ›
@@ -313,28 +353,36 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
             </div>
             {gallery.length > 1 && (
               <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-                {gallery.map((img, idx) => (
-                  <button
-                    aria-label={img.altText || `Image ${idx + 1}`}
-                    className={`relative size-16 shrink-0 overflow-hidden rounded-md border-2 transition-colors ${
-                      activeGalleryIndex === idx
-                        ? "border-brand-copper"
-                        : "border-border hover:border-brand-copper/50"
-                    }`}
-                    key={img.id}
-                    onClick={() => setActiveGalleryIndex(idx)}
-                    type="button"
-                  >
-                    <Image
-                      alt={img.altText}
-                      className="object-contain p-1"
-                      fill
-                      sizes="64px"
-                      src={img.url}
-                      unoptimized
-                    />
-                  </button>
-                ))}
+                {gallery.map((img, idx) => {
+                  const price = photoPrices && img.option?.group === photoGroup ? photoPrice(img.option.value) : null;
+                  return (
+                    <button
+                      aria-label={`${img.option?.group === photoGroup && img.option ? `${img.option.value}${price ? `, ${price}` : ""}` : img.altText || `Image ${idx + 1}`}`}
+                      aria-pressed={activeGalleryIndex === idx}
+                      className="grid w-16 shrink-0 gap-1 text-center"
+                      key={img.id}
+                      onClick={() => showPhoto(idx)}
+                      type="button"
+                    >
+                      <span
+                        className={`relative block size-16 overflow-hidden rounded-md border-2 transition-colors ${
+                          activeGalleryIndex === idx ? "border-brand-copper" : "border-border hover:border-brand-copper/50"
+                        }`}
+                      >
+                        <Image alt="" className="object-contain p-1" fill sizes="64px" src={img.url} unoptimized />
+                      </span>
+                      {price && (
+                        <span
+                          className={`truncate text-[0.6875rem] tabular-nums ${
+                            activeGalleryIndex === idx ? "font-semibold text-brand-copper" : "text-muted"
+                          }`}
+                        >
+                          {price}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>

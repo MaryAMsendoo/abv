@@ -187,6 +187,8 @@ export function ProductImagesEditor({ images, setImages, productName, disabled =
   }
 
   const hasChoices = optionChoices.some((choice) => choice.values.length > 0);
+  // Photos not yet linked to a choice: the shop can't show them as choices.
+  const unlinked = images.filter((image) => image.status === "ready" && !image.option).length;
 
   // Dropping files on the area adds them; dragging a tile reorders.
   function onAreaDragOver(event: DragEvent) {
@@ -250,6 +252,14 @@ export function ProductImagesEditor({ images, setImages, productName, disabled =
       {notice && (
         <p className="text-sm text-danger" role="alert">
           {notice}
+        </p>
+      )}
+
+      {hasChoices && unlinked > 0 && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm leading-6 text-amber-900" role="status">
+          <strong>Link each photo to what it shows.</strong> Under each photo, use &ldquo;Which one is this?&rdquo; to
+          pick its {optionChoices.map((choice) => choice.group.toLowerCase()).join(" or ")}. Shoppers then choose by
+          tapping the photo, and its price shows straight away. {unlinked} {unlinked === 1 ? "photo isn't" : "photos aren't"} linked yet.
         </p>
       )}
 
@@ -352,7 +362,7 @@ export function ProductImagesEditor({ images, setImages, productName, disabled =
                 {hasChoices && image.status === "ready" && (
                   <div className="border-t border-border p-2">
                     <label className="text-xs font-medium text-foreground" htmlFor={`photo-option-${image.id}`}>
-                      Shows
+                      Which one is this?
                     </label>
                     <select
                       className="mt-1 w-full rounded-md border border-border bg-white px-2 py-1.5 text-sm"
@@ -361,7 +371,7 @@ export function ProductImagesEditor({ images, setImages, productName, disabled =
                       onChange={(event) => setOption(image.id, event.target.value)}
                       value={image.option ? `${image.option.group}${OPTION_SEPARATOR}${image.option.value}` : ""}
                     >
-                      <option value="">Every option</option>
+                      <option value="">Not linked (shows for every choice)</option>
                       {optionChoices.map((choice) => (
                         <optgroup key={choice.group} label={choice.group}>
                           {choice.values.map((value) => (

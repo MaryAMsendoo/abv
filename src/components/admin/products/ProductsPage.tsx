@@ -22,6 +22,7 @@ import {
   type RealCategory,
 } from "@/services/catalogApi";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 const PAGE_SIZE = 10;
 const ALL = "all";
 
@@ -41,7 +42,7 @@ export function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {

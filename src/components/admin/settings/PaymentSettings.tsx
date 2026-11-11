@@ -9,6 +9,7 @@ import { PasswordConfirmField } from "@/components/admin/settings/PasswordConfir
 import { useSettingsSave } from "@/components/admin/settings/useSettingsSave";
 import type { AdminSetting } from "@/services/adminSettingsApi";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 type BankValue = { bankName: string; accountName: string; accountNumber: string };
 
 function bankComplete(value: unknown): boolean {
@@ -51,7 +52,7 @@ export function PaymentSettings({ settings, canManage, onSaved, group = "payment
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
 
   useEffect(() => {
     setDraft(Object.fromEntries(fields.map((field) => [field.key, field.value])));

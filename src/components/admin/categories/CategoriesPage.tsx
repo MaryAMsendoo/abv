@@ -19,6 +19,7 @@ import {
   type RealCategory,
 } from "@/services/catalogApi";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 type CategoryDraft = { name: string; slug: string; description: string; imageUrl: string | null; sizeGuide: string };
 
 const EMPTY_DRAFT: CategoryDraft = { name: "", slug: "", description: "", imageUrl: null, sizeGuide: "" };
@@ -46,7 +47,7 @@ export function CategoriesPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {

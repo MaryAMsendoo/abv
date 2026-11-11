@@ -12,6 +12,7 @@ import {
   type AdminDeliveryZone,
 } from "@/services/adminDeliveryApi";
 
+import { useToast } from "@/components/ui/Toast";
 function feeError(value: string) {
   const trimmed = value.trim();
   if (!trimmed) return "Enter a delivery fee, or 0 for free delivery.";
@@ -30,6 +31,7 @@ function toNaira(feeKobo: string): string {
 }
 
 export function DeliverySettings() {
+  const toast = useToast();
   const [zones, setZones] = useState<AdminDeliveryZone[]>([]);
   const [fees, setFees] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -85,6 +87,7 @@ export function DeliverySettings() {
         current.map((item) => (item.id === updated.id ? updated : item)),
       );
       setFees((current) => ({ ...current, [zone.id]: toNaira(updated.feeKobo) }));
+      toast(`Delivery to ${zone.state} saved.`, { tone: "success" });
     } catch (saveError) {
       setSaveErrors((current) => ({
         ...current,

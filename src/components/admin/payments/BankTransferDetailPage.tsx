@@ -20,6 +20,7 @@ import {
   type StaffBankTransfer,
 } from "@/services/bankTransferApi";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 /** One transfer: receipts, and approve (with the bank reference) or reject. */
 export function BankTransferDetailPage({ transferId }: { transferId: string }) {
   const { account } = useAuth();
@@ -27,7 +28,7 @@ export function BankTransferDetailPage({ transferId }: { transferId: string }) {
   const [transfer, setTransfer] = useState<StaffBankTransfer | null>(null);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
   const [bankReference, setBankReference] = useState("");
   const [reason, setReason] = useState("");
   const [rejecting, setRejecting] = useState(false);

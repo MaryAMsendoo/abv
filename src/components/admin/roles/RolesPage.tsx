@@ -29,6 +29,7 @@ import {
 import { resetStaffMfa } from "@/services/mfaApi";
 import { useStepUp } from "@/components/admin/security/StepUpProvider";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 /** What staff see: "Super Admin" (role key admin) and "Sub admin" (role key manager). */
 export const ROLE_LABEL: Record<StaffRole, string> = { admin: "Super Admin", manager: "Sub admin" };
 
@@ -52,7 +53,7 @@ export function RolesPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
   const [editing, setEditing] = useState<string | null>(null);
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
 

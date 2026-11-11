@@ -27,6 +27,7 @@ import {
 import { ProductDiscountCard } from "@/components/admin/products/ProductDiscountCard";
 import { useAuth } from "@/context/auth-context";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 type ProductDraft = {
   name: string;
   slug: string;
@@ -59,7 +60,7 @@ export function ProductDetailPage({ productId }: { productId: string }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState(0);
   const [photos, setPhotos] = useState<ProductImageDraft[]>([]);

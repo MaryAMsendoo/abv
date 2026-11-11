@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Modal } from "@/components/admin/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { useToast } from "@/components/ui/Toast";
 import { useStorefrontState } from "@/context/StorefrontState";
 import { formatNaira } from "@/lib/currency";
 import { choose, initialSelection, pricesDiffer, valueState, variantFor, type Selection } from "@/lib/variant-picker";
@@ -17,6 +18,7 @@ import { fetchProductDetail, type PublicProductDetail } from "@/services/storefr
  */
 export function QuickAddSheet({ slug, open, onClose }: { slug: string; open: boolean; onClose: () => void }) {
   const { addToCart } = useStorefrontState();
+  const toast = useToast();
   const [detail, setDetail] = useState<PublicProductDetail | null>(null);
   const [loadError, setLoadError] = useState("");
   const [selection, setSelection] = useState<Selection>({});
@@ -76,7 +78,11 @@ export function QuickAddSheet({ slug, open, onClose }: { slug: string; open: boo
         priceKobo: price,
         availableQuantity: stock,
       });
-      setNotice("Added to your cart.");
+      toast(`${quantity} × ${detail.name} added to your cart.`, {
+        tone: "success",
+        action: { label: "View cart", href: "/cart" },
+      });
+      onClose();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "This didn't go into your cart. Please try again.");
     } finally {

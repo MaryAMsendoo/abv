@@ -10,6 +10,7 @@ import {
   type SignedInDevice,
 } from "@/services/sessionsApi";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 function when(value: string): string {
   const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60_000);
   if (minutes < 10) return "Active now";
@@ -22,7 +23,7 @@ export function SignedInDevices() {
   const [devices, setDevices] = useState<SignedInDevice[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
 
   const load = useCallback(async () => {
     try {

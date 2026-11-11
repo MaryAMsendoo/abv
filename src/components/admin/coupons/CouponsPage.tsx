@@ -23,6 +23,7 @@ import {
   type StaffCoupon,
 } from "@/services/couponsApi";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 const STATUS: Record<CouponStatus, { label: string; tone: "success" | "warning" | "neutral" | "danger" }> = {
   active: { label: "Active", tone: "success" },
   scheduled: { label: "Scheduled", tone: "warning" },
@@ -56,7 +57,7 @@ export function CouponsPage() {
   const [editing, setEditing] = useState<StaffCoupon | "new" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
   const [loadError, setLoadError] = useState("");
 
   const load = useCallback(async () => {

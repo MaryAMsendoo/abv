@@ -18,6 +18,7 @@ import {
 } from "@/services/reviewsApi";
 import { formatDate } from "@/data/admin/format";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 /** The moderation queue first; the other tabs are for looking back. */
 const TABS: { status: ReviewStatus; label: string; empty: string }[] = [
   { status: "pending", label: "Waiting", empty: "Nothing is waiting. New reviews appear here before anyone sees them." },
@@ -45,7 +46,7 @@ export function ReviewsPage() {
   >(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
   const [actionId, setActionId] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
 

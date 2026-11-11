@@ -16,6 +16,7 @@ import {
   type ReviewPage,
 } from "@/services/reviewsApi";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 const PAGE_SIZE = 10;
 
 function StarRating({ rating }: { rating: number }) {
@@ -49,7 +50,7 @@ export function ProductReviews({
   const [loadingMore, setLoadingMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
 
   useEffect(() => {
     let active = true;

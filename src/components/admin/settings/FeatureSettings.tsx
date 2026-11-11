@@ -9,6 +9,7 @@ import { useSettingsSave } from "@/components/admin/settings/useSettingsSave";
 import { Button } from "@/components/ui/Button";
 import type { AdminSetting } from "@/services/adminSettingsApi";
 
+import { useToast } from "@/components/ui/Toast";
 type Props = {
   settings: AdminSetting[];
   canManage: boolean;
@@ -16,6 +17,7 @@ type Props = {
 };
 
 export function FeatureSettings({ settings, canManage, onSaved }: Props) {
+  const toast = useToast();
   const switches = settings.filter((setting) => setting.group === "features");
   const { save, saving } = useSettingsSave();
   const [error, setError] = useState("");
@@ -36,6 +38,7 @@ export function FeatureSettings({ settings, canManage, onSaved }: Props) {
     setPending(null);
     setPassword("");
     onSaved(outcome.settings);
+    toast("Saved.", { tone: "success" });
   }
 
   if (switches.length === 0) return null;

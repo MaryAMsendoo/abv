@@ -9,6 +9,7 @@ import { PasswordConfirmField } from "@/components/admin/settings/PasswordConfir
 import { useSettingsSave } from "@/components/admin/settings/useSettingsSave";
 import type { AdminSetting } from "@/services/adminSettingsApi";
 
+import { useToast } from "@/components/ui/Toast";
 type Props = {
   settings: AdminSetting[];
   canManage: boolean;
@@ -20,6 +21,7 @@ function asText(value: unknown): string {
 }
 
 export function StoreProfileSettings({ settings, canManage, onSaved }: Props) {
+  const toast = useToast();
   const fields = useMemo(() => settings.filter((setting) => setting.group === "store"), [settings]);
   const saved = useMemo(
     () => Object.fromEntries(fields.map((field) => [field.key, asText(field.value)])),
@@ -64,7 +66,8 @@ export function StoreProfileSettings({ settings, canManage, onSaved }: Props) {
     setReason("");
     setPassword("");
     setAskPassword(false);
-    setMessage({ tone: "success", text: "Store profile saved." });
+    setMessage(null);
+    toast("Store profile saved.", { tone: "success" });
     onSaved(outcome.settings);
   }
 

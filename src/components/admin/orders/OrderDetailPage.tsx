@@ -23,6 +23,7 @@ import {
   type AdminOrderStatus,
 } from "@/services/adminOrdersApi";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 function statusTone(status: AdminOrderStatus): "brand" | "success" | "danger" | "warning" {
   if (status === "delivered") return "success";
   if (status === "rejected" || status === "cancelled") return "danger";
@@ -41,7 +42,7 @@ export function OrderDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [retry, setRetry] = useState(0);

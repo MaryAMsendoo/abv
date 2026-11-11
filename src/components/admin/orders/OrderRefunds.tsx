@@ -21,6 +21,7 @@ import {
   type Refund,
 } from "@/services/refundsApi";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 /** Refunds for one order: what was paid, what can still go back, and actions. */
 export function OrderRefunds({ orderId, onChanged }: { orderId: string; onChanged?: () => void }) {
   const confirm = useConfirm();
@@ -32,7 +33,7 @@ export function OrderRefunds({ orderId, onChanged }: { orderId: string; onChange
 
   const [summary, setSummary] = useState<OrderRefundSummary | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");

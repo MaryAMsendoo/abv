@@ -11,6 +11,7 @@ import { QuickPinSignIn, type QuickSignInInfo } from "@/components/storefront/au
 import { api } from "@/lib/api";
 import { useAuth, type Account } from "@/context/auth-context";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 type AuthFormProps = {
   mode: "login" | "register";
 };
@@ -32,7 +33,7 @@ export function AuthForm({ mode }: AuthFormProps) {
   const [signInEmail, setSignInEmail] = useState("");
   // Staff who signed in fully on this browser in the last 24 hours: PIN only.
   const [quick, setQuick] = useState<QuickSignInInfo | null>(null);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
 
   useEffect(() => {
     if (isRegistration) return;

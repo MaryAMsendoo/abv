@@ -24,6 +24,7 @@ import {
   type StaffPromotion,
 } from "@/services/promotionsApi";
 
+import { useNoticeToast } from "@/components/ui/Toast";
 const PLACEMENT_LABEL: Record<Placement, string> = {
   wide: "Full-width banner",
   tile: "Promotion tile",
@@ -235,7 +236,7 @@ export function PromotionsPage() {
   const [editing, setEditing] = useState<StaffPromotion | "new" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useNoticeToast();
   const [loadError, setLoadError] = useState("");
 
   const load = useCallback(async () => {
