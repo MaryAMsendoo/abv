@@ -19,11 +19,20 @@ function iconFor(category: PublicCategory): IconName {
 
 /**
  * A category's round picture: the cover photo staff chose, else the newest
- * product's photo (the API picks), else an icon. Hover styles come from a
+ * product's photo (the API picks), else an icon. The homepage asks for icons. Hover styles come from a
  * parent with the `group` class.
  */
-export function CategoryAvatar({ category, className = "size-16 sm:size-20" }: { category: PublicCategory; className?: string }) {
-  if (category.imageUrl) {
+export function CategoryAvatar({
+  category,
+  className = "size-16 sm:size-20",
+  photo = true,
+}: {
+  category: PublicCategory;
+  className?: string;
+  /** False shows the icon even when there is a photo (the homepage row). */
+  photo?: boolean;
+}) {
+  if (photo && category.imageUrl) {
     return (
       <span
         className={`relative block shrink-0 overflow-hidden rounded-full border border-border bg-surface transition-shadow group-hover:border-brand-copper group-hover:ring-4 group-hover:ring-brand-copper/15 ${className}`}

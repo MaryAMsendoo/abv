@@ -7,7 +7,7 @@ import { CategoryAvatar } from "@/components/storefront/catalog/CategoryAvatar";
 import { Rail } from "@/components/storefront/home/Rail";
 import { fetchStoreCategories, type PublicCategory } from "@/services/storefrontApi";
 
-/** Categories with products, as round photos in a row that slides sideways. */
+/** Categories with products, as round icons in a row that slides sideways. */
 export function CategoryBrowser({ initial = [] }: { initial?: PublicCategory[] }) {
   // Starts from the categories the page already loaded; never shows made-up ones.
   const [categories, setCategories] = useState<PublicCategory[]>(initial);
@@ -57,7 +57,7 @@ export function CategoryBrowser({ initial = [] }: { initial?: PublicCategory[] }
             key={category.id}
             prefetch={false}
           >
-            <CategoryAvatar category={category} />
+            <CategoryAvatar category={category} photo={false} />
             <span className="line-clamp-2 text-xs font-medium text-foreground sm:text-sm">{category.name}</span>
           </Link>
         ))}
