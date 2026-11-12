@@ -25,6 +25,8 @@ type CartLine = {
   imageAlt: string;
   unitPriceKobo: number;
   availableStock: number;
+  /** No longer sold (choice switched off or product hidden), as opposed to sold out. */
+  unavailable: boolean;
 };
 
 const SUGGESTION_COUNT = 8;
@@ -37,7 +39,7 @@ const REASSURANCES: { icon: IconName; label: string }[] = [
 ];
 
 export function CartPage() {
-  const { cartItems, isHydrated, removeFromCart, removeManyFromCart, setCartQuantity, backendCart } =
+  const { cartItems, cartReady: isHydrated, removeFromCart, removeManyFromCart, setCartQuantity, backendCart } =
     useStorefrontState();
 
   // Signed in: the server cart is the source of truth. Guests: the items
@@ -56,6 +58,7 @@ export function CartPage() {
         imageAlt: item.product.name,
         unitPriceKobo: Number(item.unitPriceKobo),
         availableStock: Number(item.availableQuantity),
+        unavailable: item.unavailable === true,
       }));
     }
 
@@ -74,6 +77,7 @@ export function CartPage() {
           imageAlt: item.imageAlt ?? item.name,
           unitPriceKobo: item.priceKobo,
           availableStock: item.availableQuantity ?? Infinity,
+          unavailable: false,
         },
       ];
     });
@@ -179,7 +183,7 @@ export function CartPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <h2 className="text-base font-semibold text-foreground" id="sold-out-heading">
-                      Sold out ({soldOut.length})
+                      {soldOut.some((line) => line.unavailable) ? "Can't be ordered" : "Sold out"} ({soldOut.length})
                     </h2>
                     <button
                       className="min-h-9 rounded-full border border-border bg-white px-4 text-sm font-medium text-foreground hover:border-danger hover:text-danger"
@@ -195,7 +199,7 @@ export function CartPage() {
                       return (
                         <li className="grid gap-2" key={item.key}>
                           <Link
-                            aria-label={`${item.name} (sold out)`}
+                            aria-label={`${item.name} (${item.unavailable ? "no longer available" : "sold out"})`}
                             className="relative block aspect-square overflow-hidden rounded-md bg-surface"
                             href={`/products/${item.slug}`}
                             prefetch={false}
@@ -209,7 +213,7 @@ export function CartPage() {
                               unoptimized
                             />
                             <span className="absolute inset-x-0 bottom-0 bg-black/60 py-1 text-center text-xs font-medium text-white">
-                              Sold out
+                              {item.unavailable ? "Unavailable" : "Sold out"}
                             </span>
                           </Link>
                           <Link
@@ -225,7 +229,9 @@ export function CartPage() {
                     })}
                   </ul>
                   <p className="mt-4 text-xs text-muted">
-                    These sold out after you added them, so they can&apos;t be ordered.
+                    {soldOut.some((line) => line.unavailable)
+                      ? "These sold out or stopped being sold since you added them, so they can't be ordered."
+                      : "These sold out after you added them, so they can't be ordered."}
                   </p>
                 </section>
               )}
@@ -260,7 +266,7 @@ export function CartPage() {
               {blocked && (
                 <p className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="status">
                   {soldOut.length > 0
-                    ? "Remove the sold-out items to continue."
+                    ? "Remove the items that can't be ordered to continue."
                     : "Lower the quantity where it says how many are left to continue."}
                 </p>
               )}

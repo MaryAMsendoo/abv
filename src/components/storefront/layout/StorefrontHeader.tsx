@@ -52,7 +52,7 @@ export function StorefrontHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const { cartItems, isHydrated, wishlistIds } = useStorefrontState();
+  const { cartCount, isHydrated, wishlistIds } = useStorefrontState();
   const { account, loading, logout } = useAuth();
   const wishlistEnabled = usePublicSettings().wishlist_enabled;
   const visibleQuickLinks = quickLinks.filter((item) => wishlistEnabled || item.href !== "/wishlist");
@@ -60,7 +60,6 @@ export function StorefrontHeader() {
     (role) => role === "admin" || role === "manager",
   );
 
-  const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
   const quickLinkCounts: Record<string, number> = {
     Wishlist: wishlistIds.length,
     Cart: cartCount,

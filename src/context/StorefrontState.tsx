@@ -33,6 +33,15 @@ type StorefrontState = {
   isHydrated: boolean;
   /** Backend cart — populated when signed in, null otherwise */
   backendCart: BackendCart | null;
+  /**
+   * Items in the cart, for the header and tab bar badges: the saved cart
+   * when signed in (the same on every device), this device's cart for guests.
+   */
+  cartCount: number;
+  /** False while a signed-in customer's saved cart is still loading. */
+  cartReady: boolean;
+  /** Loads the saved cart again (e.g. after it changed on another device). */
+  refreshCart: () => void;
   /** Backend wishlist — populated when signed in, null otherwise */
   backendWishlist: BackendWishlistItem[] | null;
   addToCart: (
@@ -154,12 +163,13 @@ function readSavedState(): {
 export function StorefrontStateProvider({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const { account } = useAuth();
+  const { account, loading: authLoading } = useAuth();
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [backendCart, setBackendCart] = useState<BackendCart | null>(null);
+  const [cartLoaded, setCartLoaded] = useState(false);
   const [backendWishlist, setBackendWishlist] = useState<BackendWishlistItem[] | null>(null);
 
   // Track previous account id so we detect login/logout transitions
@@ -178,42 +188,55 @@ export function StorefrontStateProvider({
     }
   }, []);
 
-  // ─── Sync from backend on login ───────────────────────────────────────────
+  // The guest cart, read when the customer signs in.
+  const cartItemsRef = useRef(cartItems);
   useEffect(() => {
+    cartItemsRef.current = cartItems;
+  }, [cartItems]);
+
+  const refreshCart = useCallback(() => {
+    if (!account) return;
+    fetchCustomerCart()
+      .then((cart) => setBackendCart(cart))
+      .catch(() => {})
+      .finally(() => setCartLoaded(true));
+  }, [account]);
+
+  // ─── Sync from backend on login ───────────────────────────────────────────
+  // Signed in, the saved cart is the only cart: what was added as a guest on
+  // this device moves into it, and this device keeps no copy, so the cart is
+  // the same on every device and never passes to another account.
+  useEffect(() => {
+    if (!isHydrated) return;
     const currentId = account?.id ?? null;
     const prevId = prevAccountIdRef.current;
 
     // User just logged in (null → id)
     if (currentId && currentId !== prevId) {
       prevAccountIdRef.current = currentId;
+      setCartLoaded(false);
+      const guestItems = cartItemsRef.current;
+      setCartItems([]);
 
-      // Fetch backend cart and merge local items into it
-      fetchCustomerCart()
-        .then((cart) => {
-          if (!cart) return;
-          setBackendCart(cart);
-
-          // Merge any local (guest) cart items that have a variantId-style key
-          // into the backend cart, then replace local state with backend state.
-          const backendVariantIds = new Set(cart.items.map((i) => i.variantId));
-          const localOnlyItems = cartItems.filter(
-            (item) => !backendVariantIds.has(item.variantId ?? item.productId),
-          );
-
-          // Push local-only items to backend (fire and forget, errors silently ignored)
-          const pushLocal = localOnlyItems.map((item) =>
-            setCustomerCartItem(item.variantId ?? item.productId, item.quantity).catch(() => null),
-          );
-
-          // After pushing local items, re-fetch for canonical state
-          Promise.all(pushLocal)
-            .then(() => fetchCustomerCart())
-            .then((merged) => {
-              if (merged) setBackendCart(merged);
-            })
-            .catch(() => {});
-        })
-        .catch(() => {});
+      void (async () => {
+        try {
+          if (guestItems.length > 0) {
+            const saved = await fetchCustomerCart();
+            const savedIds = new Set(saved.items.map((item) => item.variantId));
+            for (const item of guestItems) {
+              const variantId = item.variantId ?? item.productId;
+              if (savedIds.has(variantId)) continue;
+              // A choice that's no longer sold is dropped.
+              await setCustomerCartItem(variantId, item.quantity).catch(() => null);
+            }
+          }
+          setBackendCart(await fetchCustomerCart());
+        } catch {
+          // The cart page offers to try again by reloading.
+        } finally {
+          setCartLoaded(true);
+        }
+      })();
 
       // Fetch backend wishlist and merge with local
       fetchCustomerWishlist()
@@ -233,8 +256,23 @@ export function StorefrontStateProvider({
       prevAccountIdRef.current = null;
       setBackendCart(null);
       setBackendWishlist(null);
+      setCartItems([]);
     }
-  }, [account, cartItems]);
+  }, [account, isHydrated]);
+
+  // Changes made on another device show when the customer comes back here.
+  useEffect(() => {
+    if (!account) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refreshCart();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [account, refreshCart]);
 
   // ─── Persist to localStorage ──────────────────────────────────────────────
   useEffect(() => {
@@ -296,9 +334,9 @@ export function StorefrontStateProvider({
         newQuantity = (backendQuantity > 0 ? backendQuantity : newQuantity) + quantity;
         const updatedCart = await setCustomerCartItem(cartProductId, newQuantity);
         setBackendCart(updatedCart);
-      } else {
-        newQuantity += quantity;
+        return;
       }
+      newQuantity += quantity;
 
       setCartItems((current) => {
         const matchingItem = current.find((item) => item.key === key);
@@ -376,7 +414,7 @@ export function StorefrontStateProvider({
 
   const clearCart = useCallback(() => {
     setCartItems([]);
-    setBackendCart(null);
+    setBackendCart((cart) => (cart ? { ...cart, items: [], subtotalKobo: "0" } : cart));
     if (account) {
       void clearCustomerCart().catch(() => {});
     }
@@ -524,6 +562,11 @@ export function StorefrontStateProvider({
     [addresses],
   );
 
+  const cartCount = account
+    ? (backendCart?.items ?? []).reduce((count, item) => count + item.quantity, 0)
+    : cartItems.reduce((count, item) => count + item.quantity, 0);
+  const cartReady = isHydrated && !authLoading && (!account || cartLoaded);
+
   // ─── Context value ────────────────────────────────────────────────────────
   const value = useMemo(
     () => ({
@@ -532,6 +575,9 @@ export function StorefrontStateProvider({
       addresses,
       isHydrated,
       backendCart,
+      cartCount,
+      cartReady,
+      refreshCart,
       backendWishlist,
       addToCart,
       setCartQuantity,
@@ -552,6 +598,9 @@ export function StorefrontStateProvider({
       pruneWishlist,
       addresses,
       backendCart,
+      cartCount,
+      cartReady,
+      refreshCart,
       backendWishlist,
       cartItems,
       isHydrated,

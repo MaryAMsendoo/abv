@@ -21,7 +21,6 @@ import {
   fetchCustomerCart,
   fetchDeliveryQuote,
   initializePaystackPayment,
-  setCustomerCartItem,
   type BackendCart,
 } from "@/services/storefrontApi";
 
@@ -68,7 +67,7 @@ const NIGERIAN_STATES = [
 export function CheckoutPage() {
   const router = useRouter();
   const { account } = useAuth();
-  const { cartItems, clearCart, isHydrated } = useStorefrontState();
+  const { clearCart, isHydrated } = useStorefrontState();
 
   // Online payment or direct bank transfer; no cash on delivery.
   const settings = usePublicSettings();
@@ -97,6 +96,11 @@ export function CheckoutPage() {
 
   const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
   const [couponNotice, setCouponNotice] = useState("");
+  // Lines that can no longer be ordered are left out (the server does the
+  // same); too few in stock has to be fixed in the cart first.
+  const orderLines = (checkoutCart?.items ?? []).filter((item) => !item.unavailable);
+  const unavailableLines = (checkoutCart?.items ?? []).filter((item) => item.unavailable);
+  const stockProblems = orderLines.filter((item) => item.quantity > Number(item.availableQuantity));
   const subtotalKobo = Number(checkoutCart?.subtotalKobo ?? 0);
   const discountKobo = coupon?.discountKobo ?? 0;
   // The same free-delivery rule as the server (Settings → "Free delivery from").
@@ -143,24 +147,9 @@ export function CheckoutPage() {
       setIsLoadingCart(true);
       setCartError("");
       try {
-        let cart = await fetchCustomerCart();
-        const backendVariantIds = new Set(cart.items.map((item) => item.variantId));
-        const legacyVariantId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-        const localItemsToSync = cartItems.filter(
-          (item) =>
-            legacyVariantId.test(item.variantId ?? item.productId) &&
-            !backendVariantIds.has(item.variantId ?? item.productId),
-        );
-
-        await Promise.all(
-          localItemsToSync.map((item) =>
-            setCustomerCartItem(item.variantId ?? item.productId, item.quantity),
-          ),
-        );
-        if (localItemsToSync.length > 0) {
-          cart = await fetchCustomerCart();
-        }
-
+        // The saved cart is the one that's ordered (guest items moved into
+        // it when the customer signed in).
+        const cart = await fetchCustomerCart();
         if (active) setCheckoutCart(cart);
       } catch (error) {
         if (active) {
@@ -179,7 +168,7 @@ export function CheckoutPage() {
     return () => {
       active = false;
     };
-  }, [account, cartItems, cartReloadKey, isHydrated]);
+  }, [account, cartReloadKey, isHydrated]);
 
   useEffect(() => {
     let active = true;
@@ -231,8 +220,13 @@ export function CheckoutPage() {
       return;
     }
 
-    if (checkoutCart.items.length === 0) {
+    if (orderLines.length === 0) {
       setErrorMessage("Your cart is empty. Add a product before checkout.");
+      return;
+    }
+
+    if (stockProblems.length > 0) {
+      setErrorMessage("Some items don't have enough stock. Go back to your cart to fix them.");
       return;
     }
 
@@ -392,7 +386,7 @@ export function CheckoutPage() {
     );
   }
 
-  if (!checkoutCart || checkoutCart.items.length === 0) {
+  if (!checkoutCart || orderLines.length === 0) {
     return (
       <main className="flex-1 py-8 sm:py-12" id="main-content">
         <Container>
@@ -606,7 +600,7 @@ export function CheckoutPage() {
             </h2>
 
             <ul className="mt-5 max-h-72 overflow-y-auto divide-y divide-border border-y border-border pr-1">
-              {checkoutCart.items.map((item) => {
+              {orderLines.map((item) => {
                 const name = item.product.name;
                 const image = item.product.imageUrl ?? "/assets/abv-logo.png";
                 return (
@@ -708,6 +702,26 @@ export function CheckoutPage() {
               </div>
             )}
 
+            {(unavailableLines.length > 0 || stockProblems.length > 0) && (
+              <div className="mt-4 grid gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs leading-5 text-amber-900" role="status">
+                {unavailableLines.length > 0 && (
+                  <p>
+                    Not included, no longer available:{" "}
+                    {unavailableLines.map((item) => item.product.name).join(", ")}.
+                  </p>
+                )}
+                {stockProblems.length > 0 && (
+                  <p>
+                    Not enough stock for {stockProblems.map((item) => item.product.name).join(", ")}.{" "}
+                    <Link className="font-semibold underline" href="/cart">
+                      Fix it in your cart
+                    </Link>
+                    .
+                  </p>
+                )}
+              </div>
+            )}
+
             {errorMessage && (
               <div className="mt-4 rounded-md border border-danger/30 bg-danger/5 p-3 text-xs text-danger" role="alert">
                 {errorMessage}
@@ -719,7 +733,8 @@ export function CheckoutPage() {
               disabled={
                 isSubmitting ||
                 isLoadingCart ||
-                checkoutCart.items.length === 0 ||
+                orderLines.length === 0 ||
+                stockProblems.length > 0 ||
                 isQuoting ||
                 !selectedState ||
                 quotedAddress !== `${selectedState}\n${city.trim()}` ||

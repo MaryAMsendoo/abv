@@ -15,9 +15,8 @@ type Tab = { href: string; label: string; icon: IconName; active: (path: string)
  */
 export function MobileTabBar() {
   const pathname = usePathname();
-  const { cartItems, isHydrated } = useStorefrontState();
+  const { cartCount, isHydrated } = useStorefrontState();
   const { account } = useAuth();
-  const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
 
   const tabs: Tab[] = [
     { href: "/", label: "Home", icon: "home", active: (path) => path === "/" },

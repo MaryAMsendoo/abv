@@ -117,6 +117,8 @@ export type BackendCartItem = {
   lineTotalKobo: string;
   quantity: number;
   availableQuantity: string;
+  /** The choice was switched off, or the product hidden: shown in the cart, can't be ordered. */
+  unavailable?: boolean;
   options: Record<string, string>;
   product: {
     id: string;
