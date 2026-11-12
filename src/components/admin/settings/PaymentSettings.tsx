@@ -79,7 +79,13 @@ export function PaymentSettings({ settings, canManage, onSaved, group = "payment
       return;
     }
     if (outcome.status === "failed") {
-      setError(outcome.message);
+      // Switches have no box of their own to show a reason under, so their
+      // reason (e.g. "Customers need a way to pay") replaces the general one.
+      const switchReason = fields
+        .filter((field) => field.input === "boolean")
+        .map((field) => outcome.fieldErrors[field.key] ?? outcome.fieldErrors[`changes.${field.key}`])
+        .find(Boolean);
+      setError(switchReason ?? outcome.message);
       setFieldErrors(outcome.fieldErrors);
       return;
     }

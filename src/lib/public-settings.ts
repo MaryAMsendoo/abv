@@ -17,6 +17,8 @@ export type PublicSettings = {
   wishlist_enabled: boolean;
   /** Minutes a new online order waits for payment. */
   payment_window_minutes: number;
+  /** Paystack offered at checkout (new orders). */
+  paystack_enabled: boolean;
   /** Direct bank transfer offered at checkout. */
   bank_transfer_enabled: boolean;
   bank_transfer_hours: number;
@@ -39,6 +41,7 @@ export const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   product_reviews_enabled: true,
   wishlist_enabled: true,
   payment_window_minutes: 30,
+  paystack_enabled: true,
   bank_transfer_enabled: false,
   bank_transfer_hours: 24,
   customer_cancellation_enabled: true,

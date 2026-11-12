@@ -73,7 +73,12 @@ export function CheckoutPage() {
   // Online payment or direct bank transfer; no cash on delivery.
   const settings = usePublicSettings();
   const [chosenMethod, setChosenMethod] = useState<"paystack" | "bank_transfer">("paystack");
-  const paymentMethod = settings.bank_transfer_enabled ? chosenMethod : "paystack";
+  // Only the methods switched on in Settings; with one, it's chosen for the shopper.
+  const paymentMethod = !settings.paystack_enabled && settings.bank_transfer_enabled
+    ? "bank_transfer"
+    : settings.bank_transfer_enabled
+      ? chosenMethod
+      : "paystack";
   const paymentWindowMinutes = settings.payment_window_minutes;
   const [selectedState, setSelectedState] = useState("");
   const [city, setCity] = useState("");
@@ -520,6 +525,7 @@ export function CheckoutPage() {
 
               <div className="mt-5 grid gap-3">
                 {/* Paystack Option */}
+                {settings.paystack_enabled && (
                 <label
                   className={`flex cursor-pointer items-start gap-4 rounded-lg border p-4 transition-all ${
                     paymentMethod === "paystack"
@@ -550,6 +556,7 @@ export function CheckoutPage() {
                     </p>
                   </div>
                 </label>
+                )}
 
                 {settings.bank_transfer_enabled && (
                   <label
