@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -36,6 +37,8 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 /** Set once anyone signs in on this device; see hasHadAccount(). */
 const HAS_ACCOUNT_KEY = "abv-has-account";
+/** Who is signed in, shared between tabs so they notice a switch. */
+const SESSION_KEY = "abv-session-account";
 
 /** True if someone has signed in or registered on this device before. */
 export function hasHadAccount(): boolean {
@@ -55,6 +58,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((data) => setAccount(data.account))
       .catch(() => setAccount(null)) // 401 just means "not signed in"
       .finally(() => setLoading(false));
+  }, []);
+
+  // Signing in or out in one tab changes the login for every tab. A page
+  // opened as someone else (a checkout, an admin screen) must not keep
+  // acting for the old account, so tabs reload when the account changes.
+  const shownAccountId = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (loading) return;
+    const id = account?.id ?? null;
+    shownAccountId.current = id;
+    try {
+      window.localStorage.setItem(SESSION_KEY, id ?? "signed-out");
+    } catch {
+      // Storage blocked: the focus check below still catches a switch.
+    }
+  }, [account, loading]);
+
+  useEffect(() => {
+    const reloadIfSwitched = (id: string | null) => {
+      if (shownAccountId.current !== undefined && id !== shownAccountId.current) window.location.reload();
+    };
+    // Another tab signed in or out: instant.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== SESSION_KEY || event.newValue === null) return;
+      reloadIfSwitched(event.newValue === "signed-out" ? null : event.newValue);
+    };
+    // Coming back to this tab: check who is signed in now (at most every 15 s).
+    let lastCheck = 0;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastCheck < 15_000) return;
+      lastCheck = Date.now();
+      api<{ account: Account }>("/auth/me")
+        .then((data) => reloadIfSwitched(data.account.id))
+        .catch(() => reloadIfSwitched(null));
+    };
+    window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
   // Remember that this device has had an account, so first-visit prompts
