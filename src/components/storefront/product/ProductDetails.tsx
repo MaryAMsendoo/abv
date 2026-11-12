@@ -10,7 +10,6 @@ import { usePublicSettings, whatsappHref } from "@/lib/public-settings";
 import { WhatsAppMark } from "@/components/storefront/layout/WhatsAppButton";
 import { Modal } from "@/components/admin/ui/Modal";
 import { BackInStockAlert } from "@/components/storefront/product/BackInStockAlert";
-import { TypeYourSize } from "@/components/storefront/product/TypeYourSize";
 
 // The shop's public address, for links shared outside the site.
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://attractionsbyvera.com";
@@ -546,13 +545,6 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                     );
                   })}
                 </div>
-                {/size/i.test(group.name) && group.values.length > 3 && (
-                  <TypeYourSize
-                    groupName={group.name}
-                    onPick={(value) => updateOption(group.name, value)}
-                    values={group.values}
-                  />
-                )}
               </fieldset>
               );
             })}
