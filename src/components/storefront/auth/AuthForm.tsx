@@ -112,6 +112,7 @@ export function AuthForm({ mode }: AuthFormProps) {
             first_name: String(formData.get("firstName") ?? "").trim(),
             last_name: String(formData.get("lastName") ?? "").trim(),
             phone: String(formData.get("phone") ?? "").trim(),
+            marketing_opt_in: formData.get("offers") === "yes",
           }
         : { email, password };
 
@@ -368,6 +369,22 @@ export function AuthForm({ mode }: AuthFormProps) {
                   required
                   type="password"
                 />
+              )}
+              {isRegistration && (
+                // Not ticked by default: offers only with the customer's clear yes.
+                <label className="flex items-start gap-3 text-sm leading-6 text-foreground" htmlFor="auth-offers">
+                  <input
+                    className="mt-1 size-4 shrink-0 accent-[var(--brand-copper)]"
+                    id="auth-offers"
+                    name="offers"
+                    type="checkbox"
+                    value="yes"
+                  />
+                  <span>
+                    Send me offers and new arrivals by email.{" "}
+                    <span className="text-muted">Optional; turn it off any time.</span>
+                  </span>
+                </label>
               )}
               {error && (
                 <p className="text-sm text-danger" role="alert">

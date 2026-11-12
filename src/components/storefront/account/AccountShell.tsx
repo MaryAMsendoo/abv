@@ -26,6 +26,7 @@ const SHOPPING: NavItem[] = [
 const SETTINGS: NavItem[] = [
   { href: "/account/profile", label: "Profile", icon: "user" },
   { href: "/account/addresses", label: "Addresses", icon: "map-pin" },
+  { href: "/account/emails", label: "Email preferences", icon: "megaphone" },
   { href: "/account/security", label: "Password & security", icon: "lock" },
 ];
 

@@ -60,6 +60,7 @@ const navigation: AdminNavigationEntry[] = [
       { href: "/admin/promotions", label: "Promotions", icon: "layers", permission: "promotions.manage" },
       { href: "/admin/coupons", label: "Coupons", icon: "tag", permission: "coupons.manage" },
       { href: "/admin/reviews", label: "Reviews", icon: "star", permission: "reviews.manage" },
+      { href: "/admin/messages", label: "Messages", icon: "megaphone", permission: "customers.message" },
     ],
   },
   { href: "/admin/reports", label: "Reports", icon: "chart", permission: "orders.read" },

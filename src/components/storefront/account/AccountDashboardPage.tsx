@@ -5,6 +5,7 @@ import { OrderItemPhotos } from "@/components/shared/OrderItemPhoto";
 import { customerOrderStatusLabel } from "@/lib/status-labels";
 import { useEffect, useState } from "react";
 import { VerifyEmailBanner } from "@/components/storefront/account/VerifyEmailBanner";
+import { OffersInvite } from "@/components/storefront/account/OffersInvite";
 import { ButtonLink } from "@/components/ui/Button";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { useAuth } from "@/context/auth-context";
@@ -72,6 +73,7 @@ export function AccountDashboardPage() {
           title={account?.fullName ? `Welcome back, ${account.fullName.split(" ")[0]}` : "My account"}
         />
         <VerifyEmailBanner />
+        <OffersInvite />
 
         {!isHydrated ? (
           <p aria-busy="true" className="mt-6 text-sm text-muted">

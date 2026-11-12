@@ -30,6 +30,7 @@ function requiredPermissions(pathname: string): string[] {
   if (pathname.startsWith("/admin/finance")) return ["finance.read"];
   if (pathname.startsWith("/admin/coupons")) return ["coupons.manage"];
   if (pathname.startsWith("/admin/promotions")) return ["promotions.manage"];
+  if (pathname.startsWith("/admin/messages")) return ["customers.message"];
   return [];
 }
 

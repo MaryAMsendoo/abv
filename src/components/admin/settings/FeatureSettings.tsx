@@ -22,14 +22,14 @@ export function FeatureSettings({ settings, canManage, onSaved }: Props) {
   const switches = settings.filter((setting) => setting.group === "features");
   const { save, saving } = useSettingsSave();
   const [error, setError] = useState("");
-  const [pending, setPending] = useState<{ key: string; value: boolean | string } | null>(null);
+  const [pending, setPending] = useState<{ key: string; value: boolean | string | number } | null>(null);
   const [password, setPassword] = useState("");
   // Text settings (e.g. the welcome code), as typed.
   const [texts, setTexts] = useState<Record<string, string>>({});
   // The server's reason a text setting was refused, shown under its box.
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  async function apply(key: string, value: boolean | string, confirmPassword?: string) {
+  async function apply(key: string, value: boolean | string | number, confirmPassword?: string) {
     setError("");
     const outcome = await save({ [key]: value }, confirmPassword ? { confirmPassword } : {});
     if (outcome.status === "needs-password") {
@@ -38,7 +38,7 @@ export function FeatureSettings({ settings, canManage, onSaved }: Props) {
     }
     if (outcome.status === "failed") {
       const specific = outcome.fieldErrors[key] ?? outcome.fieldErrors[`changes.${key}`];
-      if (specific && typeof value === "string") {
+      if (specific && typeof value !== "boolean") {
         setFieldErrors((current) => ({ ...current, [key]: specific }));
       } else {
         setError(specific ?? outcome.message);
@@ -92,6 +92,50 @@ export function FeatureSettings({ settings, canManage, onSaved }: Props) {
               label={setting.label}
               onCheckedChange={(next) => void apply(setting.key, next)}
             />
+          ) : setting.input === "number" ? (
+            // A whole number (e.g. offer emails per day).
+            <form
+              className="grid gap-3 rounded-lg border border-border bg-surface-subtle p-4"
+              key={setting.key}
+              onSubmit={(event) => {
+                event.preventDefault();
+                const typed = (texts[setting.key] ?? String(setting.value ?? "")).replace(/,/g, "").trim();
+                if (!/^\d+$/.test(typed)) {
+                  setFieldErrors((current) => ({ ...current, [setting.key]: "Enter a whole number." }));
+                  return;
+                }
+                void apply(setting.key, Number(typed));
+              }}
+            >
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="w-40">
+                  <Input
+                    disabled={!canManage || saving}
+                    error={fieldErrors[setting.key]}
+                    id={`setting-${setting.key}`}
+                    inputMode="numeric"
+                    label={setting.label}
+                    maxLength={6}
+                    onChange={(event) => {
+                      setTexts((current) => ({ ...current, [setting.key]: event.target.value }));
+                      setFieldErrors((current) => {
+                        const next = { ...current };
+                        delete next[setting.key];
+                        return next;
+                      });
+                    }}
+                    value={texts[setting.key] ?? String(setting.value ?? "")}
+                  />
+                </div>
+                <Button
+                  disabled={!canManage || saving || (texts[setting.key] ?? String(setting.value ?? "")) === String(setting.value ?? "")}
+                  type="submit"
+                >
+                  Save
+                </Button>
+              </div>
+              <p className="text-sm leading-6 text-muted">{setting.description}</p>
+            </form>
           ) : (
             <form
               className="grid gap-3 rounded-lg border border-border bg-surface-subtle p-4"
