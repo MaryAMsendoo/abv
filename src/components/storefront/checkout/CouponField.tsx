@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { formatNaira } from "@/lib/currency";
 
 export type AppliedCoupon = { code: string; description: string; discountKobo: number };
@@ -12,15 +12,17 @@ type CouponFieldProps = {
   disabled?: boolean;
 };
 
-/** "Have a coupon code?" box in the order summary. */
+/**
+ * "Have a coupon code?" box in the order summary. Not a <form>: it sits inside
+ * the checkout form, and a form inside a form makes Apply submit the page.
+ */
 export function CouponField({ applied, onApply, onRemove, disabled }: CouponFieldProps) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!code.trim()) return;
+  async function submit() {
+    if (!code.trim() || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -55,7 +57,7 @@ export function CouponField({ applied, onApply, onRemove, disabled }: CouponFiel
   }
 
   return (
-    <form className="mt-5 grid gap-2" onSubmit={submit}>
+    <div className="mt-5 grid gap-2">
       <label className="text-sm font-medium text-foreground" htmlFor="checkout-coupon">
         Coupon code
       </label>
@@ -67,13 +69,21 @@ export function CouponField({ applied, onApply, onRemove, disabled }: CouponFiel
           id="checkout-coupon"
           maxLength={30}
           onChange={(event) => setCode(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter applies the code instead of placing the order.
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void submit();
+            }
+          }}
           placeholder="e.g. VERA10"
           value={code}
         />
         <button
           className="min-h-11 shrink-0 rounded-md border border-border px-4 text-sm font-semibold text-foreground hover:border-brand-copper hover:text-brand-copper disabled:opacity-50"
           disabled={busy || disabled || !code.trim()}
-          type="submit"
+          onClick={() => void submit()}
+          type="button"
         >
           {busy ? "Checking…" : "Apply"}
         </button>
@@ -83,6 +93,6 @@ export function CouponField({ applied, onApply, onRemove, disabled }: CouponFiel
           {error}
         </p>
       )}
-    </form>
+    </div>
   );
 }
