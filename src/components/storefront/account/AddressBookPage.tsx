@@ -2,9 +2,7 @@
 
 import { Modal } from "@/components/admin/ui/Modal";
 import { useEffect, useState, type FormEvent } from "react";
-import { AccountNavigation } from "@/components/storefront/account/AccountNavigation";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
@@ -178,8 +176,8 @@ export function AddressBookPage() {
   }
 
   return (
-    <main className="flex-1 py-8 sm:py-12" id="main-content">
-      <Container>
+    <div>
+      <div>
         <PageHeading
           description="Save the places you want orders delivered to."
           eyebrow="My account"
@@ -190,9 +188,6 @@ export function AddressBookPage() {
             </Button>
           }
         />
-        <div className="mt-6">
-          <AccountNavigation currentPath="/account/addresses" />
-        </div>
 
         {message && (
           <p
@@ -429,7 +424,7 @@ export function AddressBookPage() {
             Back to account overview
           </ButtonLink>
         </div>
-      </Container>
-    </main>
+      </div>
+    </div>
   );
 }

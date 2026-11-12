@@ -1,216 +1,212 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { AccountNavigation } from "@/components/storefront/account/AccountNavigation";
-import { Button, ButtonLink } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
+import { AccountAvatar } from "@/components/storefront/account/AccountShell";
+import { VerifyEmailBanner } from "@/components/storefront/account/VerifyEmailBanner";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
+import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/context/auth-context";
 import {
+  fetchCustomerAddresses,
   fetchCustomerProfile,
   updateCustomerProfile,
+  type BackendAddress,
 } from "@/services/storefrontApi";
 
-type ProfileFields = {
+type Profile = {
   fullName: string;
   email: string;
   phone: string;
+  memberSince: string | null;
+  emailVerified: boolean;
 };
 
-const blankProfile: ProfileFields = {
-  fullName: "",
-  email: "",
-  phone: "",
-};
+function joined(iso: string | null) {
+  return iso ? new Date(iso).toLocaleDateString("en-NG", { month: "long", year: "numeric" }) : null;
+}
 
+/** The customer's profile: who they are, and their personal details to edit. */
 export function AccountProfilePage() {
   const { account, setAccount } = useAuth();
-  const [profile, setProfile] = useState<ProfileFields>(blankProfile);
-  const [isEditing, setIsEditing] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState("");
+  const toast = useToast();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [defaultAddress, setDefaultAddress] = useState<BackendAddress | null>(null);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
     fetchCustomerProfile()
-      .then((res) => {
+      .then(({ account: loaded }) => {
+        if (!active) return;
         setProfile({
-          fullName: res.account.fullName ?? "",
-          email: res.account.email ?? "",
-          phone: res.account.phone ?? "",
+          fullName: loaded.fullName ?? "",
+          email: loaded.email,
+          phone: loaded.phone ?? "",
+          memberSince: loaded.memberSince ?? null,
+          emailVerified: loaded.emailVerified ?? account?.emailVerified ?? false,
         });
+        setFullName(loaded.fullName ?? "");
+        setPhone(loaded.phone ?? "");
       })
-      .catch(() => {
-        if (account) {
-          setProfile({
-            fullName: account.fullName ?? "",
-            email: account.email ?? "",
-            phone: account.phone ?? "",
-          });
-        }
-      })
-      .finally(() => setLoading(false));
-  }, [account]);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError("");
-    setMessage("");
-    const form = new FormData(event.currentTarget);
-    const fullName = String(form.get("fullName") ?? "").trim();
-    const phone = String(form.get("phone") ?? "").trim();
-
-    setSubmitting(true);
-    try {
-      const res = await updateCustomerProfile({ fullName, phone });
-      setProfile({
-        fullName: res.account.fullName,
-        email: res.account.email,
-        phone: res.account.phone ?? "",
+      .catch((loadError: unknown) => {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Your profile didn't load. Refresh to try again.");
       });
-      if (account) {
-        setAccount({
-          ...res.account,
-          roles: account.roles,
-          permissions: account.permissions,
-        });
-      }
-      setIsEditing(false);
-      setMessage("Your profile has been saved.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update profile.");
+    fetchCustomerAddresses()
+      .then((addresses) => {
+        if (active) setDefaultAddress(addresses.find((address) => address.isDefault) ?? addresses[0] ?? null);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+    // Loaded once; the account in context only fills the verified flag.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const changed = profile !== null && (fullName.trim() !== profile.fullName || phone.trim() !== profile.phone);
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!profile) return;
+    setError("");
+    if (fullName.trim().length < 2) {
+      setError("Enter your full name.");
+      return;
+    }
+    if (!/^[+0-9().\-\s]{7,32}$/.test(phone.trim())) {
+      setError("Enter a phone number we can call, e.g. 0803 000 0000.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const { account: saved } = await updateCustomerProfile({ fullName: fullName.trim(), phone: phone.trim() });
+      setProfile({ ...profile, fullName: saved.fullName, phone: saved.phone ?? "" });
+      setFullName(saved.fullName);
+      setPhone(saved.phone ?? "");
+      if (account) setAccount({ ...account, fullName: saved.fullName, phone: saved.phone ?? "" });
+      toast("Profile saved");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Your changes weren't saved. Try again.");
     } finally {
-      setSubmitting(false);
+      setSaving(false);
     }
   }
 
   return (
-    <main className="flex-1 py-8 sm:py-12" id="main-content">
-      <Container>
-        <PageHeading
-          description="Your name, email and phone number."
-          eyebrow="My account"
-          title="Profile"
-          action={
-            !isEditing && !loading ? (
-              <Button onClick={() => setIsEditing(true)} variant="secondary">
-                {profile.fullName ? "Edit profile" : "Add details"}
-              </Button>
-            ) : undefined
-          }
-        />
-        <div className="mt-6">
-          <AccountNavigation currentPath="/account/profile" />
-        </div>
+    <div className="grid gap-6">
+      <PageHeading description="How we know you, and how we reach you about your orders." eyebrow="Settings" title="Profile" />
 
-        {message && (
-          <p
-            aria-live="polite"
-            className="mt-5 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"
-            role="status"
-          >
-            {message}
-          </p>
-        )}
-        {error && (
-          <p
-            aria-live="assertive"
-            className="mt-5 rounded-md border border-danger/20 bg-danger/5 p-3 text-sm text-danger"
-            role="alert"
-          >
-            {error}
-          </p>
-        )}
+      <VerifyEmailBanner />
 
-        {loading ? (
-          <p className="mt-6 text-sm text-muted">Loading your profile…</p>
-        ) : isEditing ? (
-          <form
-            className="mt-6 max-w-2xl rounded-lg border border-border bg-white p-5 sm:p-6"
-            onSubmit={handleSubmit}
+      {!profile ? (
+        <p className={`text-sm ${error ? "text-danger" : "text-muted"}`} role={error ? "alert" : "status"}>
+          {error || "Loading your profile…"}
+        </p>
+      ) : (
+        <>
+          <section
+            aria-label="Your profile"
+            className="flex flex-col gap-5 rounded-lg border border-border bg-white p-5 sm:flex-row sm:items-center sm:p-6"
           >
-            <div className="grid gap-4">
+            <AccountAvatar size="lg" />
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate text-xl font-semibold text-foreground">{profile.fullName || "Your name"}</h2>
+              <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+                <span className="break-all">{profile.email}</span>
+                {profile.emailVerified ? <Badge tone="success">Verified</Badge> : <Badge tone="warning">Not verified</Badge>}
+              </p>
+              {profile.memberSince && (
+                <p className="mt-1 text-sm text-muted">Shopping with us since {joined(profile.memberSince)}</p>
+              )}
+            </div>
+          </section>
+
+          <form className="rounded-lg border border-border bg-white p-5 sm:p-6" noValidate onSubmit={save}>
+            <h2 className="text-lg font-semibold text-foreground">Personal details</h2>
+            <p className="mt-1 text-sm text-muted">Used on your orders and by our delivery team.</p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <Input
                 autoComplete="name"
-                defaultValue={profile.fullName}
                 id="profile-full-name"
                 label="Full name"
-                name="fullName"
+                maxLength={120}
+                onChange={(event) => setFullName(event.target.value)}
                 required
-              />
-              <Input
-                autoComplete="email"
-                defaultValue={profile.email}
-                disabled
-                id="profile-email"
-                label="Email address (primary login)"
-                name="email"
-                type="email"
+                value={fullName}
               />
               <Input
                 autoComplete="tel"
-                defaultValue={profile.phone}
                 id="profile-phone"
+                inputMode="tel"
                 label="Phone number"
-                name="phone"
+                maxLength={32}
+                onChange={(event) => setPhone(event.target.value)}
                 required
                 type="tel"
+                value={phone}
               />
+              <div className="sm:col-span-2">
+                <Input disabled id="profile-email" label="Email address" readOnly type="email" value={profile.email} />
+                <p className="mt-1.5 text-xs text-muted">
+                  You sign in with this address. To change it, <Link className="font-medium text-brand-copper underline" href="/contact">contact us</Link>.
+                </p>
+              </div>
             </div>
+            {error && (
+              <p className="mt-4 text-sm text-danger" role="alert">
+                {error}
+              </p>
+            )}
             <div className="mt-5 flex flex-wrap gap-3">
-              <Button disabled={submitting} type="submit" variant="secondary">
-                {submitting ? "Saving…" : "Update profile"}
+              <Button disabled={saving || !changed} type="submit" variant="secondary">
+                {saving ? "Saving…" : "Save changes"}
               </Button>
-              <Button
-                disabled={submitting}
-                onClick={() => setIsEditing(false)}
-                type="button"
-                variant="outline"
-              >
-                Cancel
-              </Button>
+              {changed && (
+                <Button
+                  disabled={saving}
+                  onClick={() => {
+                    setFullName(profile.fullName);
+                    setPhone(profile.phone);
+                    setError("");
+                  }}
+                  type="button"
+                  variant="outline"
+                >
+                  Undo
+                </Button>
+              )}
             </div>
           </form>
-        ) : (
-          <section
-            aria-label="Profile details"
-            className="mt-6 max-w-2xl rounded-lg border border-border bg-white p-5 sm:p-6"
-          >
-            {profile.fullName || profile.email ? (
-              <dl className="grid gap-5 sm:grid-cols-2">
-                {[
-                  ["Full name", profile.fullName || "Not provided"],
-                  ["Email address", profile.email],
-                  ["Phone number", profile.phone || "Not provided"],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-sm text-muted">{label}</dt>
-                    <dd className="mt-1 break-words text-sm font-medium text-foreground">
-                      {value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+
+          <section className="rounded-lg border border-border bg-white p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-foreground">Default delivery address</h2>
+              <Link className="text-sm font-semibold text-brand-copper hover:underline" href="/account/addresses">
+                {defaultAddress ? "Manage addresses" : "Add an address"}
+              </Link>
+            </div>
+            {defaultAddress ? (
+              <address className="mt-3 text-sm not-italic leading-6 text-foreground">
+                {defaultAddress.recipientName} · {defaultAddress.recipientPhone}
+                <br />
+                {defaultAddress.street}
+                {defaultAddress.apartment ? `, ${defaultAddress.apartment}` : ""}
+                <br />
+                {defaultAddress.city}, {defaultAddress.state}
+              </address>
             ) : (
-              <div className="text-sm leading-6 text-muted">
-                <p>Sign in to your account to view and update your profile details.</p>
-                <div className="mt-4">
-                  <ButtonLink href="/login" variant="secondary">
-                    Sign in
-                  </ButtonLink>
-                </div>
-              </div>
+              <p className="mt-3 text-sm text-muted">Save an address to check out faster.</p>
             )}
           </section>
-        )}
-        <div className="mt-6">
-          <ButtonLink href="/account" variant="outline">
-            Back to account overview
-          </ButtonLink>
-        </div>
-      </Container>
-    </main>
+        </>
+      )}
+    </div>
   );
 }

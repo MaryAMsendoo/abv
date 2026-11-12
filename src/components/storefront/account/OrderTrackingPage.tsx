@@ -10,7 +10,6 @@ import { formatNaira } from "@/lib/currency";
 import type { OrderStatus } from "@/types/order";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { cancelCustomerOrder, fetchCustomerOrder, type CustomerOrder } from "@/services/storefrontApi";
@@ -71,20 +70,20 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
 
   if (isLoading) {
     return (
-      <main className="flex-1 py-8 sm:py-12" id="main-content">
-        <Container>
+      <div>
+        <div>
           <p aria-busy="true" className="text-sm text-muted">
             Loading order details…
           </p>
-        </Container>
-      </main>
+        </div>
+      </div>
     );
   }
 
   if (!liveOrder) {
     return (
-      <main className="flex-1 py-8 sm:py-12" id="main-content">
-        <Container>
+      <div>
+        <div>
           <PageHeading eyebrow="My account" title="Order not found" />
           <div className="mt-8">
             <EmptyState
@@ -100,8 +99,8 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
               title="Order details unavailable"
             />
           </div>
-        </Container>
-      </main>
+        </div>
+      </div>
     );
   }
 
@@ -139,8 +138,8 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
   }
 
   return (
-    <main className="flex-1 py-8 sm:py-12" id="main-content">
-      <Container>
+    <div>
+      <div>
         <PageHeading
           description={`Order #${orderNumber}`}
           eyebrow="My account"
@@ -347,7 +346,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
             My cancellations
           </ButtonLink>
         </div>
-      </Container>
-    </main>
+      </div>
+    </div>
   );
 }

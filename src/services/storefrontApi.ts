@@ -261,6 +261,9 @@ export async function fetchCustomerProfile() {
       fullName: string;
       phone: string | null;
       roles: string[];
+      /** When the account was created. */
+      memberSince?: string | null;
+      emailVerified?: boolean;
     };
   }>("/account");
 }
@@ -276,6 +279,9 @@ export async function updateCustomerProfile(input: {
       fullName: string;
       phone: string | null;
       roles: string[];
+      /** When the account was created. */
+      memberSince?: string | null;
+      emailVerified?: boolean;
     };
   }>("/account", {
     method: "PATCH",
@@ -616,4 +622,27 @@ export async function addStockAlert(variantId: string): Promise<void> {
 
 export async function removeStockAlert(variantId: string): Promise<void> {
   await api(`/account/stock-alerts/${encodeURIComponent(variantId)}`, { method: "DELETE" });
+}
+
+export type StockAlertDetails = {
+  variantId: string;
+  productName: string;
+  productSlug: string;
+  imageUrl: string | null;
+  options: Record<string, string>;
+  createdAt: string;
+};
+
+/** The customer's waiting alerts with what each is for (account page). */
+export async function fetchStockAlertDetails(): Promise<StockAlertDetails[]> {
+  const { data } = await api<{ data: { alerts: StockAlertDetails[] } }>("/account/stock-alerts/details");
+  return data.alerts;
+}
+
+/** Changes the password; this device stays signed in, others are signed out. */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await api("/auth/password/change", {
+    method: "POST",
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
 }

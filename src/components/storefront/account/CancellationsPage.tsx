@@ -1,10 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AccountNavigation } from "@/components/storefront/account/AccountNavigation";
 import { OrderCard } from "@/components/storefront/account/OrderCard";
 import { Button } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { useAuth } from "@/context/auth-context";
@@ -52,16 +50,13 @@ export function CancellationsPage() {
   );
 
   return (
-    <main className="flex-1 py-8 sm:py-12" id="main-content">
-      <Container>
+    <div>
+      <div>
         <PageHeading
           description="Review orders you have cancelled."
           eyebrow="My account"
           title="My cancellations"
         />
-        <div className="mt-6">
-          <AccountNavigation currentPath="/account/cancellations" />
-        </div>
 
         {isLoading ? (
           <p aria-busy="true" className="mt-8 text-sm text-muted">
@@ -88,7 +83,7 @@ export function CancellationsPage() {
             />
           </div>
         )}
-      </Container>
-    </main>
+      </div>
+    </div>
   );
 }

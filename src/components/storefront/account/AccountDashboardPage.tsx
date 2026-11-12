@@ -1,49 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { OrderItemPhotos } from "@/components/shared/OrderItemPhoto";
+import { customerOrderStatusLabel } from "@/lib/status-labels";
 import { useEffect, useState } from "react";
-import { AccountNavigation } from "@/components/storefront/account/AccountNavigation";
 import { VerifyEmailBanner } from "@/components/storefront/account/VerifyEmailBanner";
 import { ButtonLink } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { useAuth } from "@/context/auth-context";
 import { useStorefrontState } from "@/context/StorefrontState";
 import { usePublicSettings } from "@/lib/public-settings";
 import { fetchCustomerOrders, type CustomerOrder } from "@/services/storefrontApi";
 
-const dashboardCards = [
-  {
-    href: "/account/profile",
-    label: "Profile",
-    description: "View and update your verified profile details.",
-  },
-  {
-    href: "/account/orders",
-    label: "Order history",
-    description: "See your orders and where they are."
-  },
-  {
-    href: "/account/addresses",
-    label: "Address book",
-    description: "Manage your saved delivery destinations.",
-  },
-  {
-    href: "/account/cancellations",
-    label: "Cancellations",
-    description: "Review cancelled orders.",
-  },
-  {
-    href: "/account/security",
-    label: "Security",
-    description: "See where you're signed in and sign out other devices.",
-  },
-  {
-    href: "/wishlist",
-    label: "Wishlist",
-    description: "Return to products you saved for later.",
-  },
-];
 
 export function AccountDashboardPage() {
   const { account } = useAuth();
@@ -92,20 +60,17 @@ export function AccountDashboardPage() {
   ).length;
 
   return (
-    <main className="flex-1 py-8 sm:py-12" id="main-content">
-      <Container>
+    <div>
+      <div>
         <PageHeading
           description={
             account
               ? `Signed in as ${account.email}.`
               : "Your orders, saved items and addresses."
           }
-          eyebrow="My account"
+          eyebrow="Overview"
           title={account?.fullName ? `Welcome back, ${account.fullName.split(" ")[0]}` : "My account"}
         />
-        <div className="mt-6">
-          <AccountNavigation currentPath="/account" />
-        </div>
         <VerifyEmailBanner />
 
         {!isHydrated ? (
@@ -138,33 +103,6 @@ export function AccountDashboardPage() {
               ))}
             </section>
 
-            <section aria-labelledby="account-shortcuts" className="mt-8">
-              <h2
-                className="text-lg font-semibold text-foreground"
-                id="account-shortcuts"
-              >
-                Account shortcuts
-              </h2>
-              <ul className="mt-4 grid gap-4 sm:grid-cols-2">
-                {dashboardCards
-                  .filter((card) => wishlistEnabled || card.href !== "/wishlist")
-                  .map((card) => (
-                  <li key={card.href}>
-                    <Link
-                      className="block h-full rounded-lg border border-border bg-white p-5 transition-colors hover:border-brand-copper hover:shadow-xs"
-                      href={card.href}
-                    >
-                      <span className="font-semibold text-foreground">
-                        {card.label}
-                      </span>
-                      <span className="mt-1 block text-sm leading-5 text-muted">
-                        {card.description}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
 
             <section
               aria-labelledby="account-latest-orders"
@@ -200,6 +138,8 @@ export function AccountDashboardPage() {
                       className="flex flex-wrap items-center justify-between gap-3 py-3"
                       key={order.id}
                     >
+                      <div className="flex items-center gap-3">
+                      <OrderItemPhotos items={order.items} max={3} />
                       <div>
                         <p className="text-sm font-medium text-foreground">
                           {order.orderNumber}
@@ -207,9 +147,10 @@ export function AccountDashboardPage() {
                         <p className="text-xs text-muted">
                           {order.items.reduce((count, item) => count + item.quantity, 0)} item{order.items.reduce((count, item) => count + item.quantity, 0) === 1 ? "" : "s"} ·{" "}
                           <span className="font-medium text-brand-copper">
-                            {order.status[0].toUpperCase() + order.status.slice(1)}
+                            {customerOrderStatusLabel(order.status)}
                           </span>
                         </p>
+                      </div>
                       </div>
                       <Link
                         className="text-sm font-medium text-brand-copper hover:underline"
@@ -224,7 +165,7 @@ export function AccountDashboardPage() {
             </section>
           </>
         )}
-      </Container>
-    </main>
+      </div>
+    </div>
   );
 }
