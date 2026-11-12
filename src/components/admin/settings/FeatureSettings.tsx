@@ -26,6 +26,8 @@ export function FeatureSettings({ settings, canManage, onSaved }: Props) {
   const [password, setPassword] = useState("");
   // Text settings (e.g. the welcome code), as typed.
   const [texts, setTexts] = useState<Record<string, string>>({});
+  // The server's reason a text setting was refused, shown under its box.
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   async function apply(key: string, value: boolean | string, confirmPassword?: string) {
     setError("");
@@ -35,9 +37,19 @@ export function FeatureSettings({ settings, canManage, onSaved }: Props) {
       return;
     }
     if (outcome.status === "failed") {
-      setError(outcome.message);
+      const specific = outcome.fieldErrors[key] ?? outcome.fieldErrors[`changes.${key}`];
+      if (specific && typeof value === "string") {
+        setFieldErrors((current) => ({ ...current, [key]: specific }));
+      } else {
+        setError(specific ?? outcome.message);
+      }
       return;
     }
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
     setPending(null);
     setPassword("");
     setTexts((current) => {
@@ -97,7 +109,15 @@ export function FeatureSettings({ settings, canManage, onSaved }: Props) {
                     id={`setting-${setting.key}`}
                     label={setting.label}
                     maxLength={30}
-                    onChange={(event) => setTexts((current) => ({ ...current, [setting.key]: event.target.value }))}
+                    error={fieldErrors[setting.key]}
+                    onChange={(event) => {
+                      setTexts((current) => ({ ...current, [setting.key]: event.target.value }));
+                      setFieldErrors((current) => {
+                        const next = { ...current };
+                        delete next[setting.key];
+                        return next;
+                      });
+                    }}
                     placeholder="e.g. WELCOME10"
                     value={texts[setting.key] ?? String(setting.value ?? "")}
                   />
