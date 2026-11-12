@@ -427,6 +427,8 @@ export type CustomerOrderItem = {
   unitPriceKobo: number;
   quantity: number;
   lineTotalKobo: number;
+  /** The product's photo, or null if it's no longer in the shop. */
+  imageUrl?: string | null;
 };
 
 export type CustomerOrder = {

@@ -25,6 +25,7 @@ import {
 } from "@/services/adminOrdersApi";
 
 import { useNoticeToast } from "@/components/ui/Toast";
+import { OrderItemPhoto } from "@/components/shared/OrderItemPhoto";
 function statusTone(status: AdminOrderStatus): "brand" | "success" | "danger" | "warning" {
   if (status === "delivered") return "success";
   if (status === "rejected" || status === "cancelled") return "danger";
@@ -386,6 +387,8 @@ export function OrderDetailPage() {
               id: "product",
               header: "Product",
               render: (item) => (
+                <div className="flex items-center gap-3">
+                <OrderItemPhoto item={item} />
                 <div>
                   <p className="font-semibold text-foreground">{item.productNameSnapshot}</p>
                   <p className="text-xs text-muted">SKU: {item.skuSnapshot}</p>
@@ -394,6 +397,7 @@ export function OrderDetailPage() {
                       {Object.entries(item.selectedOptionsSnapshot).map(([key, value]) => `${key}: ${value}`).join(", ")}
                     </p>
                   )}
+                </div>
                 </div>
               ),
             },

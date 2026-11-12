@@ -17,6 +17,7 @@ import {
   type AdminOrdersFilter,
 } from "@/services/adminOrdersApi";
 import type { CustomerOrder } from "@/services/storefrontApi";
+import { OrderItemPhotos } from "@/components/shared/OrderItemPhoto";
 
 const PAGE_SIZE = 20;
 
@@ -206,7 +207,12 @@ export function OrdersPage() {
                 header: "Units",
                 hideBelow: "sm",
                 cellClass: "tabular-nums",
-                render: (order) => (order.items ?? []).reduce((sum, item) => sum + item.quantity, 0),
+                render: (order) => (
+                  <span className="flex items-center gap-2">
+                    <OrderItemPhotos items={order.items ?? []} max={3} />
+                    {(order.items ?? []).reduce((sum, item) => sum + item.quantity, 0)}
+                  </span>
+                ),
               },
               {
                 id: "method",

@@ -14,6 +14,7 @@ import { Container } from "@/components/ui/Container";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { cancelCustomerOrder, fetchCustomerOrder, type CustomerOrder } from "@/services/storefrontApi";
+import { OrderItemPhoto } from "@/components/shared/OrderItemPhoto";
 
 type OrderTrackingPageProps = {
   orderId: string;
@@ -291,6 +292,8 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
           <div className="mt-4 divide-y divide-border border-y border-border">
             {(liveOrder.items ?? []).map((item) => (
               <div className="flex flex-wrap items-center justify-between gap-4 py-3.5" key={item.id}>
+                <div className="flex items-center gap-3">
+                <OrderItemPhoto item={item} />
                 <div>
                   <p className="text-sm font-medium text-foreground">{item.productNameSnapshot}</p>
                   <p className="text-xs text-muted">
@@ -303,6 +306,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
                         .join(" · ")}
                     </p>
                   )}
+                </div>
                 </div>
                 <p className="text-sm font-semibold text-foreground">
                   {formatNaira(item.lineTotalKobo / 100)}

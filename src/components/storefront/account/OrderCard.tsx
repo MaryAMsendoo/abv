@@ -6,6 +6,7 @@ import { formatNaira } from "@/lib/currency";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { cancelCustomerOrder, type CustomerOrder } from "@/services/storefrontApi";
+import { OrderItemPhotos } from "@/components/shared/OrderItemPhoto";
 
 type OrderCardProps = {
   order: CustomerOrder;
@@ -74,14 +75,19 @@ export function OrderCard({ order, onOrderUpdated }: OrderCardProps) {
       </div>
 
       <div className="py-4">
-        <p className="text-sm font-medium text-foreground">
-          {order.items[0]?.productNameSnapshot ?? "Order items"}
-        </p>
-        {order.items.length > 1 && (
-          <p className="mt-0.5 text-xs text-muted">
-            and {order.items.length - 1} more product{order.items.length === 2 ? "" : "s"}
-          </p>
-        )}
+        <div className="flex items-center gap-3">
+          <OrderItemPhotos items={order.items} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-foreground">
+              {order.items[0]?.productNameSnapshot ?? "Order items"}
+            </p>
+            {order.items.length > 1 && (
+              <p className="mt-0.5 text-xs text-muted">
+                and {order.items.length - 1} more product{order.items.length === 2 ? "" : "s"}
+              </p>
+            )}
+          </div>
+        </div>
         <p className="mt-1 text-xs text-muted">
           {itemCount} {itemCount === 1 ? "item" : "items"} · Total:{" "}
           <span className="font-semibold text-foreground">
@@ -94,7 +100,7 @@ export function OrderCard({ order, onOrderUpdated }: OrderCardProps) {
             ? "Paystack"
             : order.paymentMethod === "cash_on_delivery"
               ? "Cash on delivery"
-              : "Legacy bank transfer"}
+              : "Bank transfer"}
         </p>
       </div>
 
