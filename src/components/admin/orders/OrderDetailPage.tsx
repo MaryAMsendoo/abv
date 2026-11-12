@@ -39,6 +39,7 @@ export function OrderDetailPage() {
   const canDecide = account?.permissions.includes("orders.decide") ?? false;
   const canFulfill = account?.permissions.includes("orders.fulfill") ?? false;
   const canCollectCod = account?.permissions.includes("orders.cod.collect") ?? false;
+  const canVerifyTransfers = account?.permissions.includes("payments.verify") ?? false;
   const [detail, setDetail] = useState<AdminOrderDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -167,6 +168,11 @@ export function OrderDetailPage() {
   const awaitingPayment = order.paymentMethod !== "cash_on_delivery" && order.paymentStatus !== "paid";
   const isAccepted = order.status === "accepted";
   const isOnTransit = order.status === "on_transit";
+  // Bank-transfer orders: a way to the transfer's own page with its receipt.
+  const transferLink =
+    paymentDetails.bankTransferId && canVerifyTransfers
+      ? `/admin/payments/bank-transfers/${paymentDetails.bankTransferId}`
+      : null;
   const codCollectionAvailable =
     order.paymentMethod === "cash_on_delivery" &&
     order.paymentStatus !== "paid" &&
@@ -193,7 +199,7 @@ export function OrderDetailPage() {
       )}
 
       {(isPending && canDecide) || (isAccepted && (canFulfill || canDecide)) ||
-      (isOnTransit && (canFulfill || canDecide)) || codCollectionAvailable ? (
+      (isOnTransit && (canFulfill || canDecide)) || codCollectionAvailable || transferLink ? (
         <Card>
           <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">
             Order actions
@@ -261,6 +267,11 @@ export function OrderDetailPage() {
               <Button disabled={saving} onClick={() => void collectCod()} variant="secondary">
                 Record COD collection
               </Button>
+            )}
+            {transferLink && (
+              <ButtonLink href={transferLink} variant="outline">
+                Check bank transfer receipt
+              </ButtonLink>
             )}
             {saving && <span className="self-center text-sm text-muted">Saving...</span>}
           </div>
