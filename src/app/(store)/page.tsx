@@ -36,7 +36,7 @@ export default async function StorefrontHomePage() {
     fetchLivePromotions(),
   ]);
   const promotions =
-    promotionsResult.status === "fulfilled" ? promotionsResult.value : { wide: null, tiles: [] };
+    promotionsResult.status === "fulfilled" ? promotionsResult.value : { hero: [], wide: null, tiles: [] };
 
   const unavailable = latestResult.status === "rejected";
   const latest: Product[] = latestResult.status === "fulfilled" ? latestResult.value.products.map(toProductCard) : [];
@@ -53,7 +53,7 @@ export default async function StorefrontHomePage() {
   return (
     <main className="flex-1" id="main-content">
       <Container wide>
-        <HeroSection categories={categories} />
+        <HeroSection categories={categories} slides={promotions.hero} />
         {!hasProducts && (
           <section aria-label="Products" className="py-8 sm:py-10">
             <EmptyState

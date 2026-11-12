@@ -26,6 +26,7 @@ import {
 
 import { useNoticeToast } from "@/components/ui/Toast";
 const PLACEMENT_LABEL: Record<Placement, string> = {
+  hero: "Hero (top of homepage)",
   wide: "Full-width banner",
   tile: "Promotion tile",
 };
@@ -130,6 +131,7 @@ function PromotionEditor({ existing, categories, products, coupons, busy, error,
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_16rem]">
           <div className="grid gap-4 sm:grid-cols-2">
             <Select id="promotion-placement" label="Where on the homepage" onChange={(event) => setPlacement(event.target.value as Placement)} value={placement}>
+              <option value="hero">{PLACEMENT_LABEL.hero}</option>
               <option value="tile">{PLACEMENT_LABEL.tile}</option>
               <option value="wide">{PLACEMENT_LABEL.wide}</option>
             </Select>
@@ -208,6 +210,12 @@ function PromotionEditor({ existing, categories, products, coupons, busy, error,
           <Input id="promotion-ends" label="Ends (empty: no end)" onChange={(event) => setEndsAt(event.target.value)} type="datetime-local" value={endsAt} />
           <div className="grid gap-1">
             <Input id="promotion-order" label="Order (lower shows first)" onChange={(event) => setSortOrder(event.target.value)} type="number" value={sortOrder} />
+            {placement === "hero" && (
+              <p className="text-xs leading-5 text-muted">
+                Hero slides take turns at the top of the homepage (up to 6, by order). Photos of a single product on a
+                plain or see-through background look best. With no hero switched on, the default hero shows.
+              </p>
+            )}
             {placement === "tile" && (
               <p className="text-xs leading-5 text-muted">
                 On computers the first 4 tiles show as a grid: the 1st large on the left, the 2nd wide at the top right, the

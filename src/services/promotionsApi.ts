@@ -1,6 +1,6 @@
 import { api } from "@/lib/api";
 
-export type Placement = "wide" | "tile";
+export type Placement = "wide" | "tile" | "hero";
 
 export type PublicPromotion = {
   id: string;
@@ -39,10 +39,12 @@ export type PromotionInput = {
   sortOrder: number;
 };
 
+export type LivePromotions = { hero: PublicPromotion[]; wide: PublicPromotion | null; tiles: PublicPromotion[] };
+
 /** What the homepage shows now. Empty when nothing is live. */
-export async function fetchLivePromotions(): Promise<{ wide: PublicPromotion | null; tiles: PublicPromotion[] }> {
-  const { data } = await api<{ data: { wide: PublicPromotion | null; tiles: PublicPromotion[] } }>("/promotions");
-  return data;
+export async function fetchLivePromotions(): Promise<LivePromotions> {
+  const { data } = await api<{ data: Partial<LivePromotions> }>("/promotions");
+  return { hero: data.hero ?? [], wide: data.wide ?? null, tiles: data.tiles ?? [] };
 }
 
 export async function fetchPromotions(): Promise<StaffPromotion[]> {
