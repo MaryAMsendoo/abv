@@ -40,10 +40,25 @@ export const SIZE_PRESETS: Array<{ label: string; sizes: string[] }> = [
   { label: "Clothing (XS–XXL)", sizes: ["XS", "S", "M", "L", "XL", "XXL"] },
 ];
 
+/** "38-42" or "38 to 42" -> 38, 39, 40, 41, 42 ("5-7.5" goes in half sizes); other text stays as typed. */
+export function expandSizeRange(token: string): string[] {
+  const match = /^(\d+(?:\.5)?)\s*(?:-|–|to)\s*(\d+(?:\.5)?)$/i.exec(token.trim());
+  if (!match) return [token.trim()];
+  const start = Number(match[1]);
+  const end = Number(match[2]);
+  const step = Number.isInteger(start) && Number.isInteger(end) ? 1 : 0.5;
+  if (!(end > start) || (end - start) / step > 40) return [token.trim()];
+  const sizes: string[] = [];
+  for (let size = start; size <= end + 1e-9; size += step) sizes.push(String(size));
+  return sizes;
+}
+
+/** Sizes separated by commas; ranges like 38-42 are filled in. */
 export function parseSizes(text: string): string[] {
   const seen = new Set<string>();
   return text
     .split(",")
+    .flatMap((part) => expandSizeRange(part))
     .map((size) => size.trim())
     .filter((size) => size && !seen.has(norm(size)) && seen.add(norm(size)));
 }

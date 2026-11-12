@@ -10,6 +10,7 @@ import { usePublicSettings, whatsappHref } from "@/lib/public-settings";
 import { WhatsAppMark } from "@/components/storefront/layout/WhatsAppButton";
 import { Modal } from "@/components/admin/ui/Modal";
 import { BackInStockAlert } from "@/components/storefront/product/BackInStockAlert";
+import { TypeYourSize } from "@/components/storefront/product/TypeYourSize";
 
 // The shop's public address, for links shared outside the site.
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://attractionsbyvera.com";
@@ -476,7 +477,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                           aria-disabled={!pickable}
                           aria-label={`${group.name}: ${value}${priceText ? `, ${priceText}` : ""}${optionOutOfStock ? " (sold out)" : ""}`}
                           aria-pressed={selected}
-                          className={`grid w-[4.5rem] gap-1 text-center text-xs ${pickable ? "" : "cursor-not-allowed"}`}
+                          className={`grid min-w-[4.5rem] justify-items-center gap-1 text-center text-xs ${pickable ? "" : "cursor-not-allowed"}`}
                           key={value}
                           onClick={() => {
                             if (pickable) updateOption(group.name, value);
@@ -508,7 +509,7 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                             {value}
                           </span>
                           {priceText && (
-                            <span className={`-mt-1 truncate tabular-nums ${selected ? "font-semibold text-brand-copper" : "text-muted"}`}>
+                            <span className={`-mt-1 whitespace-nowrap tabular-nums ${selected ? "font-semibold text-brand-copper" : "text-muted"}`}>
                               {priceText}
                             </span>
                           )}
@@ -545,6 +546,13 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                     );
                   })}
                 </div>
+                {/size/i.test(group.name) && group.values.length > 3 && (
+                  <TypeYourSize
+                    groupName={group.name}
+                    onPick={(value) => updateOption(group.name, value)}
+                    values={group.values}
+                  />
+                )}
               </fieldset>
               );
             })}
@@ -647,10 +655,15 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                 {missingCombination ? "Choose an option" : outOfStock ? "Sold out" : isAddingToCart ? "Adding…" : "Add to cart"}
               </Button>
               {wishlistEnabled && (
-              <Button
+              <button
                 aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
                 aria-pressed={isWishlisted}
-                className="size-11 min-h-11 px-0"
+                className={`inline-flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                  isWishlisted
+                    ? "border-brand-copper bg-brand-copper/10 text-brand-copper"
+                    : "border-foreground text-foreground hover:bg-surface"
+                }`}
+                type="button"
                 onClick={() => {
                   toggleWishlist(productId);
                   setNotice(
@@ -659,13 +672,12 @@ export function ProductDetails({ product, detail }: ProductDetailsProps) {
                       : "Added to your wishlist.",
                   );
                 }}
-                variant="outline"
               >
                 <Icon
                   className={`size-5 ${isWishlisted ? "fill-brand-copper text-brand-copper" : ""}`}
                   name="heart"
                 />
-              </Button>
+              </button>
               )}
             </div>
             <Button

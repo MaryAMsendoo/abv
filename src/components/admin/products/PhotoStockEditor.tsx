@@ -10,6 +10,7 @@ import {
   buildStockGrid,
   colourLeads,
   emptyPhotoDetails,
+  expandSizeRange,
   parseSizes,
   SIZE_PRESETS,
   totalUnits,
@@ -77,9 +78,28 @@ export function PhotoStockEditor({
           disabled={disabled}
           id="product-sizes"
           onChange={(event) => applySizes(event.target.value)}
-          placeholder="e.g. 38, 39, 40 or S, M, L. Leave empty if it has no sizes."
+          placeholder="e.g. 38-42, or 38, 39, 40, or S, M, L. Leave empty if it has no sizes."
           value={sizeText}
         />
+        {sizes.some((size) => expandSizeRange(size).length > 1) && (
+          <p className="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="status">
+            &ldquo;{sizes.find((size) => expandSizeRange(size).length > 1)}&rdquo; is saved as one size, so shoppers can&apos;t pick
+            their own. Split it, then enter units for each size.
+            <button
+              className="rounded-full border border-amber-400 bg-white px-3 py-1 font-semibold hover:bg-amber-100"
+              disabled={disabled}
+              onClick={() => applySizes(sizes.join(", "))}
+              type="button"
+            >
+              Split into separate sizes
+            </button>
+          </p>
+        )}
+        {sizes.length > 0 && (
+          <p className="text-xs text-muted">
+            {sizes.length} {sizes.length === 1 ? "size" : "sizes"}: <span className="font-medium text-foreground">{sizes.join(", ")}</span>
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-muted">Quick fill:</span>
           {SIZE_PRESETS.map((preset) => (
