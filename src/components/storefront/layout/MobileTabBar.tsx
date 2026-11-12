@@ -9,7 +9,7 @@ import { useAuth } from "@/context/auth-context";
 type Tab = { href: string; label: string; icon: IconName; active: (path: string) => boolean };
 
 /**
- * The bar of four tabs along the bottom of phone screens, like shopping
+ * The bar of five tabs along the bottom of phone screens, like shopping
  * apps. Everything else stays in the header's menu. Hidden from 768px up,
  * where the header shows these links itself.
  */
@@ -20,6 +20,12 @@ export function MobileTabBar() {
 
   const tabs: Tab[] = [
     { href: "/", label: "Home", icon: "home", active: (path) => path === "/" },
+    {
+      href: "/shop",
+      label: "Shop",
+      icon: "bag",
+      active: (path) => path === "/shop" || path.startsWith("/products/"),
+    },
     {
       href: "/categories",
       label: "Categories",
@@ -45,7 +51,7 @@ export function MobileTabBar() {
         aria-label="Quick links"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur md:hidden"
       >
-        <ul className="grid h-16 grid-cols-4">
+        <ul className="grid h-16 grid-cols-5">
           {tabs.map((tab) => {
             const active = tab.active(pathname);
             const count = tab.href === "/cart" && isHydrated ? cartCount : 0;

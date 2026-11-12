@@ -23,7 +23,8 @@ export type IconName =
   | "bell"
   | "lock"
   | "log-out"
-  | "receipt";
+  | "receipt"
+  | "bag";
 
 type IconProps = {
   name: IconName;
@@ -91,6 +92,8 @@ export function Icon({ name, className = "size-5" }: IconProps) {
       return <svg {...sharedProps}><rect height="10" rx="2" width="15" x="4.5" y="10.5" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg>;
     case "log-out":
       return <svg {...sharedProps}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3" /><path d="M10 16l-4-4 4-4M6 12h10" /></svg>;
+    case "bag":
+      return <svg {...sharedProps}><path d="M5 8h14l-1.2 12H6.2Z" /><path d="M9 8V6.5a3 3 0 0 1 6 0V8" /></svg>;
     case "receipt":
       return <svg {...sharedProps}><path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z" /><path d="M9 8h6M9 12h6" /></svg>;
   }

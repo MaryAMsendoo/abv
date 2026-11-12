@@ -20,7 +20,7 @@ const baseNavigation = [
 
 // On phones these sit in the bottom bar (MobileTabBar), so the menu and the
 // top icons leave them out there.
-const IN_TAB_BAR = new Set(["/", "/categories", "/cart"]);
+const IN_TAB_BAR = new Set(["/", "/shop", "/categories", "/cart"]);
 
 const quickLinks = [
   { href: "/wishlist", label: "Wishlist", icon: "heart" as const },
