@@ -396,34 +396,27 @@ export function StorefrontHeader() {
             {/* Mobile auth section */}
             {account ? (
               <div className="border-t border-border pt-4">
-                <div className="mb-2 flex items-center gap-3">
+                {/* Who's signed in; the account pages have their own menu. */}
+                <Link
+                  aria-label={`My account: ${account.fullName || firstName}`}
+                  className="mb-2 flex items-center gap-3 rounded-md py-1 hover:text-brand-copper"
+                  href="/account"
+                  onClick={closeMenu}
+                  prefetch={false}
+                >
                   <span
                     aria-hidden="true"
                     className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-copper text-xs font-bold text-white"
                   >
                     {initials}
                   </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-foreground">
                       {account.fullName || firstName}
-                    </p>
-                    <p className="truncate text-xs text-muted">{account.email}</p>
-                  </div>
-                </div>
-                <ul className="mt-1 grid">
-                  {accountMenuLinks.map((link) => (
-                    <li key={link.href}>
-                      <Link
-                        className="flex items-center py-2 text-sm text-foreground hover:text-brand-copper"
-                        href={link.href}
-                        onClick={closeMenu}
-                        prefetch={false}
-                      >
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                    </span>
+                    <span className="block truncate text-xs text-muted">{account.email}</span>
+                  </span>
+                </Link>
                 <button
                   className="mt-2 w-full rounded-md border border-border py-2.5 text-sm font-semibold text-danger"
                   onClick={() => {
