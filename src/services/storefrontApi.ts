@@ -476,14 +476,37 @@ export async function fetchDeliveryZones(): Promise<DeliveryZone[]> {
   return data;
 }
 
+/**
+ * Places the order. Paying by bank transfer, the receipt goes with it (a
+ * form: the order as JSON plus the image), so no order exists without one.
+ */
 export async function createCheckoutOrder(
   input: CheckoutOrderInput,
+  receipt?: { file: File; note?: string },
 ): Promise<CustomerOrder> {
-  const { data } = await api<{ data: CustomerOrder }>("/checkout/orders", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
+  let body: string | FormData = JSON.stringify(input);
+  if (receipt) {
+    body = new FormData();
+    body.append(
+      "order",
+      JSON.stringify({ ...input, ...(receipt.note?.trim() ? { receiptNote: receipt.note.trim() } : {}) }),
+    );
+    body.append("receipt", receipt.file);
+  }
+  const { data } = await api<{ data: CustomerOrder }>("/checkout/orders", { method: "POST", body });
   return data;
+}
+
+/** ABV's account for bank transfer, shown at checkout; null while bank transfer is off. */
+export async function fetchCheckoutBankDetails(): Promise<{
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+} | null> {
+  const { data } = await api<{
+    data: { bank: { bankName: string; accountName: string; accountNumber: string } | null };
+  }>("/checkout/bank-details");
+  return data.bank;
 }
 
 export async function initializePaystackPayment(

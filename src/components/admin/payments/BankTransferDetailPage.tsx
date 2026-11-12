@@ -125,8 +125,8 @@ export function BankTransferDetailPage({ transferId }: { transferId: string }) {
         </div>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-muted">Expected description</dt>
-            <dd className="font-medium text-foreground">{transfer.orderNumber}</dd>
+            <dt className="text-muted">Sent by</dt>
+            <dd className="font-medium text-foreground">{transfer.customerName} (or the name on the receipt)</dd>
           </div>
           <div>
             <dt className="text-muted">Receipt submitted</dt>

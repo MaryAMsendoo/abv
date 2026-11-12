@@ -162,7 +162,7 @@ export function OrderTrackingPage({ orderId }: OrderTrackingPageProps) {
               {paymentStatus === "paid" ? (
                 <Badge tone="success">Payment: Paid</Badge>
               ) : paymentStatus === "pending_verification" ? (
-                <Badge tone="warning">Payment: Pending Verification</Badge>
+                <Badge tone="warning">Payment: Paid, being confirmed</Badge>
               ) : (
                 <Badge tone="danger">Payment: Unpaid</Badge>
               )}

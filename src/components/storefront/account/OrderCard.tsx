@@ -55,7 +55,7 @@ export function OrderCard({ order, onOrderUpdated }: OrderCardProps) {
           {order.paymentStatus === "paid" ? (
             <Badge tone="success">Paid</Badge>
           ) : order.paymentStatus === "pending_verification" ? (
-            <Badge tone="warning">Pending Verification</Badge>
+            <Badge tone="warning">Paid, being confirmed</Badge>
           ) : (
             <Badge tone="danger">{order.paymentStatus.replaceAll("_", " ")}</Badge>
           )}

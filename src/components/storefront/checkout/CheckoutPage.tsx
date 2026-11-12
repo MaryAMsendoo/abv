@@ -14,6 +14,7 @@ import { useStorefrontState } from "@/context/StorefrontState";
 import { formatNaira } from "@/lib/currency";
 import { previewCoupon } from "@/services/couponsApi";
 import { CouponField, type AppliedCoupon } from "@/components/storefront/checkout/CouponField";
+import { CheckoutBankTransfer } from "@/components/storefront/checkout/CheckoutBankTransfer";
 import { ApiError } from "@/lib/api";
 import { usePublicSettings } from "@/lib/public-settings";
 import {
@@ -94,6 +95,9 @@ export function CheckoutPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const idempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
+  // Bank transfer: the receipt is sent with the order.
+  const [receipt, setReceipt] = useState<File | null>(null);
+  const [receiptNote, setReceiptNote] = useState("");
   const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
   const [couponNotice, setCouponNotice] = useState("");
   // Lines that can no longer be ordered are left out (the server does the
@@ -252,6 +256,11 @@ export function CheckoutPage() {
       return;
     }
 
+    if (paymentMethod === "bank_transfer" && !receipt) {
+      setErrorMessage("Upload the receipt of your transfer to place the order.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -275,13 +284,13 @@ export function CheckoutPage() {
         };
       }
       const idempotencyKey = idempotencyRef.current.key;
-      const order = await createCheckoutOrder({
-        ...request,
-        idempotencyKey,
-      });
+      const order = await createCheckoutOrder(
+        { ...request, idempotencyKey },
+        paymentMethod === "bank_transfer" && receipt ? { file: receipt, note: receiptNote } : undefined,
+      );
 
       if (paymentMethod === "bank_transfer") {
-        // The order page shows the bank details and takes the receipt.
+        // Placed with its receipt: the order page shows it's being confirmed.
         clearCart();
         router.push(`/order-confirmation/${order.id}`);
         return;
@@ -576,11 +585,23 @@ export function CheckoutPage() {
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-muted leading-relaxed">
-                        Transfer to ABV&apos;s account and upload the receipt within {settings.bank_transfer_hours} hours.
-                        We prepare your order once the money has arrived.
+                        Transfer to ABV&apos;s account, then upload the receipt here. Your order is placed with it,
+                        and we prepare it once the money is confirmed.
                       </p>
                     </div>
                   </label>
+                )}
+
+                {settings.bank_transfer_enabled && paymentMethod === "bank_transfer" && (
+                  <CheckoutBankTransfer
+                    amountKobo={totalKobo}
+                    amountReady={Boolean(selectedState) && !isQuoting && quotedAddress === `${selectedState}\n${city.trim()}`}
+                    disabled={isSubmitting}
+                    note={receiptNote}
+                    onNote={setReceiptNote}
+                    onReceipt={setReceipt}
+                    receipt={receipt}
+                  />
                 )}
 
               </div>
@@ -735,6 +756,7 @@ export function CheckoutPage() {
                 isLoadingCart ||
                 orderLines.length === 0 ||
                 stockProblems.length > 0 ||
+                (paymentMethod === "bank_transfer" && !receipt) ||
                 isQuoting ||
                 !selectedState ||
                 quotedAddress !== `${selectedState}\n${city.trim()}` ||
@@ -745,13 +767,15 @@ export function CheckoutPage() {
               {isSubmitting
                 ? "Processing order..."
                 : paymentMethod === "bank_transfer"
-                  ? `Place order and pay ${formatNaira(total)} by transfer`
+                  ? receipt
+                    ? "Place order with receipt"
+                    : "Upload your receipt to place the order"
                   : `Pay ${formatNaira(total)} with Paystack`}
             </Button>
 
             <p className="mt-3 text-center text-xs leading-5 text-muted">
               {paymentMethod === "bank_transfer"
-                ? "Next you'll see ABV's bank details and can upload your receipt."
+                ? "We check the receipt against our account, then accept your order."
                 : "You will be taken to Paystack to pay securely."}
             </p>
           </aside>

@@ -41,6 +41,8 @@ export type AdminOrderDetail = {
   order: CustomerOrder;
   statusHistory: AdminOrderStatusHistoryEntry[];
   paymentDetails: {
+    /** The bank transfer to check, for orders paid that way. */
+    bankTransferId?: string | null;
     verifiedAt: string | null;
     verifiedBy: string | null;
     codCollection: {

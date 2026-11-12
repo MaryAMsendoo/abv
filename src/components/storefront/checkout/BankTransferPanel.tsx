@@ -19,8 +19,8 @@ function formatDeadline(iso: string) {
 
 const STATUS: Record<CustomerBankTransfer["status"], { label: string; tone: "warning" | "success" | "danger" | "neutral" }> = {
   awaiting_receipt: { label: "Waiting for your transfer", tone: "warning" },
-  submitted: { label: "Receipt received, being checked", tone: "warning" },
-  awaiting_second_approval: { label: "Being checked", tone: "warning" },
+  submitted: { label: "Paid, being confirmed", tone: "warning" },
+  awaiting_second_approval: { label: "Paid, being confirmed", tone: "warning" },
   approved: { label: "Payment confirmed", tone: "success" },
   rejected: { label: "Payment not confirmed", tone: "danger" },
   expired: { label: "Time to pay ended", tone: "neutral" },
@@ -100,7 +100,8 @@ export function BankTransferPanel({ orderId, onChanged }: { orderId: string; onC
   }
 
   const status = STATUS[transfer.status];
-  const showInstructions = transfer.status === "awaiting_receipt" || transfer.status === "submitted";
+  // Bank details only while a receipt is still to come (orders placed before receipts went with the order).
+  const showInstructions = transfer.status === "awaiting_receipt";
 
   return (
     <section
@@ -151,8 +152,8 @@ export function BankTransferPanel({ orderId, onChanged }: { orderId: string; onC
 
       {transfer.status === "submitted" && (
         <p className="mt-4 text-sm leading-6 text-muted">
-          Thanks! We&apos;re checking that the money has arrived, usually within a few working hours. We&apos;ll
-          email you once it&apos;s confirmed.
+          Thanks, your receipt is with us. We&apos;re checking that the money has arrived on our account, usually
+          within a few working hours, and we&apos;ll email you once your order is accepted.
         </p>
       )}
       {transfer.status === "awaiting_second_approval" && (

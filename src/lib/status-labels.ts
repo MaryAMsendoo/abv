@@ -22,7 +22,8 @@ const CUSTOMER_ORDER_STATUS: Record<string, string> = {
 
 const PAYMENT_STATUS: Record<string, string> = {
   unpaid: "Not paid",
-  pending_verification: "Checking payment",
+  // A bank transfer receipt is in; staff confirm the money arrived.
+  pending_verification: "Paid, being confirmed",
   paid: "Paid",
   failed: "Payment failed",
   partially_refunded: "Partly refunded",

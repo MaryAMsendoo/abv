@@ -14,6 +14,7 @@ import { PageHeading } from "@/components/ui/PageHeading";
 import { formatDateTime } from "@/data/admin/format";
 import { useAuth } from "@/context/auth-context";
 import { OrderRefunds } from "@/components/admin/orders/OrderRefunds";
+import { OrderBankTransferCard } from "@/components/admin/orders/OrderBankTransferCard";
 import { formatNaira } from "@/lib/currency";
 import {
   collectAdminCodPayment,
@@ -94,6 +95,24 @@ export function OrderDetailPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  // The bank transfer was confirmed on this page: accept the order with it.
+  async function afterTransferPaid() {
+    if (!detail) return;
+    if (canDecide && detail.order.status === "pending") {
+      await updateAdminOrderStatus(detail.order.id, "accepted", note.trim() || "Bank transfer confirmed");
+      await reloadDetail();
+      setNotice("Payment confirmed and the order accepted. The customer has been emailed.");
+    } else {
+      await reloadDetail();
+      setNotice("Payment confirmed. Someone who can accept orders can now accept it.");
+    }
+  }
+
+  async function afterTransferRejected() {
+    await reloadDetail();
+    setNotice("Payment rejected. The order was cancelled, its stock released and the customer emailed.");
   }
 
   async function collectCod() {
@@ -189,8 +208,9 @@ export function OrderDetailPage() {
           />
           {isPending && canDecide && awaitingPayment && (
             <p className="mt-4 rounded-md border border-warning/30 bg-warning/5 px-3 py-2 text-sm text-foreground">
-              Waiting for payment. This order can be accepted once the customer&apos;s payment is confirmed;
-              if it isn&apos;t paid in time it is cancelled automatically and its stock released.
+              {paymentDetails.bankTransferId
+                ? "Check the bank transfer receipt below. Confirming the money there accepts the order."
+                : "Waiting for payment. This order can be accepted once the customer's payment is confirmed; if it isn't paid in time it is cancelled automatically and its stock released."}
             </p>
           )}
           <div className="mt-4 flex flex-wrap gap-3">
@@ -247,6 +267,14 @@ export function OrderDetailPage() {
         </Card>
       ) : null}
 
+      {paymentDetails.bankTransferId && (
+        <OrderBankTransferCard
+          onPaid={afterTransferPaid}
+          onRejected={afterTransferRejected}
+          transferId={paymentDetails.bankTransferId}
+        />
+      )}
+
       <div className="grid gap-6 lg:grid-cols-3">
         <Card>
           <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-muted">Summary</h2>
@@ -295,7 +323,7 @@ export function OrderDetailPage() {
             <div className="flex items-center justify-between gap-4">
               <dt className="text-muted">Method</dt>
               <dd className="font-semibold text-foreground">
-                {order.paymentMethod === "paystack" ? "Paystack" : order.paymentMethod === "cash_on_delivery" ? "Cash on delivery" : "Bank transfer (legacy)"}
+                {order.paymentMethod === "paystack" ? "Paystack" : order.paymentMethod === "cash_on_delivery" ? "Cash on delivery" : "Bank transfer"}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4">
