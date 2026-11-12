@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/shared/Icon";
 import { Container } from "@/components/ui/Container";
 import { useStorefrontState } from "@/context/StorefrontState";
+import { OPEN_ACCOUNT_MENU } from "@/components/storefront/account/AccountShell";
 import { useAuth } from "@/context/auth-context";
 
 const baseNavigation = [
@@ -50,6 +51,7 @@ function getInitials(fullName: string): string {
 export function StorefrontHeader() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const inAccount = pathname === "/account" || pathname.startsWith("/account/");
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { cartCount, isHydrated, wishlistIds } = useStorefrontState();
@@ -319,11 +321,15 @@ export function StorefrontHeader() {
             </Link>
           ))}
           <button
-            aria-controls="storefront-mobile-navigation"
-            aria-expanded={menuOpen}
-            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-controls={inAccount ? "account-menu-panel" : "storefront-mobile-navigation"}
+            aria-expanded={inAccount ? undefined : menuOpen}
+            aria-label={inAccount ? "Open the account menu" : menuOpen ? "Close navigation menu" : "Open navigation menu"}
             className="inline-flex size-10 items-center justify-center rounded-md text-foreground hover:bg-surface sm:size-11"
-            onClick={() => setMenuOpen((open) => !open)}
+            onClick={() => {
+              // On account pages this opens the account's own menu (AccountShell).
+              if (inAccount) window.dispatchEvent(new Event(OPEN_ACCOUNT_MENU));
+              else setMenuOpen((open) => !open);
+            }}
             type="button"
           >
             <Icon name={menuOpen ? "close" : "menu"} />

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "@/components/shared/Icon";
 import { Container } from "@/components/ui/Container";
 import { useAuth } from "@/context/auth-context";
-import { usePublicSettings } from "@/lib/public-settings";
+import { usePublicSettings, whatsappHref } from "@/lib/public-settings";
+import { WhatsAppMark } from "@/components/storefront/layout/WhatsAppButton";
 
 type NavItem = { href: string; label: string; icon: IconName; match?: (path: string) => boolean };
 
@@ -21,6 +22,16 @@ const SHOPPING: NavItem[] = [
   { href: "/account/cancellations", label: "Cancellations", icon: "receipt" },
   { href: "/wishlist", label: "Wishlist", icon: "heart" },
   { href: "/account/alerts", label: "Back-in-stock alerts", icon: "bell" },
+];
+
+/** Fired by the header's menu button on account pages (phones and tablets). */
+export const OPEN_ACCOUNT_MENU = "abv:open-account-menu";
+
+/** Things not in the account menu, behind the ⋮ button. */
+const QUICK_ACTIONS: Array<{ href: string; label: string; icon: IconName }> = [
+  { href: "/shop", label: "Search the shop", icon: "search" },
+  { href: "/contact", label: "Contact us", icon: "megaphone" },
+  { href: "/about", label: "About us", icon: "home" },
 ];
 
 const SETTINGS: NavItem[] = [
@@ -61,17 +72,44 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { account, logout } = useAuth();
-  const wishlistEnabled = usePublicSettings().wishlist_enabled;
+  const { wishlist_enabled: wishlistEnabled, whatsapp_number: whatsapp } = usePublicSettings();
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
   const [signingOut, setSigningOut] = useState(false);
   // Phones: the account menu opens as a panel from the left.
   const [menuOpen, setMenuOpen] = useState(false);
   const shopping = SHOPPING.filter((item) => wishlistEnabled || item.href !== "/wishlist");
   const isActive = (item: NavItem) => (item.match ? item.match(pathname) : pathname === item.href);
 
-  // Close the panel after moving to another page.
+  // Close the panel and quick actions after moving to another page.
   useEffect(() => {
     setMenuOpen(false);
+    setActionsOpen(false);
   }, [pathname]);
+
+  // The header's menu button opens the account menu here.
+  useEffect(() => {
+    const open = () => setMenuOpen(true);
+    window.addEventListener(OPEN_ACCOUNT_MENU, open);
+    return () => window.removeEventListener(OPEN_ACCOUNT_MENU, open);
+  }, []);
+
+  // Quick actions close on a tap elsewhere or Escape.
+  useEffect(() => {
+    if (!actionsOpen) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!actionsRef.current?.contains(event.target as Node)) setActionsOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setActionsOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [actionsOpen]);
 
   // While it's open: the page behind doesn't scroll, and Escape closes it.
   useEffect(() => {
@@ -149,30 +187,56 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
     </nav>
   );
 
-  const current = [...shopping, ...SETTINGS].find(isActive);
-
   return (
     <main className="flex-1 py-6 sm:py-10" id="main-content">
       <Container>
         <div className="grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
-          {/* Phones and tablets: a menu button under the header opens the panel. */}
-          <div className="lg:hidden">
+          {/* Phones and tablets: the header's menu button opens the account menu;
+              quick actions sit here, just below the header. */}
+          <div className="relative -mb-3 -mt-2 flex justify-end lg:hidden" ref={actionsRef}>
             <button
-              aria-controls="account-menu-panel"
-              aria-expanded={menuOpen}
-              className="flex w-full items-center gap-3 rounded-lg border border-border bg-white p-3 text-left"
-              onClick={() => setMenuOpen(true)}
+              aria-controls="account-quick-actions"
+              aria-expanded={actionsOpen}
+              aria-label="Quick actions"
+              className="grid size-10 place-items-center rounded-full text-foreground hover:bg-surface"
+              onClick={() => setActionsOpen((open) => !open)}
               type="button"
             >
-              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface text-foreground">
-                <Icon className="size-5" name="menu" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs text-muted">My account</span>
-                <span className="block truncate text-sm font-semibold text-foreground">{current?.label ?? "Menu"}</span>
-              </span>
-              <AccountAvatar />
+              <Icon className="size-5" name="more" />
             </button>
+            {actionsOpen && (
+              <div
+                className="absolute right-0 top-full z-40 mt-1 w-56 overflow-hidden rounded-lg border border-border bg-white py-1 shadow-[var(--shadow-popover)]"
+                id="account-quick-actions"
+                role="menu"
+              >
+                {QUICK_ACTIONS.map((action) => (
+                  <Link
+                    className="flex min-h-11 items-center gap-3 px-4 text-sm text-foreground hover:bg-surface hover:text-brand-copper"
+                    href={action.href}
+                    key={action.href}
+                    onClick={() => setActionsOpen(false)}
+                    role="menuitem"
+                  >
+                    <Icon className="size-[1.15rem] shrink-0" name={action.icon} />
+                    {action.label}
+                  </Link>
+                ))}
+                {whatsapp && (
+                  <a
+                    className="flex min-h-11 items-center gap-3 px-4 text-sm text-foreground hover:bg-surface hover:text-brand-copper"
+                    href={whatsappHref(whatsapp, "Hello Attractions by Vera, I have a question about my account.")}
+                    onClick={() => setActionsOpen(false)}
+                    rel="noopener noreferrer"
+                    role="menuitem"
+                    target="_blank"
+                  >
+                    <WhatsAppMark className="size-[1.15rem] shrink-0 text-[#25D366]" />
+                    Chat on WhatsApp
+                  </a>
+                )}
+              </div>
+            )}
           </div>
 
           {menuOpen && (
