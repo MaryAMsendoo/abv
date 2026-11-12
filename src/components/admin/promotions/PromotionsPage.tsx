@@ -206,7 +206,15 @@ function PromotionEditor({ existing, categories, products, coupons, busy, error,
           <legend className="mb-2 text-sm font-semibold text-foreground">When</legend>
           <Input id="promotion-starts" label="Starts (empty: now)" onChange={(event) => setStartsAt(event.target.value)} type="datetime-local" value={startsAt} />
           <Input id="promotion-ends" label="Ends (empty: no end)" onChange={(event) => setEndsAt(event.target.value)} type="datetime-local" value={endsAt} />
-          <Input id="promotion-order" inputMode="numeric" label="Order (lower shows first)" onChange={(event) => setSortOrder(event.target.value)} value={sortOrder} />
+          <div className="grid gap-1">
+            <Input id="promotion-order" label="Order (lower shows first)" onChange={(event) => setSortOrder(event.target.value)} type="number" value={sortOrder} />
+            {placement === "tile" && (
+              <p className="text-xs leading-5 text-muted">
+                On computers the first 4 tiles show as a grid: the 1st large on the left, the 2nd wide at the top right, the
+                3rd and 4th small below it. Phones show every tile as a slideshow.
+              </p>
+            )}
+          </div>
           <label className="inline-flex min-h-11 items-center gap-2 text-sm text-foreground sm:col-span-3">
             <input checked={isActive} id="promotion-active" onChange={(event) => setIsActive(event.target.checked)} type="checkbox" />
             Show on the homepage

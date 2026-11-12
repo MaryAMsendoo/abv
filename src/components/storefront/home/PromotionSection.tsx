@@ -59,10 +59,12 @@ export function PromotionSection({ tiles }: { tiles: PublicPromotion[] }) {
   }
 
   return (
+    <>
+    <PromotionGrid tiles={tiles.slice(0, 4)} />
     <section
       aria-label="Promotions"
       aria-roledescription="carousel"
-      className="py-4"
+      className="py-4 lg:hidden"
       onBlur={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onMouseEnter={() => setPaused(true)}
@@ -87,13 +89,56 @@ export function PromotionSection({ tiles }: { tiles: PublicPromotion[] }) {
         ))}
       </ul>
     </section>
+    </>
   );
 }
 
-function PromotionTile({ promotion, visible }: { promotion: PublicPromotion; visible: boolean }) {
+// Where each tile sits on the desktop grid (4 columns, 2 rows), by how many there are.
+const GRID_PLACES: Record<number, string[]> = {
+  1: ["col-span-4 row-span-2"],
+  2: ["col-span-2 row-span-2", "col-span-2 row-span-2"],
+  3: ["col-span-2 row-span-2", "col-span-2", "col-span-2"],
+  4: ["col-span-2 row-span-2", "col-span-2", "col-span-1", "col-span-1"],
+};
+
+/**
+ * Desktop: the first four tiles as a grid, one large on the left, one wide
+ * top right and two small below it (fewer tiles fill the space evenly).
+ */
+function PromotionGrid({ tiles }: { tiles: PublicPromotion[] }) {
+  const places = GRID_PLACES[tiles.length] ?? GRID_PLACES[4]!;
+  return (
+    <section aria-label="Promotions" className="hidden py-6 lg:block">
+      <ul className="grid h-[34rem] grid-cols-4 grid-rows-2 gap-4 xl:h-[38rem]">
+        {tiles.map((promotion, index) => {
+          const small = places[index] === "col-span-1";
+          return (
+            <li className={`min-h-0 ${places[index]}`} key={promotion.id}>
+              <PromotionTile compact={small} fill promotion={promotion} visible />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function PromotionTile({
+  promotion,
+  visible,
+  fill = false,
+  compact = false,
+}: {
+  promotion: PublicPromotion;
+  visible: boolean;
+  /** Fill the grid cell instead of having its own height. */
+  fill?: boolean;
+  /** A small grid tile: smaller text, no subtitle. */
+  compact?: boolean;
+}) {
   return (
     <Link
-      className="group relative flex min-h-64 overflow-hidden rounded-lg bg-[#101010] sm:min-h-80"
+      className={`group relative flex overflow-hidden rounded-lg bg-[#101010] ${fill ? "h-full" : "min-h-64 sm:min-h-80"}`}
       href={promotion.linkPath}
       prefetch={false}
     >
@@ -101,27 +146,33 @@ function PromotionTile({ promotion, visible }: { promotion: PublicPromotion; vis
         alt=""
         className="abv-kenburns object-cover opacity-85"
         fill
-        sizes="(max-width: 767px) 100vw, 50vw"
+        sizes={compact ? "(max-width: 1023px) 100vw, 25vw" : "(max-width: 767px) 100vw, 50vw"}
         src={promotion.imageUrl}
         unoptimized
       />
       <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
       <span
-        className={`relative z-10 mt-auto block max-w-md p-6 text-white transition duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none sm:p-8 ${
+        className={`relative z-10 mt-auto block max-w-md text-white transition duration-700 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${
+          compact ? "p-4" : "p-6 sm:p-8"
+        } ${
           visible ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
         }`}
       >
         {promotion.eyebrow && (
           <span className="block text-xs font-medium uppercase tracking-[0.15em] text-brand-gold">{promotion.eyebrow}</span>
         )}
-        <span className="mt-1 block text-2xl font-semibold leading-tight">{promotion.title}</span>
-        {promotion.subtitle && <span className="mt-1 block text-sm text-white/80">{promotion.subtitle}</span>}
+        <span className={`mt-1 block font-semibold leading-tight ${compact ? "text-lg" : "text-2xl"}`}>{promotion.title}</span>
+        {promotion.subtitle && !compact && <span className="mt-1 block text-sm text-white/80">{promotion.subtitle}</span>}
         {promotion.couponCode && (
           <span className="mt-2 block text-sm">
             Use code <span className="rounded bg-white/15 px-1.5 py-0.5 font-mono font-semibold">{promotion.couponCode}</span>
           </span>
         )}
-        <span className="mt-4 inline-flex rounded-full bg-white px-4 py-2 text-sm font-semibold text-foreground transition-transform group-hover:scale-105">
+        <span
+          className={`inline-flex rounded-full bg-white font-semibold text-foreground transition-transform group-hover:scale-105 ${
+            compact ? "mt-3 px-3 py-1.5 text-xs" : "mt-4 px-4 py-2 text-sm"
+          }`}
+        >
           {promotion.buttonLabel}
         </span>
       </span>
