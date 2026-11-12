@@ -7,6 +7,7 @@ import { PasswordConfirmField } from "@/components/admin/settings/PasswordConfir
 import { SettingSwitch } from "@/components/admin/settings/SettingSwitch";
 import { useSettingsSave } from "@/components/admin/settings/useSettingsSave";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import type { AdminSetting } from "@/services/adminSettingsApi";
 
 import { useToast } from "@/components/ui/Toast";
@@ -21,10 +22,12 @@ export function FeatureSettings({ settings, canManage, onSaved }: Props) {
   const switches = settings.filter((setting) => setting.group === "features");
   const { save, saving } = useSettingsSave();
   const [error, setError] = useState("");
-  const [pending, setPending] = useState<{ key: string; value: boolean } | null>(null);
+  const [pending, setPending] = useState<{ key: string; value: boolean | string } | null>(null);
   const [password, setPassword] = useState("");
+  // Text settings (e.g. the welcome code), as typed.
+  const [texts, setTexts] = useState<Record<string, string>>({});
 
-  async function apply(key: string, value: boolean, confirmPassword?: string) {
+  async function apply(key: string, value: boolean | string, confirmPassword?: string) {
     setError("");
     const outcome = await save({ [key]: value }, confirmPassword ? { confirmPassword } : {});
     if (outcome.status === "needs-password") {
@@ -37,8 +40,20 @@ export function FeatureSettings({ settings, canManage, onSaved }: Props) {
     }
     setPending(null);
     setPassword("");
+    setTexts((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
     onSaved(outcome.settings);
-    toast("Saved.", { tone: "success" });
+    toast(
+      typeof value === "string"
+        ? value.trim()
+          ? `Saved: ${value.trim().toUpperCase()}.`
+          : "Cleared."
+        : "Saved.",
+      { tone: "success" },
+    );
   }
 
   if (switches.length === 0) return null;
@@ -54,17 +69,67 @@ export function FeatureSettings({ settings, canManage, onSaved }: Props) {
       </p>
 
       <div className="mt-5 grid gap-4">
-        {switches.map((setting) => (
-          <SettingSwitch
-            checked={setting.value === true}
-            description={setting.description}
-            disabled={!canManage || saving}
-            id={`setting-${setting.key}`}
-            key={setting.key}
-            label={setting.label}
-            onCheckedChange={(next) => void apply(setting.key, next)}
-          />
-        ))}
+        {switches.map((setting) =>
+          setting.input === "boolean" ? (
+            <SettingSwitch
+              checked={setting.value === true}
+              description={setting.description}
+              disabled={!canManage || saving}
+              id={`setting-${setting.key}`}
+              key={setting.key}
+              label={setting.label}
+              onCheckedChange={(next) => void apply(setting.key, next)}
+            />
+          ) : (
+            <form
+              className="grid gap-3 rounded-lg border border-border bg-surface-subtle p-4"
+              key={setting.key}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void apply(setting.key, texts[setting.key] ?? String(setting.value ?? ""));
+              }}
+            >
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="min-w-48 flex-1 sm:max-w-xs">
+                  <Input
+                    className="font-mono uppercase"
+                    disabled={!canManage || saving}
+                    id={`setting-${setting.key}`}
+                    label={setting.label}
+                    maxLength={30}
+                    onChange={(event) => setTexts((current) => ({ ...current, [setting.key]: event.target.value }))}
+                    placeholder="e.g. WELCOME10"
+                    value={texts[setting.key] ?? String(setting.value ?? "")}
+                  />
+                </div>
+                <Button
+                  disabled={!canManage || saving || (texts[setting.key] ?? String(setting.value ?? "")) === String(setting.value ?? "")}
+                  type="submit"
+                >
+                  Save
+                </Button>
+                {String(setting.value ?? "") !== "" && (
+                  <Button
+                    disabled={!canManage || saving}
+                    onClick={() => void apply(setting.key, "")}
+                    type="button"
+                    variant="outline"
+                  >
+                    Turn off
+                  </Button>
+                )}
+              </div>
+              <p className="text-sm leading-6 text-muted">
+                {setting.description}
+                {String(setting.value ?? "") ? (
+                  <span className="mt-1 block font-medium text-success">On: first-time visitors see {String(setting.value)}.</span>
+                ) : (
+                  <span className="mt-1 block text-muted">Off: no welcome offer is shown.</span>
+                )}
+              </p>
+            </form>
+          ),
+        )}
       </div>
 
       {pending && (
