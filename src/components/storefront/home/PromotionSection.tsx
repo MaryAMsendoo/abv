@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PublicPromotion } from "@/services/promotionsApi";
 
-const SLIDE_SECONDS = 4;
+const SLIDE_SECONDS = 3;
 
 /**
  * Promotion tiles from Admin → Promotions as a slideshow: one per screen on
@@ -60,7 +60,7 @@ export function PromotionSection({ tiles }: { tiles: PublicPromotion[] }) {
 
   return (
     <>
-    <PromotionGrid tiles={tiles.slice(0, 4)} />
+    <PromotionGrid reducedMotion={reducedMotion} tiles={tiles} />
     <section
       aria-label="Promotions"
       aria-roledescription="carousel"
@@ -102,18 +102,43 @@ const GRID_PLACES: Record<number, string[]> = {
 };
 
 /**
- * Desktop: the first four tiles as a grid, one large on the left, one wide
- * top right and two small below it (fewer tiles fill the space evenly).
+ * Desktop: four tiles as a grid, one large on the left, one wide top right
+ * and two small below it (fewer tiles fill the space evenly). With more than
+ * four, the grid moves on to the next four every few seconds, pausing while
+ * the mouse is over it.
  */
-function PromotionGrid({ tiles }: { tiles: PublicPromotion[] }) {
-  const places = GRID_PLACES[tiles.length] ?? GRID_PLACES[4]!;
+function PromotionGrid({ tiles, reducedMotion }: { tiles: PublicPromotion[]; reducedMotion: boolean }) {
+  const [start, setStart] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const slots = Math.min(tiles.length, 4);
+  const rotates = tiles.length > 4;
+
+  useEffect(() => {
+    if (!rotates || paused || reducedMotion) return;
+    const timer = setInterval(() => setStart((current) => (current + 4) % tiles.length), SLIDE_SECONDS * 1000);
+    return () => clearInterval(timer);
+  }, [paused, reducedMotion, rotates, tiles.length]);
+
+  const places = GRID_PLACES[slots] ?? GRID_PLACES[4]!;
+  const shown = Array.from({ length: slots }, (_, index) => tiles[(start + index) % tiles.length]!);
   return (
-    <section aria-label="Promotions" className="hidden py-6 lg:block">
-      <ul className="grid h-[34rem] grid-cols-4 grid-rows-2 gap-4 xl:h-[38rem]">
-        {tiles.map((promotion, index) => {
+    <section
+      aria-label="Promotions"
+      className="hidden py-6 lg:block"
+      onBlur={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      <ul aria-live={rotates ? "off" : undefined} className="grid h-[34rem] grid-cols-4 grid-rows-2 gap-4 xl:h-[38rem]">
+        {shown.map((promotion, index) => {
           const small = places[index] === "col-span-1";
           return (
-            <li className={`min-h-0 ${places[index]}`} key={promotion.id}>
+            <li
+              className={`min-h-0 ${places[index]} ${rotates ? "motion-safe:animate-[abv-tile-in_700ms_cubic-bezier(0.23,1,0.32,1)]" : ""}`}
+              // A new tile in a slot fades in; the same tile stays put.
+              key={`${index}-${promotion.id}`}
+            >
               <PromotionTile compact={small} fill promotion={promotion} visible />
             </li>
           );
