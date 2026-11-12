@@ -32,6 +32,7 @@ export function MobileTabBar() {
       icon: "grid",
       active: (path) => path === "/categories" || path.startsWith("/categories/"),
     },
+    { href: "/cart", label: "Cart", icon: "cart", active: (path) => path === "/cart" },
     account
       ? { href: "/account", label: "Account", icon: "user", active: (path) => path.startsWith("/account") }
       : {
@@ -40,7 +41,6 @@ export function MobileTabBar() {
           icon: "user",
           active: (path) => path === "/login" || path === "/register",
         },
-    { href: "/cart", label: "Cart", icon: "cart", active: (path) => path === "/cart" },
   ];
 
   return (
