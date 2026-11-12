@@ -191,14 +191,18 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
     <main className="flex-1 py-6 sm:py-10" id="main-content">
       <Container>
         <div className="grid items-start gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
-          {/* Phones and tablets: the header's menu button opens the account menu;
-              quick actions sit here, just below the header. */}
-          <div className="relative -mb-3 -mt-2 flex justify-end lg:hidden" ref={actionsRef}>
+          {/* Phones and tablets: the header's menu button opens the account menu.
+              Quick actions float above the WhatsApp button, always in reach
+              and taking no room on the page. */}
+          <div
+            className="fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom,0px))] right-[1.375rem] z-40 lg:hidden"
+            ref={actionsRef}
+          >
             <button
               aria-controls="account-quick-actions"
               aria-expanded={actionsOpen}
               aria-label="Quick actions"
-              className="grid size-10 place-items-center rounded-full text-foreground hover:bg-surface"
+              className="grid size-10 place-items-center rounded-full border border-border bg-white text-foreground shadow-lg shadow-black/15 transition-colors hover:text-brand-copper"
               onClick={() => setActionsOpen((open) => !open)}
               type="button"
             >
@@ -206,7 +210,7 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
             </button>
             {actionsOpen && (
               <div
-                className="absolute right-0 top-full z-40 mt-1 w-56 overflow-hidden rounded-lg border border-border bg-white py-1 shadow-[var(--shadow-popover)]"
+                className="absolute bottom-full right-0 mb-2 w-56 overflow-hidden rounded-lg border border-border bg-white py-1 shadow-[var(--shadow-popover)]"
                 id="account-quick-actions"
                 role="menu"
               >
