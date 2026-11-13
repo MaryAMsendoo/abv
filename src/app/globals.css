@@ -57,7 +57,7 @@
   --color-muted: var(--muted);
   --color-danger: var(--danger);
   --color-success: var(--success);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-body);
   --text-xs: var(--ui-font-size-xs);
   --text-sm: var(--ui-font-size-sm);
   --text-base: var(--ui-font-size-base);
@@ -93,7 +93,7 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  font-family: var(--font-body), Arial, Helvetica, sans-serif;
   font-size: var(--ui-font-size-base);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -111,8 +111,9 @@ textarea {
    keep the sans. Sizes stay as each heading sets them. */
 .storefront main :is(h1, h2) {
   font-family: var(--font-display), Georgia, "Times New Roman", serif;
-  font-weight: 600;
-  letter-spacing: -0.005em;
+  /* Instrument Serif has a single weight: no faked bold. */
+  font-weight: 400;
+  letter-spacing: 0;
 }
 
 button,
