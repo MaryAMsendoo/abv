@@ -296,17 +296,16 @@ export function CheckoutPage() {
         return;
       }
 
+      // Paying online: it only becomes an order once Paystack confirms the
+      // payment, so the cart stays until then (it's emptied on success).
       const callbackUrl = `${window.location.origin}/checkout/verify?orderId=${encodeURIComponent(order.id)}`;
       try {
         const paystackInit = await initializePaystackPayment(order.id, callbackUrl);
-        clearCart();
         window.location.assign(paystackInit.authorizationUrl);
         return;
       } catch {
-        // The order exists and holds the stock; the customer can pay from
-        // the order page until the time to pay runs out.
-        clearCart();
-        router.replace(`/order-confirmation/${order.id}?payment=initialize-failed`);
+        setErrorMessage("We couldn't open Paystack. Nothing was charged. Please try again.");
+        setIsSubmitting(false);
         return;
       }
     } catch (error) {

@@ -6,6 +6,7 @@ import { Container } from "@/components/ui/Container";
 import { ButtonLink } from "@/components/ui/Button";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { verifyPaystackPayment } from "@/services/storefrontApi";
+import { useStorefrontState } from "@/context/StorefrontState";
 
 /** How often, and how many times, to ask again while Paystack is processing. */
 const RETRY_MS = 4_000;
@@ -19,6 +20,7 @@ const NOT_COMPLETED_CHECKS = 3;
 function VerifyContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
+  const { refreshCart } = useStorefrontState();
   const reference = searchParams.get("reference") || searchParams.get("trxref");
   const orderId = searchParams.get("orderId");
   const [state, setState] = useState<State>(reference ? "checking" : "error");
@@ -37,6 +39,8 @@ function VerifyContent() {
         if (cancelled) return;
         if (result.paid && result.outcome !== "refund_required") {
           setState("paid");
+          // Paid: the cart's items are now in the order.
+          refreshCart();
           router.replace(`/order-confirmation/${result.orderId}`);
           return;
         }
@@ -71,6 +75,8 @@ function VerifyContent() {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
+    // Checked once per visit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reference, router]);
 
   const orderHref = orderId ? `/order-confirmation/${encodeURIComponent(orderId)}` : "/account/orders";
@@ -99,12 +105,12 @@ function VerifyContent() {
     },
     not_completed: {
       title: "The payment wasn't completed",
-      body: "It looks like the Paystack page was closed before paying. Nothing was taken. You can pay from your order page before the time to pay runs out.",
+      body: "It looks like the Paystack page was closed before paying. Nothing was taken and no order was placed. Your cart is saved, so you can check out again whenever you're ready.",
       tone: "warning",
     },
     failed: {
       title: "The payment didn't go through",
-      body: "No money was taken for this attempt. You can try again from your order page before the time to pay runs out.",
+      body: "No money was taken and no order was placed. Your cart is saved: go back to checkout to try again.",
       tone: "danger",
     },
     problem: {
@@ -132,12 +138,25 @@ function VerifyContent() {
       </h2>
       <p className="mt-2 text-sm leading-6 text-foreground/80">{view.body}</p>
       <div className="mt-6 flex flex-wrap justify-center gap-3">
-        <ButtonLink href={orderHref} variant="secondary">
-          View my order
-        </ButtonLink>
-        <ButtonLink href="/shop" variant="outline">
-          Keep shopping
-        </ButtonLink>
+        {state === "not_completed" || state === "failed" ? (
+          <>
+            <ButtonLink href="/checkout" variant="secondary">
+              Back to checkout
+            </ButtonLink>
+            <ButtonLink href="/cart" variant="outline">
+              View cart
+            </ButtonLink>
+          </>
+        ) : (
+          <>
+            <ButtonLink href={orderHref} variant="secondary">
+              View my order
+            </ButtonLink>
+            <ButtonLink href="/shop" variant="outline">
+              Keep shopping
+            </ButtonLink>
+          </>
+        )}
       </div>
     </div>
   );
