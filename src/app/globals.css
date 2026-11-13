@@ -119,7 +119,8 @@ body:has(.admin-app) {
   font-family: var(--font-display), Georgia, "Times New Roman", serif;
   /* Instrument Serif has a single weight: no faked bold. */
   font-weight: 400;
-  letter-spacing: 0;
+  /* A touch of air between the narrow letters. */
+  letter-spacing: 0.015em;
 }
 
 button,
