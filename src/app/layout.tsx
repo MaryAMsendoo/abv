@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, Poppins } from "next/font/google";
+import { Instrument_Serif, Poppins, Roboto } from "next/font/google";
 import "./globals.css";
 import {AuthProvider} from "@/context/auth-context";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -9,6 +9,13 @@ const poppins = Poppins({
   variable: "--font-body",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
+});
+
+// Admin: more compact, so dense tables and forms fit (see globals.css).
+const roboto = Roboto({
+  variable: "--font-admin",
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
 });
 
 // Shop headings only (see .storefront in globals.css): tall and narrow, close
@@ -29,7 +36,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${poppins.variable} ${instrumentSerif.variable} h-full antialiased`}>
+    <html lang="en" className={`${poppins.variable} ${instrumentSerif.variable} ${roboto.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <AuthProvider>
           <ToastProvider>{children}</ToastProvider>

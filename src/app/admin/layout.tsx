@@ -21,7 +21,9 @@ export default async function AdminLayout({
   if (staff.kind === "not_staff") redirect("/");
 
   return (
+    // .admin-app switches the page to the admin font (globals.css).
     <StaffOnly>
+      <div className="admin-app contents">
       <StepUpProvider>
         <ConfirmProvider>
           <AdminShell>
@@ -29,6 +31,7 @@ export default async function AdminLayout({
           </AdminShell>
         </ConfirmProvider>
       </StepUpProvider>
+      </div>
     </StaffOnly>
   );
 }
