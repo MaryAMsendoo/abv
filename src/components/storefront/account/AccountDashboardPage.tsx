@@ -19,6 +19,7 @@ export function AccountDashboardPage() {
   const { isHydrated, wishlistIds } = useStorefrontState();
   const wishlistEnabled = usePublicSettings().wishlist_enabled;
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [counts, setCounts] = useState({ all: 0, active: 0 });
   const [isLoadingOrders, setIsLoadingOrders] = useState(true);
   const [ordersError, setOrdersError] = useState("");
 
@@ -34,8 +35,12 @@ export function AccountDashboardPage() {
       setIsLoadingOrders(true);
       setOrdersError("");
       try {
-        const result = await fetchCustomerOrders();
-        if (active) setOrders(result);
+        // The three newest, plus the totals for the tiles above.
+        const result = await fetchCustomerOrders({ limit: 3 });
+        if (active) {
+          setOrders(result.orders);
+          setCounts(result.counts);
+        }
       } catch (error) {
         if (active) {
           setOrdersError(
@@ -53,12 +58,7 @@ export function AccountDashboardPage() {
     };
   }, [account]);
 
-  const activeOrders = orders.filter(
-    (order) =>
-      order.status === "pending" ||
-      order.status === "accepted" ||
-      order.status === "on_transit",
-  ).length;
+  const activeOrders = counts.active;
 
   return (
     <div>
@@ -85,7 +85,7 @@ export function AccountDashboardPage() {
               {[
                 {
                   label: "Total orders",
-                  value: ordersError ? "—" : orders.length,
+                  value: ordersError ? "—" : counts.all,
                 },
                 {
                   label: "Active orders",

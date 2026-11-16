@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -9,7 +9,7 @@ import { PageHeading } from "@/components/ui/PageHeading";
 import { Select } from "@/components/ui/Input";
 import { DataTable } from "@/components/admin/ui/DataTable";
 import { FilterBar } from "@/components/admin/ui/FilterBar";
-import { Pagination, paginate } from "@/components/admin/ui/Pagination";
+import { Pagination } from "@/components/admin/ui/Pagination";
 import { ConfirmDialog } from "@/components/admin/ui/ConfirmDialog";
 import { PublishStateBadge } from "@/components/admin/ui/StatusBadges";
 import { formatDate } from "@/data/admin/format";
@@ -38,6 +38,9 @@ export function ProductsPage() {
   const [categoryId, setCategoryId] = useState(ALL);
   const [publishState, setPublishState] = useState(ALL);
   const [page, setPage] = useState(1);
+  // The search as sent to the server, a moment after typing stops.
+  const [search, setSearch] = useState("");
+  const [total, setTotal] = useState(0);
   const [pendingArchive, setPendingArchive] = useState<RealAdminProduct | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -46,14 +49,34 @@ export function ProductsPage() {
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    listRealCategories()
+      .then(setCategories)
+      .catch(() => setCategories([]));
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(term.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [term]);
+
+  // One page at a time: the server searches, filters and pages.
+  useEffect(() => {
     let active = true;
     setLoading(true);
     setError("");
-    Promise.all([listRealProducts(), listRealCategories()])
-      .then(([productRows, categoryRows]) => {
+    listRealProducts({
+      search,
+      ...(categoryId !== ALL ? { categoryId } : {}),
+      ...(publishState !== ALL ? { state: publishState as "draft" | "published" | "archived" } : {}),
+      page,
+      limit: PAGE_SIZE,
+    })
+      .then((result) => {
         if (!active) return;
-        setProducts(productRows);
-        setCategories(categoryRows);
+        setProducts(result.products);
+        setTotal(result.pagination.total);
+        // The page emptied (e.g. its last product was archived out of this filter).
+        if (result.products.length === 0 && page > 1) setPage(page - 1);
       })
       .catch((requestError: unknown) => {
         if (active) {
@@ -70,19 +93,9 @@ export function ProductsPage() {
     return () => {
       active = false;
     };
-  }, [retry]);
+  }, [retry, search, categoryId, publishState, page]);
 
-  const filtered = useMemo(() => {
-    const needle = term.trim().toLowerCase();
-    return products.filter((product) => {
-      if (categoryId !== ALL && product.categoryId !== categoryId) return false;
-      if (publishState !== ALL && product.publicationState !== publishState) return false;
-      return !needle ||
-        product.name.toLowerCase().includes(needle) ||
-        product.slug.toLowerCase().includes(needle);
-    });
-  }, [categoryId, products, publishState, term]);
-  const visible = paginate(filtered, page, PAGE_SIZE);
+  const filtering = search !== "" || categoryId !== ALL || publishState !== ALL;
 
   async function changePublication(
     product: RealAdminProduct,
@@ -92,12 +105,9 @@ export function ProductsPage() {
     setError("");
     setNotice("");
     try {
-      const updated = await updateRealProduct(product.id, { publicationState });
-      setProducts((current) =>
-        current.map((entry) => entry.id === product.id
-          ? { ...entry, publicationState: updated.publicationState, updatedAt: updated.updatedAt }
-          : entry),
-      );
+      await updateRealProduct(product.id, { publicationState });
+      // Load the page again: with a status filter on, the product may leave it.
+      setRetry((current) => current + 1);
       setNotice(
         publicationState === "published"
           ? `${product.name} is in the shop now.`
@@ -139,7 +149,7 @@ export function ProductsPage() {
           setTerm(value);
           setPage(1);
         }}
-        resultLabel={`${filtered.length} of ${products.length} products match`}
+        resultLabel={filtering ? `${total} ${total === 1 ? "product matches" : "products match"}` : `${total} ${total === 1 ? "product" : "products"}`}
         searchId="product-search"
         searchLabel="Search products"
         searchPlaceholder="Name or slug"
@@ -173,7 +183,7 @@ export function ProductsPage() {
         </Select>
       </FilterBar>
 
-      {loading ? (
+      {loading && products.length === 0 ? (
         <p aria-live="polite" className="py-12 text-center text-sm text-muted">Loading products…</p>
       ) : error && products.length === 0 ? (
         <EmptyState
@@ -181,7 +191,7 @@ export function ProductsPage() {
           description="Products didn't load. Try again in a moment."
           title="Products unavailable"
         />
-      ) : products.length === 0 ? (
+      ) : products.length === 0 && !filtering ? (
         <EmptyState
           action={<ButtonLink href="/admin/products/new">Create a product</ButtonLink>}
           description="Create the first product in the live catalog."
@@ -277,9 +287,9 @@ export function ProductsPage() {
               />
             }
             rowKey={(product) => product.id}
-            rows={visible}
+            rows={products}
           />
-          <Pagination label="products" onPageChange={setPage} page={page} pageSize={PAGE_SIZE} total={filtered.length} />
+          <Pagination label="products" onPageChange={setPage} page={page} pageSize={PAGE_SIZE} total={total} />
         </>
       )}
       <ConfirmDialog

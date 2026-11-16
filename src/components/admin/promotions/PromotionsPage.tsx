@@ -11,7 +11,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Select } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { formatDateTime } from "@/data/admin/format";
-import { listRealCategories, listRealProducts, type RealAdminProduct, type RealCategory } from "@/services/catalogApi";
+import { listRealCategories, type RealCategory } from "@/services/catalogApi";
+import { useProductSearch } from "@/components/admin/products/useProductSearch";
 import { fetchCoupons, type StaffCoupon } from "@/services/couponsApi";
 import {
   createPromotion,
@@ -48,7 +49,6 @@ function toLocalInput(iso: string | null): string {
 type EditorProps = {
   existing: StaffPromotion | null;
   categories: RealCategory[];
-  products: RealAdminProduct[];
   coupons: StaffCoupon[];
   busy: boolean;
   error: string;
@@ -56,7 +56,7 @@ type EditorProps = {
   onCancel: () => void;
 };
 
-function PromotionEditor({ existing, categories, products, coupons, busy, error, onSave, onCancel }: EditorProps) {
+function PromotionEditor({ existing, categories, coupons, busy, error, onSave, onCancel }: EditorProps) {
   const link = parseLink(existing?.linkPath ?? "/shop");
   const [placement, setPlacement] = useState<Placement>(existing?.placement ?? "tile");
   const [title, setTitle] = useState(existing?.title ?? "");
@@ -66,6 +66,10 @@ function PromotionEditor({ existing, categories, products, coupons, busy, error,
   const [linkKind, setLinkKind] = useState<LinkKind>(link.kind);
   const [categorySlug, setCategorySlug] = useState(link.kind === "category" ? link.target : "");
   const [productSlug, setProductSlug] = useState(link.kind === "product" ? link.target : "");
+  // The product is found by searching, so the whole catalogue never loads.
+  const [productName, setProductName] = useState("");
+  const [productSearch, setProductSearch] = useState("");
+  const productResults = useProductSearch(productSearch, "published", 8);
   const [image, setImage] = useState<{ id: string; url: string } | null>(
     existing ? { id: existing.imageMediaId, url: existing.imageUrl } : null,
   );
@@ -183,16 +187,57 @@ function PromotionEditor({ existing, categories, products, coupons, busy, error,
             </Select>
           )}
           {linkKind === "product" && (
-            <Select id="promotion-product" label="Product" onChange={(event) => setProductSlug(event.target.value)} value={productSlug}>
-              <option value="">Choose a product</option>
-              {products
-                .filter((product) => product.publicationState === "published")
-                .map((product) => (
-                  <option key={product.id} value={product.slug}>
-                    {product.name}
-                  </option>
-                ))}
-            </Select>
+            <div className="grid gap-2">
+              {productSlug ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-subtle p-3 text-sm">
+                  <span>
+                    <span className="block text-xs text-muted">Product</span>
+                    <span className="font-semibold text-foreground">{productName || `/products/${productSlug}`}</span>
+                  </span>
+                  <button
+                    className="font-semibold text-brand-copper underline"
+                    onClick={() => {
+                      setProductSlug("");
+                      setProductName("");
+                    }}
+                    type="button"
+                  >
+                    Change
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <Input
+                    id="promotion-product-search"
+                    label="Product"
+                    onChange={(event) => setProductSearch(event.target.value)}
+                    placeholder="Search published products by name"
+                    value={productSearch}
+                  />
+                  <ul className="grid max-h-48 gap-0.5 overflow-y-auto rounded-md border border-border p-1 text-sm">
+                    {productResults.results.map((product) => (
+                      <li key={product.id}>
+                        <button
+                          className="flex w-full flex-wrap justify-between gap-2 rounded px-2 py-2 text-left hover:bg-surface"
+                          onClick={() => {
+                            setProductSlug(product.slug);
+                            setProductName(product.name);
+                            setProductSearch("");
+                          }}
+                          type="button"
+                        >
+                          <span className="font-medium text-foreground">{product.name}</span>
+                          <span className="text-xs text-muted">{product.categoryName}</span>
+                        </button>
+                      </li>
+                    ))}
+                    {productResults.results.length === 0 && (
+                      <li className="px-2 py-2 text-muted">{productResults.loading ? "Searching…" : "No published products match."}</li>
+                    )}
+                  </ul>
+                </>
+              )}
+            </div>
           )}
           <Select id="promotion-coupon" label="Mention a coupon (optional)" onChange={(event) => setCouponId(event.target.value)} value={couponId}>
             <option value="">No coupon</option>
@@ -247,7 +292,6 @@ export function PromotionsPage() {
   const confirm = useConfirm();
   const [promotions, setPromotions] = useState<StaffPromotion[] | null>(null);
   const [categories, setCategories] = useState<RealCategory[]>([]);
-  const [products, setProducts] = useState<RealAdminProduct[]>([]);
   const [coupons, setCoupons] = useState<StaffCoupon[]>([]);
   const [editing, setEditing] = useState<StaffPromotion | "new" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -266,7 +310,6 @@ export function PromotionsPage() {
   useEffect(() => {
     void load();
     listRealCategories().then(setCategories).catch(() => setCategories([]));
-    listRealProducts().then(setProducts).catch(() => setProducts([]));
     // Only staff who can manage coupons can list them; others just don't get the option.
     fetchCoupons().then(setCoupons).catch(() => setCoupons([]));
   }, [load]);
@@ -320,7 +363,6 @@ export function PromotionsPage() {
               current !== "new" && current ? "Promotion saved." : "Promotion created.",
             );
           }}
-          products={products}
         />
         )}
       </Modal>

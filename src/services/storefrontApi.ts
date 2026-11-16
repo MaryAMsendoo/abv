@@ -555,9 +555,28 @@ export async function verifyPaystackPayment(reference: string): Promise<PaymentC
   return data;
 }
 
-export async function fetchCustomerOrders(): Promise<CustomerOrder[]> {
-  const { data } = await api<{ data: CustomerOrder[] }>("/account/orders");
-  return data;
+export type CustomerOrdersPage = {
+  orders: CustomerOrder[];
+  pagination: { total: number; page: number; limit: number; totalPages: number };
+  /** For the account overview: all orders, and those still on their way. */
+  counts: { all: number; active: number };
+};
+
+/** A page of the customer's orders, newest first (the server pages them). */
+export async function fetchCustomerOrders(
+  params: { page?: number; limit?: number; status?: CustomerOrder["status"] } = {},
+): Promise<CustomerOrdersPage> {
+  const query = new URLSearchParams();
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+  if (params.status) query.set("status", params.status);
+  const text = query.toString();
+  const result = await api<{
+    data: CustomerOrder[];
+    pagination: CustomerOrdersPage["pagination"];
+    counts: CustomerOrdersPage["counts"];
+  }>(`/account/orders${text ? `?${text}` : ""}`);
+  return { orders: result.data, pagination: result.pagination, counts: result.counts };
 }
 
 export async function fetchCustomerOrder(orderId: string): Promise<CustomerOrder> {

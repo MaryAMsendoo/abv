@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Pagination } from "@/components/admin/ui/Pagination";
 import { OrderCard } from "@/components/storefront/account/OrderCard";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -8,9 +9,13 @@ import { PageHeading } from "@/components/ui/PageHeading";
 import { useAuth } from "@/context/auth-context";
 import { fetchCustomerOrders, type CustomerOrder } from "@/services/storefrontApi";
 
+const PAGE_SIZE = 10;
+
 export function CancellationsPage() {
   const { account } = useAuth();
   const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -24,7 +29,11 @@ export function CancellationsPage() {
     setIsLoading(true);
     setLoadError("");
     try {
-      setOrders(await fetchCustomerOrders());
+      const result = await fetchCustomerOrders({ page, limit: PAGE_SIZE, status: "cancelled" });
+      setOrders(result.orders);
+      setTotal(result.pagination.total);
+      // This page emptied (its last order moved elsewhere): step back one.
+      if (result.orders.length === 0 && page > 1) setPage(page - 1);
     } catch (error) {
       setLoadError(
         error instanceof Error ? error.message : "We could not load your orders.",
@@ -32,22 +41,14 @@ export function CancellationsPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [account]);
+  }, [account, page]);
 
   useEffect(() => {
     void loadOrders();
   }, [loadOrders]);
 
-  const cancelledOrders = useMemo(
-    () =>
-      orders
-        .filter((order) => order.status === "cancelled")
-        .sort(
-          (first, second) =>
-            new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime(),
-        ),
-    [orders],
-  );
+  // The server sends only cancelled orders, newest first.
+  const cancelledOrders = orders;
 
   return (
     <div>
@@ -70,11 +71,25 @@ export function CancellationsPage() {
             </Button>
           </div>
         ) : cancelledOrders.length > 0 ? (
-          <ul className="mt-6 grid gap-4">
-            {cancelledOrders.map((order) => (
-              <OrderCard key={order.id} onOrderUpdated={loadOrders} order={order} />
-            ))}
-          </ul>
+          <>
+            <ul className="mt-6 grid gap-4">
+              {cancelledOrders.map((order) => (
+                <OrderCard key={order.id} onOrderUpdated={loadOrders} order={order} />
+              ))}
+            </ul>
+            <div className="mt-6">
+              <Pagination
+                label="cancelled orders"
+                onPageChange={(next) => {
+                  setPage(next);
+                  window.scrollTo({ top: 0 });
+                }}
+                page={page}
+                pageSize={PAGE_SIZE}
+                total={total}
+              />
+            </div>
+          </>
         ) : (
           <div className="mt-6">
             <EmptyState

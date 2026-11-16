@@ -12,7 +12,6 @@ import { Modal } from "@/components/admin/ui/Modal";
 import {
   createRealCategory,
   listRealCategories,
-  listRealProducts,
   updateRealCategory,
   uploadProductImage,
   type RealAdminProduct,
@@ -36,7 +35,6 @@ function toSlug(value: string) {
 
 export function CategoriesPage() {
   const [categories, setCategories] = useState<RealCategory[]>([]);
-  const [products, setProducts] = useState<RealAdminProduct[]>([]);
   const [draft, setDraft] = useState<CategoryDraft>(EMPTY_DRAFT);
   const [uploading, setUploading] = useState(false);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -54,11 +52,10 @@ export function CategoriesPage() {
     let active = true;
     setLoading(true);
     setError("");
-    Promise.all([listRealCategories(), listRealProducts()])
-      .then(([categoryRows, productRows]) => {
+    listRealCategories()
+      .then((categoryRows) => {
         if (!active) return;
         setCategories(categoryRows);
-        setProducts(productRows);
       })
       .catch((requestError: unknown) => {
         if (active) {
@@ -77,9 +74,6 @@ export function CategoriesPage() {
     };
   }, [retry]);
 
-  function productsInCategory(categoryId: string) {
-    return products.filter((product) => product.categoryId === categoryId).length;
-  }
 
   async function submitCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -252,7 +246,7 @@ export function CategoriesPage() {
               ),
             },
             { id: "description", header: "Description", cellClass: "max-w-[24rem] text-muted", render: (category) => category.description || "—" },
-            { id: "products", header: "Products", cellClass: "tabular-nums", render: (category) => productsInCategory(category.id) },
+            { id: "products", header: "Products", cellClass: "tabular-nums", render: (category) => category.productCount ?? 0 },
             {
               id: "visibility",
               header: "On the shop",

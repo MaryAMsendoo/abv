@@ -1,15 +1,15 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
+import { useProductSearch } from "@/components/admin/products/useProductSearch";
 import { Button } from "@/components/ui/Button";
 import { Input, Select, Textarea } from "@/components/ui/Input";
-import type { RealAdminProduct, RealCategory } from "@/services/catalogApi";
+import type { RealCategory } from "@/services/catalogApi";
 import type { CouponInput, CouponScope, StaffCoupon } from "@/services/couponsApi";
 
 type CouponEditorProps = {
   existing: StaffCoupon | null;
   categories: RealCategory[];
-  products: RealAdminProduct[];
   busy: boolean;
   error: string;
   onSave: (input: CouponInput) => void;
@@ -37,7 +37,7 @@ function koboToNaira(value: number | null): string {
   return value === null ? "" : String(Math.round(value / 100));
 }
 
-export function CouponEditor({ existing, categories, products, busy, error, onSave, onCancel }: CouponEditorProps) {
+export function CouponEditor({ existing, categories, busy, error, onSave, onCancel }: CouponEditorProps) {
   const [code, setCode] = useState(existing?.code ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [discountType, setDiscountType] = useState<"percent" | "fixed">(existing?.discountType ?? "percent");
@@ -47,8 +47,13 @@ export function CouponEditor({ existing, categories, products, busy, error, onSa
   const [minimum, setMinimum] = useState(existing ? koboToNaira(existing.minimumSubtotalKobo) : "");
   const [scope, setScope] = useState<CouponScope>(existing?.scope ?? "all");
   const [categoryId, setCategoryId] = useState(existing?.categoryId ?? "");
-  const [productIds, setProductIds] = useState<string[]>(existing?.products.map((product) => product.id) ?? []);
+  // The chosen products, with their names (they may not be in the search results).
+  const [chosen, setChosen] = useState<Array<{ id: string; name: string }>>(
+    existing?.products.map((product) => ({ id: product.id, name: product.name })) ?? [],
+  );
+  const productIds = chosen.map((product) => product.id);
   const [productSearch, setProductSearch] = useState("");
+  const productResults = useProductSearch(productSearch);
   const [startsAt, setStartsAt] = useState(toLocalInput(existing?.startsAt ?? null));
   const [endsAt, setEndsAt] = useState(toLocalInput(existing?.endsAt ?? null));
   const [usageLimit, setUsageLimit] = useState(existing?.usageLimit ? String(existing.usageLimit) : "");
@@ -56,13 +61,7 @@ export function CouponEditor({ existing, categories, products, busy, error, onSa
   const [isActive, setIsActive] = useState(existing?.isActive ?? true);
   const [formError, setFormError] = useState("");
 
-  const matchingProducts = useMemo(() => {
-    const needle = productSearch.trim().toLowerCase();
-    return products
-      .filter((product) => product.publicationState !== "archived")
-      .filter((product) => !needle || product.name.toLowerCase().includes(needle))
-      .slice(0, 30);
-  }, [productSearch, products]);
+  const matchingProducts = productResults.results.filter((product) => product.publicationState !== "archived");
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -180,9 +179,29 @@ export function CouponEditor({ existing, categories, products, busy, error, onSa
                 id="coupon-product-search"
                 label={`Products (${productIds.length} chosen)`}
                 onChange={(event) => setProductSearch(event.target.value)}
-                placeholder="Search products"
+                placeholder="Search products by name"
                 value={productSearch}
               />
+              {chosen.length > 0 && (
+                <ul aria-label="Chosen products" className="flex flex-wrap gap-1.5">
+                  {chosen.map((product) => (
+                    <li
+                      className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-subtle py-1 pl-3 pr-1 text-xs"
+                      key={product.id}
+                    >
+                      {product.name}
+                      <button
+                        aria-label={`Remove ${product.name}`}
+                        className="grid size-5 place-items-center rounded-full text-muted hover:bg-white hover:text-danger"
+                        onClick={() => setChosen((current) => current.filter((entry) => entry.id !== product.id))}
+                        type="button"
+                      >
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <ul className="grid max-h-56 gap-1 overflow-y-auto rounded-md border border-border p-2 text-sm">
                 {matchingProducts.map((product) => (
                   <li key={product.id}>
@@ -190,8 +209,10 @@ export function CouponEditor({ existing, categories, products, busy, error, onSa
                       <input
                         checked={productIds.includes(product.id)}
                         onChange={(event) =>
-                          setProductIds((current) =>
-                            event.target.checked ? [...current, product.id] : current.filter((id) => id !== product.id),
+                          setChosen((current) =>
+                            event.target.checked
+                              ? [...current, { id: product.id, name: product.name }]
+                              : current.filter((entry) => entry.id !== product.id),
                           )
                         }
                         type="checkbox"
@@ -201,7 +222,9 @@ export function CouponEditor({ existing, categories, products, busy, error, onSa
                     </label>
                   </li>
                 ))}
-                {matchingProducts.length === 0 && <li className="text-muted">No products match.</li>}
+                {matchingProducts.length === 0 && (
+                  <li className="text-muted">{productResults.loading ? "Searching…" : "No products match."}</li>
+                )}
               </ul>
             </div>
           )}

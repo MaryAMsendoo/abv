@@ -12,7 +12,7 @@ import { CouponEditor } from "@/components/admin/coupons/CouponEditor";
 import { useStepUp } from "@/components/admin/security/StepUpProvider";
 import { formatDateTime } from "@/data/admin/format";
 import { formatNaira } from "@/lib/currency";
-import { listRealCategories, listRealProducts, type RealAdminProduct, type RealCategory } from "@/services/catalogApi";
+import { listRealCategories, type RealCategory } from "@/services/catalogApi";
 import {
   createCoupon,
   deleteCoupon,
@@ -52,7 +52,6 @@ export function CouponsPage() {
   const confirm = useConfirm();
   const [coupons, setCoupons] = useState<StaffCoupon[] | null>(null);
   const [categories, setCategories] = useState<RealCategory[]>([]);
-  const [products, setProducts] = useState<RealAdminProduct[]>([]);
   const [filter, setFilter] = useState<CouponStatus | "any">("any");
   const [editing, setEditing] = useState<StaffCoupon | "new" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -71,7 +70,6 @@ export function CouponsPage() {
   useEffect(() => {
     void load();
     listRealCategories().then(setCategories).catch(() => setCategories([]));
-    listRealProducts().then(setProducts).catch(() => setProducts([]));
   }, [load]);
 
   const shown = useMemo(
@@ -140,7 +138,6 @@ export function CouponsPage() {
           key={editing === "new" ? "new" : editing.id}
           onCancel={() => setEditing(null)}
           onSave={save}
-          products={products}
         />
         )}
       </Modal>

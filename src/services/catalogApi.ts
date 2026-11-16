@@ -10,6 +10,8 @@ export type RealCategory = {
   imageUrl?: string | null;
   /** Shown from product pages in this category, next to the sizes. */
   sizeGuide?: string;
+  /** How many products it has (staff list only). */
+  productCount?: number;
 };
 
 export type RealAdminProduct = {
@@ -140,9 +142,31 @@ export async function updateRealCategory(
   return category;
 }
 
-export async function listRealProducts(): Promise<RealAdminProduct[]> {
-  const { products } = await api<{ products: RealAdminProduct[] }>("/admin/products");
-  return products;
+export type ProductListParams = {
+  /** Part of the name or slug. */
+  search?: string;
+  categoryId?: string;
+  state?: "draft" | "published" | "archived";
+  page?: number;
+  /** Up to 100; the server's default is 20. */
+  limit?: number;
+};
+
+export type ProductListPage = {
+  products: RealAdminProduct[];
+  pagination: { total: number; page: number; limit: number; totalPages: number };
+};
+
+/** A page of products, newest first: the server searches, filters and pages. */
+export async function listRealProducts(params: ProductListParams = {}): Promise<ProductListPage> {
+  const query = new URLSearchParams();
+  if (params.search?.trim()) query.set("search", params.search.trim());
+  if (params.categoryId) query.set("categoryId", params.categoryId);
+  if (params.state) query.set("state", params.state);
+  if (params.page) query.set("page", String(params.page));
+  if (params.limit) query.set("limit", String(params.limit));
+  const text = query.toString();
+  return api<ProductListPage>(`/admin/products${text ? `?${text}` : ""}`);
 }
 
 export async function updateRealProduct(
