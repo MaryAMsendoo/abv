@@ -4,6 +4,8 @@ A full e-commerce platform for **Attractions by Vera**, a Nigerian fashion and l
 
 **Live demo:** https://abv-two.vercel.app
 
+![Attractions by Vera storefront](docs/screenshots/abv-hero.png)
+
 ## Features
 
 **Storefront**
