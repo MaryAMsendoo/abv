@@ -107,22 +107,6 @@ textarea {
   font: inherit;
 }
 
-/* Admin pages use Roboto (dense tables and forms); the shop keeps Poppins.
-   On body, so pop-ups and messages shown over admin pages match too. */
-body:has(.admin-app) {
-  font-family: var(--font-admin), Arial, Helvetica, sans-serif;
-}
-
-/* Shop page headings in the display serif; admin, the footer and body text
-   keep the sans. Sizes stay as each heading sets them. */
-.storefront main :is(h1, h2) {
-  font-family: var(--font-display), Georgia, "Times New Roman", serif;
-  /* Instrument Serif has a single weight: no faked bold. */
-  font-weight: 400;
-  /* A touch of air between the narrow letters. */
-  letter-spacing: 0.015em;
-}
-
 button,
 a,
 input,

@@ -15,6 +15,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Generates the route types (LayoutProps, PageProps…) that tsc needs.
+      - run: npx next typegen
       - run: npx tsc --noEmit --incremental false
       - run: npm run build
         env:
