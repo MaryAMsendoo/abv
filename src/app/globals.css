@@ -177,6 +177,16 @@ textarea {
   }
 }
 
+/* Toast countdown bar: full width down to nothing. */
+@keyframes abv-toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @keyframes abv-tile-in {
   from {
     opacity: 0;
