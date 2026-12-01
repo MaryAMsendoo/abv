@@ -9,7 +9,8 @@ import { PageHeading } from "@/components/ui/PageHeading";
 import { Icon } from "@/components/shared/Icon";
 import { useToast } from "@/components/ui/Toast";
 import { formatNaira } from "@/lib/currency";
-import { categoryName, findItem, KNOWN_CUSTOMERS, POS_TERMINALS, STAFF, type Sale, type SaleLine } from "./data";
+import { categoryName, findItem, KNOWN_CUSTOMERS, type Sale, type SaleLine } from "./data";
+import { OpenTillCard } from "./Till";
 import { Receipt, ReceiptActions, ScanModal } from "./bits";
 import { usePrototypeStore } from "./store";
 
@@ -34,12 +35,13 @@ function PosFields({
   onReference: (value: string) => void;
   idPrefix: string;
 }) {
+  const { terminals } = usePrototypeStore();
   return (
     <div className="grid gap-3 rounded-md border border-border bg-surface-subtle p-3">
       <Select id={`${idPrefix}-terminal`} label="Which POS was used?" onChange={(event) => onTerminal(event.target.value)} required value={terminal}>
         <option value="">Choose the POS terminal</option>
-        {POS_TERMINALS.map((entry) => (
-          <option key={entry.id} value={entry.id}>{entry.name}</option>
+        {terminals.filter((entry) => entry.active).map((entry) => (
+          <option key={entry.id} value={entry.id}>{entry.name} · {entry.location}</option>
         ))}
       </Select>
       <Input
@@ -57,8 +59,8 @@ function PosFields({
 
 export function SellScreen() {
   const toast = useToast();
-  const { items, recordSale } = usePrototypeStore();
-  const [canDiscount, setCanDiscount] = useState(true);
+  const { items, recordSale, me, can, myShift } = usePrototypeStore();
+  const canDiscount = can.discount;
   const [query, setQuery] = useState("");
   const [lines, setLines] = useState<SaleLine[]>([]);
   const [discount, setDiscount] = useState<{ amount: number; reason: string } | null>(null);
@@ -143,7 +145,8 @@ export function SellScreen() {
             ];
     const sale: Sale = {
       number: `ABV-S${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
-      at: new Date().toISOString(),
+      // Stamped on the sample data's "today" (1 Dec 2026) so date filters line up.
+      at: `2026-12-01T${new Date().toTimeString().slice(0, 8)}`,
       channel: "in_store",
       customer: matched ?? (customerName.trim() || "Walk-in customer"),
       lines,
@@ -151,7 +154,7 @@ export function SellScreen() {
       discountReason: discount?.reason,
       delivery: 0,
       payments,
-      staff: STAFF.name,
+      staff: me.name,
     };
     recordSale(sale);
     setDone(sale);
@@ -172,18 +175,21 @@ export function SellScreen() {
     </button>
   );
 
+  if (!myShift) {
+    return (
+      <div className="mx-auto grid w-full max-w-[var(--content-width-wide)] gap-6">
+        <PageHeading eyebrow="Store sales" title="New store sale" description="Sales are recorded under the person whose till is open." />
+        <OpenTillCard compact />
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width-wide)] gap-6">
       <PageHeading
         eyebrow="Store sales"
         title="New store sale"
-        description="For customers buying at the shop. Stock comes off the same count the website uses, the moment the sale is completed."
-        action={
-          <label className="flex items-center gap-2 rounded-md border border-dashed border-brand-copper/50 bg-white px-3 py-2 text-xs text-foreground">
-            <input checked={canDiscount} onChange={(event) => setCanDiscount(event.target.checked)} type="checkbox" />
-            Prototype: signed-in staff can give discounts
-          </label>
-        }
+        description={`Recorded under ${me.name}'s till (open since ${new Date(myShift.openedAt).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" })}). Stock comes off the moment the sale is completed.`}
       />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">

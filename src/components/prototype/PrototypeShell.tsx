@@ -5,18 +5,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/shared/Icon";
-import { STAFF } from "./data";
-import { PrototypeStoreProvider } from "./store";
+import { PEOPLE } from "./data";
+import { PrototypeStoreProvider, usePrototypeStore } from "./store";
 
-const NAV: Array<{ href: string; label: string; icon: IconName; isNew?: boolean }> = [
+type NavEntry = { href: string; label: string; icon: IconName; isNew?: boolean; show?: "managePos" | "seeCost" };
+
+const NAV: NavEntry[] = [
   { href: "/prototype", label: "About this prototype", icon: "grid" },
+  { href: "/prototype/till", label: "Till: open & close", icon: "lock", isNew: true },
   { href: "/prototype/sell", label: "New store sale", icon: "bag", isNew: true },
   { href: "/prototype/sales", label: "Sales records", icon: "receipt", isNew: true },
-  { href: "/prototype/cash-up", label: "End-of-day cash-up", icon: "lock", isNew: true },
   { href: "/prototype/stock", label: "Stock", icon: "package" },
   { href: "/prototype/reports/categories", label: "Category reports", icon: "chart", isNew: true },
   { href: "/prototype/finance", label: "Finance", icon: "chart" },
-  { href: "/prototype/products/cost-price", label: "Product cost price", icon: "tag", isNew: true },
+  { href: "/prototype/products/cost-price", label: "Product cost price", icon: "tag", isNew: true, show: "seeCost" },
+  { href: "/prototype/settings/pos", label: "Settings · POS terminals", icon: "settings", isNew: true, show: "managePos" },
 ];
 
 function active(pathname: string, href: string) {
@@ -24,6 +27,7 @@ function active(pathname: string, href: string) {
 }
 
 function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  const { can } = usePrototypeStore();
   return (
     <div className="flex h-full flex-col">
       <div className="border-b border-white/10 px-5 py-5">
@@ -34,7 +38,7 @@ function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate?: () =
       </div>
       <nav aria-label="Prototype navigation" className="flex-1 overflow-y-auto px-3 py-5">
         <ul className="grid gap-1">
-          {NAV.map((entry) => {
+          {NAV.filter((entry) => !entry.show || can[entry.show]).map((entry) => {
             const current = active(pathname, entry.href);
             return (
               <li key={entry.href}>
@@ -46,11 +50,9 @@ function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate?: () =
                   href={entry.href}
                   onClick={onNavigate}
                 >
-                  <Icon className="size-[1.125rem] shrink-0" name={entry.icon} />
+                  <Icon className="size-4.5 shrink-0" name={entry.icon} />
                   <span className="flex-1">{entry.label}</span>
-                  {entry.isNew && (
-                    <span className="rounded-full bg-brand-gold/20 px-2 py-0.5 text-[0.6875rem] font-semibold text-brand-gold">New</span>
-                  )}
+                  {entry.isNew && <span className="rounded-full bg-brand-gold/20 px-2 py-0.5 text-[0.6875rem] font-semibold text-brand-gold">New</span>}
                 </Link>
               </li>
             );
@@ -61,9 +63,9 @@ function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate?: () =
   );
 }
 
-/** The admin frame (dark menu, white header) without needing a staff sign-in. */
-export function PrototypeShell({ children }: { children: ReactNode }) {
+function Frame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { me, setMe, myShift } = usePrototypeStore();
   const [open, setOpen] = useState(false);
   const title = [...NAV].sort((a, b) => b.href.length - a.href.length).find((entry) => active(pathname, entry.href))?.label;
 
@@ -84,14 +86,9 @@ export function PrototypeShell({ children }: { children: ReactNode }) {
         <div className="bg-brand-copper px-4 py-2 text-center text-xs font-medium text-white sm:text-sm">
           Prototype for review — sample data only. Changes last until you refresh the page.
         </div>
-        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-4 border-b border-border bg-white px-4 sm:px-6 lg:px-8">
+        <header className="sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-border bg-white px-4 py-2 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <button
-              aria-label="Open menu"
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border lg:hidden"
-              onClick={() => setOpen(true)}
-              type="button"
-            >
+            <button aria-label="Open menu" className="inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border lg:hidden" onClick={() => setOpen(true)} type="button">
               <Icon name="menu" />
             </button>
             <div className="min-w-0">
@@ -99,14 +96,35 @@ export function PrototypeShell({ children }: { children: ReactNode }) {
               <p className="truncate text-sm font-semibold text-foreground">{title ?? "Prototype"}</p>
             </div>
           </div>
-          <p className="hidden text-sm text-foreground sm:block">
-            <span className="font-medium">{STAFF.name}</span> <span className="text-muted">· {STAFF.role}</span>
-          </p>
+          <div className="flex items-center gap-3">
+            <Link
+              className={`hidden items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold sm:inline-flex ${myShift ? "bg-green-50 text-green-800" : "bg-surface text-muted"}`}
+              href="/prototype/till"
+            >
+              <span className={`size-2 rounded-full ${myShift ? "bg-green-500" : "bg-muted/50"}`} />
+              {myShift ? "Till open" : "Till closed"}
+            </Link>
+            <label className="flex items-center gap-2 rounded-md border border-dashed border-brand-copper/50 px-2 py-1 text-xs">
+              <span className="text-muted">Prototype · signed in as</span>
+              <select className="bg-transparent font-semibold text-foreground" onChange={(event) => setMe(event.target.value)} value={me.id}>
+                {PEOPLE.map((person) => (
+                  <option key={person.id} value={person.id}>{person.name} ({person.roleLabel})</option>
+                ))}
+              </select>
+            </label>
+          </div>
         </header>
-        <main className="w-full flex-1 p-4 sm:p-6 lg:p-8">
-          <PrototypeStoreProvider>{children}</PrototypeStoreProvider>
-        </main>
+        <main className="w-full flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
+  );
+}
+
+/** The admin frame (dark menu, white header) without needing a staff sign-in. */
+export function PrototypeShell({ children }: { children: ReactNode }) {
+  return (
+    <PrototypeStoreProvider>
+      <Frame>{children}</Frame>
+    </PrototypeStoreProvider>
   );
 }

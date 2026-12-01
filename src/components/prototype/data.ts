@@ -38,16 +38,36 @@ export const ITEMS: Item[] = [
   { sku: "LINEN-SHIRT-WHITE-M", product: "Linen shirt", variant: "White · M", category: "menswear", price: 16500, cost: 8200, stock: 9 },
 ];
 
-/** The shop's POS terminals, named by the Super Admin in Settings. */
-export const POS_TERMINALS = [
-  { id: "pos-1", name: "POS 1 · Front counter" },
-  { id: "pos-2", name: "POS 2 · Shoe section" },
-  { id: "pos-3", name: "POS 3 · Manager's desk" },
+/** A POS terminal, added and edited by admins in Settings → POS terminals. */
+export type Terminal = {
+  id: string;
+  name: string;
+  location: string;
+  provider: string;
+  terminalId: string;
+  /** The bank account the terminal pays into, to match settlements. */
+  settlesTo: string;
+  active: boolean;
+};
+
+export const POS_TERMINALS: Terminal[] = [
+  { id: "pos-1", name: "POS 1", location: "Front counter", provider: "Bank POS", terminalId: "2033KD91", settlesTo: "Business account ••4821", active: true },
+  { id: "pos-2", name: "POS 2", location: "Shoe section", provider: "Bank POS", terminalId: "2033KF07", settlesTo: "Business account ••4821", active: true },
+  { id: "pos-3", name: "POS 3", location: "Manager's desk", provider: "Agency POS", terminalId: "AP-55190", settlesTo: "Savings account ••0937", active: true },
 ];
 
-export function terminalName(id?: string) {
-  return POS_TERMINALS.find((terminal) => terminal.id === id)?.name ?? "POS";
+export function terminalLabel(terminal?: Terminal) {
+  return terminal ? `${terminal.name} · ${terminal.location}` : "POS";
 }
+
+export type Role = "super_admin" | "sub_admin" | "staff";
+
+/** Sample people, to see each role's view. */
+export const PEOPLE: Array<{ id: string; name: string; role: Role; roleLabel: string }> = [
+  { id: "grace", name: "Grace Eze", role: "super_admin", roleLabel: "Super Admin" },
+  { id: "blessing", name: "Blessing Okafor", role: "sub_admin", roleLabel: "Admin · Store manager" },
+  { id: "samuel", name: "Samuel Ade", role: "staff", roleLabel: "Sales staff" },
+];
 
 export const STAFF = { name: "Blessing Okafor", role: "Store manager" };
 
@@ -107,10 +127,25 @@ export const PAY_LABEL: Record<PayMethod, string> = {
   pos: "POS",
 };
 
-export const CASH_UP_HISTORY = [
-  { day: "2026-11-30", closedBy: "Blessing Okafor", expectedCash: 33000, countedCash: 33000, expectedPos: 18000, countedPos: 18000 },
-  { day: "2026-11-29", closedBy: "Samuel Ade", expectedCash: 71500, countedCash: 70500, expectedPos: 52000, countedPos: 52000, note: "NGN 1,000 given as change twice by mistake" },
-  { day: "2026-11-28", closedBy: "Blessing Okafor", expectedCash: 48000, countedCash: 48000, expectedPos: 96500, countedPos: 96500 },
+/** A till session: opened by one person, every in-store sale is recorded under it, then closed with a count. */
+export type Shift = {
+  id: string;
+  staff: string;
+  openedAt: string;
+  float: number;
+  closedAt?: string;
+  sales: string[];
+  expectedCash?: number;
+  countedCash?: number;
+  expectedPos?: number;
+  countedPos?: number;
+  note?: string;
+};
+
+export const CLOSED_SHIFTS: Shift[] = [
+  { id: "s3", staff: "Samuel Ade", openedAt: "2026-11-30T09:02:00", closedAt: "2026-11-30T18:10:00", float: 10000, sales: ["ABV-S7JZX3"], expectedCash: 43000, countedCash: 43000, expectedPos: 0, countedPos: 0 },
+  { id: "s2", staff: "Blessing Okafor", openedAt: "2026-11-30T09:00:00", closedAt: "2026-11-30T18:05:00", float: 5000, sales: ["ABV-S7JY88"], expectedCash: 5000, countedCash: 5000, expectedPos: 18000, countedPos: 18000 },
+  { id: "s1", staff: "Samuel Ade", openedAt: "2026-11-29T09:05:00", closedAt: "2026-11-29T18:02:00", float: 10000, sales: [], expectedCash: 81500, countedCash: 80500, expectedPos: 52000, countedPos: 52000, note: "NGN 1,000 given as change twice by mistake" },
 ];
 
 export type StockFlag = {

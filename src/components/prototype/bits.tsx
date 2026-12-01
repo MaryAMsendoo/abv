@@ -7,7 +7,71 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { formatNaira } from "@/lib/currency";
-import { item, PAY_LABEL, saleSubtotal, saleTotal, terminalName, type Channel, type Item, type Payment, type Sale } from "./data";
+import { item, PAY_LABEL, saleSubtotal, saleTotal, type Channel, type Item, type Payment, type Sale } from "./data";
+import { usePrototypeStore, useTerminalLabel } from "./store";
+
+export type DateRange = { from: string; to: string; label: string; days: number };
+
+const TODAY = "2026-12-01";
+function shift(day: string, days: number) {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+export function rangeFor(preset: string, custom?: { from: string; to: string }): DateRange {
+  const nice = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-NG", { day: "numeric", month: "short", timeZone: "UTC" });
+  const make = (from: string, to: string, name: string) => ({
+    from,
+    to,
+    days: Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1,
+    label: from === to ? `${name} · ${nice(from)}` : `${name} · ${nice(from)} – ${nice(to)}`,
+  });
+  if (preset === "today") return make(TODAY, TODAY, "Today");
+  if (preset === "7") return make(shift(TODAY, -6), TODAY, "Last 7 days");
+  if (preset === "month") return make("2026-12-01", TODAY, "This month");
+  if (preset === "last-month") return make("2026-11-01", "2026-11-30", "Last month");
+  if (preset === "custom" && custom?.from && custom.to && custom.from <= custom.to) return make(custom.from, custom.to, "Custom");
+  return make(shift(TODAY, -29), TODAY, "Last 30 days");
+}
+
+/** Date filter used on every report: quick choices, or any from–to range. */
+export function DateFilter({ value, onChange }: { value: DateRange; onChange: (range: DateRange) => void }) {
+  const [preset, setPreset] = useState("30");
+  const [custom, setCustom] = useState({ from: shift(TODAY, -13), to: TODAY });
+  const control = "min-h-10 rounded-md border border-border bg-white px-3 text-sm";
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="sr-only" htmlFor="date-preset">Dates</label>
+      <select
+        className={control}
+        id="date-preset"
+        onChange={(event) => {
+          setPreset(event.target.value);
+          onChange(rangeFor(event.target.value, custom));
+        }}
+        value={preset}
+      >
+        <option value="today">Today</option>
+        <option value="7">Last 7 days</option>
+        <option value="30">Last 30 days</option>
+        <option value="month">This month</option>
+        <option value="last-month">Last month</option>
+        <option value="custom">Custom dates…</option>
+      </select>
+      {preset === "custom" && (
+        <>
+          <input aria-label="From" className={control} max={custom.to} onChange={(event) => { const next = { ...custom, from: event.target.value }; setCustom(next); onChange(rangeFor("custom", next)); }} type="date" value={custom.from} />
+          <span className="text-sm text-muted">to</span>
+          <input aria-label="To" className={control} max={TODAY} min={custom.from} onChange={(event) => { const next = { ...custom, to: event.target.value }; setCustom(next); onChange(rangeFor("custom", next)); }} type="date" value={custom.to} />
+        </>
+      )}
+      <span className="text-sm text-muted">{value.label}</span>
+    </div>
+  );
+}
+
+/** Sample report figures are for 30 days; other ranges scale them (prototype only). */
+export function scaleFor(range: DateRange) {
+  return range.days / 30;
+}
 
 export type ChannelFilter = "all" | Channel;
 
@@ -92,6 +156,7 @@ const PAY_STYLE: Record<Payment["method"], string> = {
 
 /** One badge per payment: Paystack, Bank transfer, Cash or POS (with its terminal). */
 export function PaymentBadges({ payments, showAmounts = false }: { payments: Payment[]; showAmounts?: boolean }) {
+  const { terminals } = usePrototypeStore();
   return (
     <span className="flex flex-wrap gap-1">
       {payments.map((payment, index) => (
@@ -100,7 +165,7 @@ export function PaymentBadges({ payments, showAmounts = false }: { payments: Pay
           key={`${payment.method}-${index}`}
           title={payment.reference ? `Reference ${payment.reference}` : undefined}
         >
-          {payment.method === "pos" ? terminalName(payment.terminal).split(" · ")[0] : PAY_LABEL[payment.method]}
+          {payment.method === "pos" ? (terminals.find((terminal) => terminal.id === payment.terminal)?.name ?? "POS") : PAY_LABEL[payment.method]}
           {showAmounts && payments.length > 1 && <span className="font-normal">· {formatNaira(payment.amount)}</span>}
         </span>
       ))}
@@ -110,24 +175,20 @@ export function PaymentBadges({ payments, showAmounts = false }: { payments: Pay
 
 /** The receipt a customer gets: logo on top, the monogram faintly repeated behind. */
 export function Receipt({ sale }: { sale: Sale }) {
+  const terminalName = useTerminalLabel();
   const total = saleTotal(sale);
   const paid = sale.payments.reduce((sum, payment) => sum + payment.amount, 0);
   return (
     <div className="relative mx-auto w-full max-w-sm overflow-hidden rounded-lg border border-border bg-white text-foreground shadow-sm">
-      {/* Faint repeating monogram, like security paper. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.09] mix-blend-multiply grayscale invert"
-        style={{
-          backgroundImage: "url(/assets/logo-symbol.png)",
-          backgroundRepeat: "repeat",
-          backgroundSize: "56px 56px",
-          backgroundPosition: "12px 12px",
-          transform: "rotate(-12deg) scale(1.4)",
-        }}
-      />
+      {/* A few faint monograms, spaced well apart, like security paper. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 grid grid-cols-3 content-evenly justify-items-center gap-y-16 px-4 opacity-[0.06] mix-blend-multiply grayscale invert">
+        {Array.from({ length: 9 }, (_, index) => (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img alt="" className={`size-14 -rotate-12 ${index % 2 ? "translate-y-10" : ""}`} key={index} src="/assets/logo-symbol.png" />
+        ))}
+      </div>
       <div className="relative">
-        <div className="h-1.5 bg-gradient-to-r from-brand-copper via-brand-gold to-brand-copper" />
+        <div className="h-1.5 bg-linear-to-r from-brand-copper via-brand-gold to-brand-copper" />
         <div className="grid justify-items-center gap-1 px-6 pb-4 pt-5 text-center">
           <Image alt="Attractions by Vera" className="h-auto w-40" height={94} src="/assets/abv-logo.png" width={400} />
           <p className="text-xs text-muted">[Store address from Settings] · +234 803 785 8334</p>

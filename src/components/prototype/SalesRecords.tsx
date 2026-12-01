@@ -7,19 +7,25 @@ import { StatCard, StatGrid } from "@/components/admin/ui/StatCard";
 import { Select } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { formatNaira } from "@/lib/currency";
-import { item, POS_TERMINALS, saleTotal, type Sale } from "./data";
-import { ChannelBadge, ChannelTabs, ExportButtons, PaymentBadges, Receipt, ReceiptActions, type ChannelFilter } from "./bits";
+import { item, saleTotal, type Sale } from "./data";
+import { ChannelBadge, ChannelTabs, DateFilter, ExportButtons, PaymentBadges, rangeFor, Receipt, ReceiptActions, type ChannelFilter } from "./bits";
 import { usePrototypeStore } from "./store";
 
 export function SalesRecords() {
-  const { sales } = usePrototypeStore();
+  const { sales, terminals } = usePrototypeStore();
   const [channel, setChannel] = useState<ChannelFilter>("all");
   const [method, setMethod] = useState("all");
+  const [range, setRange] = useState(() => rangeFor("30"));
   const [open, setOpen] = useState<Sale | null>(null);
 
   const rows = useMemo(
     () =>
       sales
+        // The sample data's "today" is 1 Dec 2026; new sales are stamped with it too.
+        .filter((sale) => {
+          const day = sale.at.slice(0, 10);
+          return day >= range.from && day <= range.to;
+        })
         .filter((sale) => channel === "all" || sale.channel === channel)
         .filter((sale) =>
           method === "all"
@@ -28,7 +34,7 @@ export function SalesRecords() {
               ? sale.payments.some((payment) => payment.terminal === method)
               : sale.payments.some((payment) => payment.method === method),
         ),
-    [sales, channel, method],
+    [sales, channel, method, range],
   );
   const total = rows.reduce((sum, sale) => sum + saleTotal(sale), 0);
   const inStore = rows.filter((sale) => sale.channel === "in_store");
@@ -41,6 +47,7 @@ export function SalesRecords() {
         description="Every sale in one place: online orders (Paystack or bank transfer) and sales made at the shop (cash or POS)."
         action={<ExportButtons sheets="Sales, Items sold, Payments" what="these sales" />}
       />
+      <DateFilter onChange={setRange} value={range} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <ChannelTabs onChange={setChannel} value={channel} />
         <div className="w-64">
@@ -53,8 +60,8 @@ export function SalesRecords() {
             <optgroup label="In-store">
               <option value="cash">Cash</option>
               <option value="pos">POS (any terminal)</option>
-              {POS_TERMINALS.map((terminal) => (
-                <option key={terminal.id} value={terminal.id}>{terminal.name}</option>
+              {terminals.map((terminal) => (
+                <option key={terminal.id} value={terminal.id}>{terminal.name} · {terminal.location}</option>
               ))}
             </optgroup>
           </Select>

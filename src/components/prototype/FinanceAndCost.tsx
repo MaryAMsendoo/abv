@@ -11,7 +11,9 @@ import { PageHeading } from "@/components/ui/PageHeading";
 import { useToast } from "@/components/ui/Toast";
 import { formatNaira } from "@/lib/currency";
 import { CATEGORY_STATS } from "./data";
-import { ChannelTabs, Delta, ExportButtons, PaymentBadges, type ChannelFilter } from "./bits";
+import { ChannelTabs, DateFilter, Delta, ExportButtons, PaymentBadges, rangeFor, scaleFor, type ChannelFilter } from "./bits";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { usePrototypeStore } from "./store";
 
 const METHODS = [
   { key: "paystack", payment: { method: "paystack" as const, amount: 0 }, channel: "online", count: 64, amount: 2_640_000, fees: 39_600, note: "Card / bank / USSD via Paystack" },
@@ -23,18 +25,27 @@ const METHODS = [
 ];
 
 export function FinanceProto() {
+  const { can, terminals } = usePrototypeStore();
   const [channel, setChannel] = useState<ChannelFilter>("all");
-  const rows = METHODS.filter((method) => channel === "all" || method.channel === channel);
+  const [range, setRange] = useState(() => rangeFor("30"));
+  const scale = scaleFor(range);
+  const rows = METHODS.filter((method) => channel === "all" || method.channel === channel).map((row) => ({
+    ...row,
+    count: Math.max(Math.round(row.count * scale), 1),
+    amount: Math.round(row.amount * scale),
+    fees: Math.round(row.fees * scale),
+    note: row.payment.method === "pos" ? (terminals.find((terminal) => terminal.id === row.key)?.location ?? row.note) : row.note,
+  }));
   const received = rows.reduce((sum, row) => sum + row.amount, 0);
   const fees = rows.reduce((sum, row) => sum + row.fees, 0);
-  const sales = CATEGORY_STATS.reduce((sum, row) => sum + (channel === "all" ? row.sales : channel === "online" ? row.online : row.inStore), 0);
+  const sales = CATEGORY_STATS.reduce((sum, row) => sum + (channel === "all" ? row.sales : channel === "online" ? row.online : row.inStore), 0) * scale;
   const cost = CATEGORY_STATS.reduce((sum, row) => {
     const part = channel === "all" ? row.sales : channel === "online" ? row.online : row.inStore;
     return sum + row.cost * (part / row.sales);
-  }, 0);
+  }, 0) * scale;
   const profit = Math.round(sales - cost - fees);
-  const online = METHODS.filter((row) => row.channel === "online").reduce((sum, row) => sum + row.amount, 0);
-  const inStore = METHODS.filter((row) => row.channel === "in_store").reduce((sum, row) => sum + row.amount, 0);
+  const online = Math.round(METHODS.filter((row) => row.channel === "online").reduce((sum, row) => sum + row.amount, 0) * scale);
+  const inStore = Math.round(METHODS.filter((row) => row.channel === "in_store").reduce((sum, row) => sum + row.amount, 0) * scale);
 
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-6">
@@ -46,14 +57,19 @@ export function FinanceProto() {
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ChannelTabs onChange={setChannel} value={channel} />
-        <p className="text-sm text-muted">Last 30 days · 2 Nov – 1 Dec 2026</p>
+        <DateFilter onChange={setRange} value={range} />
       </div>
       <StatGrid>
         <StatCard hint={`Online ${formatNaira(online)} · In-store ${formatNaira(inStore)}`} label="Money received" trend={<Delta value={9.4} />} value={formatNaira(received)} />
         <StatCard hint="Paystack and POS charges" label="Fees" value={formatNaira(fees)} />
-        <StatCard hint="Sales − cost price − fees" label="Profit" value={formatNaira(profit)} />
-        <StatCard hint="Closed days that didn't balance" label="Cash-up differences" value={channel === "online" ? "—" : `${formatNaira(1000)} short`} />
+        {can.seeCost ? (
+          <StatCard hint="Sales − cost price − fees" label="Profit" value={formatNaira(profit)} />
+        ) : (
+          <StatCard hint="Money received minus fees" label="Received after fees" value={formatNaira(received - fees)} />
+        )}
+        <StatCard hint="Closed tills that didn't balance" label="Till differences" value={channel === "online" ? "—" : `${formatNaira(1000)} short`} />
       </StatGrid>
+      {!can.seeCost && <p className="rounded-md bg-surface px-4 py-2.5 text-xs text-muted">Profit and cost figures are shown to the Super Admin only.</p>}
       <DataTable
         caption="Money received by payment method"
         columns={[
@@ -103,6 +119,14 @@ type Colour = { name: string; price: string; cost: string; units: Record<string,
  * colour's first photo (the first colour uses the main price and main cost).
  */
 export function CostPrice() {
+  const { can } = usePrototypeStore();
+  if (!can.seeCost) {
+    return <EmptyState description="Cost prices are visible to the Super Admin only. Other admins see the product page without the cost fields." title="Super Admin only" />;
+  }
+  return <CostPriceEditor />;
+}
+
+function CostPriceEditor() {
   const toast = useToast();
   const [mainPrice, setMainPrice] = useState("28500");
   const [mainCost, setMainCost] = useState("15000");
@@ -122,7 +146,7 @@ export function CostPrice() {
       <PageHeading
         eyebrow="Products"
         title="Cost price"
-        description="Cost price goes in the same places as price on the product page you already use: a main cost for the product, and a different cost for a colour only if it differs. Only staff who can see Finance see cost prices."
+        description="Cost price goes in the same places as price on the product page you already use: a main cost for the product, and a different cost for a colour only if it differs. Only the Super Admin sees cost prices."
       />
       <Card className="grid gap-5">
         <div>

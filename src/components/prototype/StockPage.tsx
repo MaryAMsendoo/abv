@@ -195,7 +195,7 @@ export function StockPage() {
       </Modal>
 
       <Modal
-        description="Scan or type the barcode on the supplier's tag. Each colour and size usually has its own barcode, so link each one separately."
+        description="Only for items that arrived with a barcode already printed on them."
         footer={
           <div className="flex justify-end gap-2">
             <Button onClick={() => setLinking(null)} variant="outline">Cancel</Button>
@@ -218,9 +218,21 @@ export function StockPage() {
         size="md"
         title={linking ? `Link supplier barcode · ${linking.product} (${linking.variant})` : "Link barcode"}
       >
-        <p className="text-sm text-muted">
-          {linking?.supplierBarcode ? `Currently linked: ${linking.supplierBarcode}. Scanning a new one replaces it.` : "No supplier barcode linked yet. Items without one just use our printed label."}
-        </p>
+        {linking && (
+          <div className="grid gap-4 text-sm">
+            <p className="text-muted">
+              The supplier&apos;s barcode is just a number our system has never seen. Linking tells the system once: <strong className="text-foreground">“this number = {linking.product}, {linking.variant}”</strong>. After that, scanning the supplier&apos;s tag works exactly like scanning our own label.
+            </p>
+            <ol className="grid gap-2">
+              <li className="flex gap-3 rounded-md bg-surface px-3 py-2"><span className="font-bold text-brand-copper">1</span>Pick up one unit of <strong>{linking.product} · {linking.variant}</strong> (you chose it from this row).</li>
+              <li className="flex gap-3 rounded-md bg-surface px-3 py-2"><span className="font-bold text-brand-copper">2</span>Scan the barcode already printed on its tag or box.</li>
+              <li className="flex gap-3 rounded-md bg-surface px-3 py-2"><span className="font-bold text-brand-copper">3</span>Done. Every other unit with the same tag now scans as this item. Do this once per colour and size.</li>
+            </ol>
+            <p className="text-xs text-muted">
+              {linking.supplierBarcode ? `Linked now: ${linking.supplierBarcode}. Scanning a different tag replaces it.` : "Not linked yet. You can skip this: our printed label always works."}
+            </p>
+          </div>
+        )}
       </Modal>
 
       <Modal

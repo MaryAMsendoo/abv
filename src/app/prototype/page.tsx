@@ -5,7 +5,8 @@ import { PageHeading } from "@/components/ui/PageHeading";
 const SCREENS = [
   { href: "/prototype/sell", title: "New store sale", text: "Record a walk-in sale: search or scan items, optional customer, cash / POS (terminal + reference) / split, discounts with permission, then the receipt. Stock comes off straight away." },
   { href: "/prototype/sales", title: "Sales records", text: "Online (Paystack, bank transfer) and in-store (cash, each POS) sales together, with clear payment badges, filters and Excel / PDF export." },
-  { href: "/prototype/cash-up", title: "End-of-day cash-up", text: "Count the cash drawer and enter each POS terminal's end-of-day total; differences are flagged and need a note." },
+  { href: "/prototype/till", title: "Till: open & close", text: "Each person opens their till (counting their starting cash) before selling; sales are recorded under them. Closing shows what they should hand over, then everything clears for the next session." },
+  { href: "/prototype/settings/pos", title: "Settings · POS terminals", text: "Admins add and edit the shop's POS machines: name, where it is, terminal ID, provider, and the account it pays into." },
   { href: "/prototype/stock", title: "Stock", text: "The existing Stock page plus: in-store sales in each item's history, counts to review, receiving stock by scanning, printing labels and linking supplier barcodes." },
   { href: "/prototype/reports/categories", title: "Category reports", text: "Sales, profit and margin for each category vs the previous period, online vs in-store. Open one category for its full report." },
   { href: "/prototype/finance", title: "Finance", text: "Money received by channel, method and POS terminal, fees, profit, and Excel / PDF export." },
@@ -16,9 +17,9 @@ export default function PrototypeHome() {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
-        eyebrow="Prototype · round 2"
+        eyebrow="Prototype · round 3"
         title="In-store sales, category reports and exports"
-        description="A clickable preview built with the real admin components and sample data. Things you do here (sales, stock changes) carry across the screens until you refresh."
+        description="A clickable preview built with the real admin components and sample data. Things you do here (opening the till, sales, stock changes) carry across the screens until you refresh. Use “signed in as” at the top to see the Super Admin, Admin and sales staff views."
       />
       <div className="grid gap-4 md:grid-cols-2">
         {SCREENS.map((screen) => (
@@ -45,6 +46,10 @@ export default function PrototypeHome() {
       <Card>
         <h2 className="text-lg font-semibold text-foreground">Decisions so far</h2>
         <ul className="mt-3 grid gap-2 text-sm leading-6 text-foreground/85">
+          <li>• Staff must open their till before recording a sale; each sale is recorded under that person until they close it.</li>
+          <li>• Admins add and edit POS terminals in Settings; old ones are switched off, not deleted.</li>
+          <li>• Every report has date filters (today, last 7 / 30 days, this or last month, or any dates).</li>
+          <li>• Cost price, profit and margin are visible to the Super Admin only.</li>
           <li>• In-store sales take stock off the same count as the website, the moment the sale is completed.</li>
           <li>• If the system shows too little stock, the sale still goes through and is flagged on the Stock page to recount.</li>
           <li>• POS payments need the terminal and the reference from the POS slip.</li>
