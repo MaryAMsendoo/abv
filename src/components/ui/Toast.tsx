@@ -95,7 +95,7 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
 
   return (
     <div
-      className={`pointer-events-auto relative w-full max-w-md overflow-hidden rounded-xl border shadow-xl shadow-black/10 motion-safe:animate-[abv-toast-in_250ms_cubic-bezier(0.23,1,0.32,1)] ${style.card}`}
+      className={`pointer-events-auto relative w-full max-w-[22rem] overflow-hidden rounded-xl border shadow-xl shadow-black/10 motion-safe:animate-[abv-toast-in_250ms_cubic-bezier(0.23,1,0.32,1)] ${style.card}`}
       onBlur={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onMouseEnter={() => setPaused(true)}
@@ -109,17 +109,17 @@ function ToastCard({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number)
       <img
         alt=""
         aria-hidden
-        className="pointer-events-none absolute -right-4 top-1/2 size-36 -translate-y-1/2 select-none opacity-[0.14] mix-blend-multiply grayscale invert"
+        className="pointer-events-none absolute -right-5 top-1/2 size-32 -translate-y-1/2 select-none opacity-[0.14] mix-blend-multiply grayscale invert"
         src="/assets/logo-symbol.png"
       />
 
-      <div className="relative flex items-start gap-3.5 py-4 pl-4 pr-2.5">
+      <div className="relative flex min-h-24 items-start gap-3.5 pb-6 pl-5 pr-3 pt-5">
         <span className={`mt-0.5 ${style.accent}`}>
           <ToneIcon tone={toast.tone} />
         </span>
         <div className="min-w-0 flex-1">
           <p className={`text-lg font-semibold leading-7 ${style.accent}`}>{toast.title}</p>
-          <p className="mt-0.5 text-[0.9375rem] leading-6 text-foreground/80">
+          <p className="mt-1 break-words text-[0.9375rem] leading-6 text-foreground/80">
             {toast.message}
             {toast.action && (
               <>
@@ -188,7 +188,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex flex-col items-center gap-3 px-3 sm:inset-x-auto sm:right-5 sm:top-5 sm:w-[28rem] sm:items-end"
+        className="pointer-events-none fixed inset-x-0 top-3 z-[60] flex flex-col items-center gap-3 px-3 sm:inset-x-auto sm:right-5 sm:top-5 sm:w-[22rem] sm:items-end sm:px-0"
         role="status"
       >
         {toasts.map((toast) => (
