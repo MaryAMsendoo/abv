@@ -1,0 +1,153 @@
+"use client";
+
+import { useState } from "react";
+import { DataTable } from "@/components/admin/ui/DataTable";
+import { StatCard, StatGrid } from "@/components/admin/ui/StatCard";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { PageHeading } from "@/components/ui/PageHeading";
+import { useToast } from "@/components/ui/Toast";
+import { formatNaira } from "@/lib/currency";
+import { CATEGORY_STATS, ITEMS } from "./data";
+import { ChannelTabs, Delta, ExportButtons, type ChannelFilter } from "./bits";
+
+const METHODS = [
+  { key: "paystack", label: "Paystack", channel: "online", count: 64, amount: 2_640_000, fees: 39_600 },
+  { key: "bank_transfer", label: "Bank transfer", channel: "online", count: 11, amount: 655_000, fees: 0 },
+  { key: "cash", label: "Cash", channel: "in_store", count: 38, amount: 712_500, fees: 0 },
+  { key: "pos", label: "POS", channel: "in_store", count: 29, amount: 849_000, fees: 4_245 },
+] as const;
+
+export function FinanceProto() {
+  const [channel, setChannel] = useState<ChannelFilter>("all");
+  const rows = METHODS.filter((method) => channel === "all" || method.channel === channel);
+  const received = rows.reduce((sum, row) => sum + row.amount, 0);
+  const fees = rows.reduce((sum, row) => sum + row.fees, 0);
+  const sales = CATEGORY_STATS.reduce((sum, row) => sum + (channel === "all" ? row.sales : channel === "online" ? row.online : row.inStore), 0);
+  const cost = CATEGORY_STATS.reduce((sum, row) => {
+    const part = channel === "all" ? row.sales : channel === "online" ? row.online : row.inStore;
+    return sum + row.cost * (part / row.sales);
+  }, 0);
+  const profit = Math.round(sales - cost - fees);
+
+  return (
+    <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-6">
+      <PageHeading
+        eyebrow="Finance"
+        title="Finance"
+        description="Money received online and at the shop, fees, and profit after cost price. Download any period as Excel or PDF."
+        action={<ExportButtons sheets="Summary, Payments, Daily totals, Refunds, Cash-ups" what="the finance report" />}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ChannelTabs onChange={setChannel} value={channel} />
+        <p className="text-sm text-muted">Last 30 days · 2 Nov – 1 Dec 2026</p>
+      </div>
+      <StatGrid>
+        <StatCard label="Money received" trend={<Delta value={9.4} />} value={formatNaira(received)} />
+        <StatCard hint="Paystack and POS charges" label="Fees" value={formatNaira(fees)} />
+        <StatCard hint="Sales − cost price − fees" label="Profit" value={formatNaira(profit)} />
+        <StatCard hint="Closed days that didn't balance" label="Cash-up differences" value={channel === "online" ? "—" : `${formatNaira(1000)} short`} />
+      </StatGrid>
+      <DataTable
+        caption="Money received by payment method"
+        columns={[
+          { id: "method", header: "Method", render: (row) => row.label },
+          { id: "channel", header: "Channel", hideBelow: "sm", render: (row) => (row.channel === "online" ? "Online" : "In-store") },
+          { id: "count", header: "Payments", cellClass: "tabular-nums", render: (row) => row.count },
+          { id: "amount", header: "Received", cellClass: "tabular-nums font-semibold", render: (row) => formatNaira(row.amount) },
+          { id: "fees", header: "Fees", hideBelow: "md", cellClass: "tabular-nums", render: (row) => (row.fees ? formatNaira(row.fees) : "—") },
+        ]}
+        rowKey={(row) => row.key}
+        rows={[...rows]}
+      />
+      <Card>
+        <h2 className="text-lg font-semibold">What the exports contain</h2>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="rounded-md border border-border p-4">
+            <p className="font-semibold">Excel (.xlsx)</p>
+            <ul className="mt-2 grid gap-1 text-sm text-muted">
+              <li>• <strong className="text-foreground">Summary</strong>: totals, fees, profit, by channel</li>
+              <li>• <strong className="text-foreground">Payments</strong>: every payment, method, reference</li>
+              <li>• <strong className="text-foreground">Daily totals</strong>: one row per day</li>
+              <li>• <strong className="text-foreground">Refunds</strong> and <strong className="text-foreground">Cash-ups</strong></li>
+            </ul>
+            <p className="mt-2 text-xs text-muted">Real numbers and dates, so you can sort, filter and add your own formulas.</p>
+          </div>
+          <div className="rounded-md border border-border p-4">
+            <p className="font-semibold">PDF</p>
+            <ul className="mt-2 grid gap-1 text-sm text-muted">
+              <li>• Branded with the logo and the period</li>
+              <li>• Summary figures, then tables by method and by day</li>
+              <li>• Page numbers and “generated by / on” in the footer</li>
+            </ul>
+            <p className="mt-2 text-xs text-muted">Ready to print or send to an accountant.</p>
+          </div>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+export function CostPrice() {
+  const toast = useToast();
+  const variants = ITEMS.filter((entry) => entry.product === "Ada wrap dress" || entry.product === "Kemi block heels");
+  const [costs, setCosts] = useState<Record<string, string>>(Object.fromEntries(variants.map((entry) => [entry.sku, String(entry.cost)])));
+
+  return (
+    <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-6">
+      <PageHeading
+        eyebrow="Products"
+        title="Cost price"
+        description="Each item gets a cost price (what you paid for it) next to its selling price. Reports use it to show profit and margin. Only staff who can see finance see cost prices."
+      />
+      <Card className="grid gap-4">
+        <div>
+          <p className="text-xs text-muted">Editing product (excerpt of the product page)</p>
+          <h2 className="text-lg font-semibold">Variants, prices and cost</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[36rem] text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
+                <th className="py-2 pr-3">Item</th>
+                <th className="py-2 pr-3">Selling price</th>
+                <th className="py-2 pr-3">Cost price</th>
+                <th className="py-2 pr-3">Profit each</th>
+                <th className="py-2">Margin</th>
+              </tr>
+            </thead>
+            <tbody>
+              {variants.map((entry) => {
+                const cost = Number(costs[entry.sku] || 0);
+                const profit = entry.price - cost;
+                const margin = (profit / entry.price) * 100;
+                return (
+                  <tr className="border-b border-border last:border-0" key={entry.sku}>
+                    <td className="py-3 pr-3">
+                      <p className="font-medium">{entry.product}</p>
+                      <p className="text-xs text-muted">{entry.variant} · {entry.sku}</p>
+                    </td>
+                    <td className="py-3 pr-3 tabular-nums">{formatNaira(entry.price)}</td>
+                    <td className="w-40 py-3 pr-3">
+                      <input
+                        aria-label={`Cost price for ${entry.product}, ${entry.variant}`}
+                        className="min-h-10 w-full rounded-md border border-border bg-surface px-3 text-sm tabular-nums focus:border-brand-copper focus:bg-white"
+                        inputMode="numeric"
+                        onChange={(event) => setCosts((current) => ({ ...current, [entry.sku]: event.target.value.replace(/\D/g, "") }))}
+                        value={costs[entry.sku]}
+                      />
+                    </td>
+                    <td className={`py-3 pr-3 tabular-nums ${profit < 0 ? "text-danger" : ""}`}>{formatNaira(profit)}</td>
+                    <td className={`py-3 font-semibold tabular-nums ${margin < 20 ? "text-amber-700" : "text-success"}`}>{margin.toFixed(0)}%</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-muted">Margins under 20% show in amber. Items without a cost price are left out of profit figures and listed in reports as “cost missing”.</p>
+        <Button className="justify-self-end" onClick={() => toast("Cost prices saved.", { tone: "success" })} variant="secondary">Save</Button>
+      </Card>
+    </div>
+  );
+}
