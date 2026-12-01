@@ -7,20 +7,28 @@ import { StatCard, StatGrid } from "@/components/admin/ui/StatCard";
 import { Select } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { formatNaira } from "@/lib/currency";
-import { item, paymentSummary, SALES, saleTotal, type Sale } from "./data";
-import { ChannelBadge, ChannelTabs, ExportButtons, Receipt, ReceiptActions, type ChannelFilter } from "./bits";
+import { item, POS_TERMINALS, saleTotal, type Sale } from "./data";
+import { ChannelBadge, ChannelTabs, ExportButtons, PaymentBadges, Receipt, ReceiptActions, type ChannelFilter } from "./bits";
+import { usePrototypeStore } from "./store";
 
 export function SalesRecords() {
+  const { sales } = usePrototypeStore();
   const [channel, setChannel] = useState<ChannelFilter>("all");
   const [method, setMethod] = useState("all");
   const [open, setOpen] = useState<Sale | null>(null);
 
   const rows = useMemo(
     () =>
-      SALES.filter((sale) => channel === "all" || sale.channel === channel).filter(
-        (sale) => method === "all" || sale.payments.some((payment) => payment.method === method),
-      ),
-    [channel, method],
+      sales
+        .filter((sale) => channel === "all" || sale.channel === channel)
+        .filter((sale) =>
+          method === "all"
+            ? true
+            : method.startsWith("pos-")
+              ? sale.payments.some((payment) => payment.terminal === method)
+              : sale.payments.some((payment) => payment.method === method),
+        ),
+    [sales, channel, method],
   );
   const total = rows.reduce((sum, sale) => sum + saleTotal(sale), 0);
   const inStore = rows.filter((sale) => sale.channel === "in_store");
@@ -30,18 +38,25 @@ export function SalesRecords() {
       <PageHeading
         eyebrow="Store sales"
         title="Sales records"
-        description="Every sale in one place: online orders and sales made at the shop."
+        description="Every sale in one place: online orders (Paystack or bank transfer) and sales made at the shop (cash or POS)."
         action={<ExportButtons sheets="Sales, Items sold, Payments" what="these sales" />}
       />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <ChannelTabs onChange={setChannel} value={channel} />
-        <div className="w-56">
+        <div className="w-64">
           <Select id="method" label="Payment" onChange={(event) => setMethod(event.target.value)} value={method}>
             <option value="all">All payments</option>
-            <option value="cash">Cash</option>
-            <option value="pos">POS</option>
-            <option value="paystack">Paystack</option>
-            <option value="bank_transfer">Bank transfer</option>
+            <optgroup label="Online">
+              <option value="paystack">Paystack</option>
+              <option value="bank_transfer">Bank transfer</option>
+            </optgroup>
+            <optgroup label="In-store">
+              <option value="cash">Cash</option>
+              <option value="pos">POS (any terminal)</option>
+              {POS_TERMINALS.map((terminal) => (
+                <option key={terminal.id} value={terminal.id}>{terminal.name}</option>
+              ))}
+            </optgroup>
           </Select>
         </div>
       </div>
@@ -51,6 +66,10 @@ export function SalesRecords() {
         <StatCard hint="Needs a stock recount" label="Flagged" value={String(rows.filter((sale) => sale.stockFlag).length)} />
         <StatCard hint="Given at the counter or by coupon" label="Discounts" value={formatNaira(rows.reduce((s, x) => s + x.discount, 0))} />
       </StatGrid>
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+        <span>Payment badges:</span>
+        <PaymentBadges payments={[{ method: "paystack", amount: 0 }, { method: "bank_transfer", amount: 0 }, { method: "cash", amount: 0 }, { method: "pos", amount: 0, terminal: "pos-1" }]} />
+      </div>
       <DataTable
         caption="Sales"
         columns={[
@@ -67,9 +86,8 @@ export function SalesRecords() {
           { id: "channel", header: "Channel", render: (sale) => <ChannelBadge channel={sale.channel} /> },
           { id: "customer", header: "Customer", hideBelow: "sm", render: (sale) => sale.customer },
           { id: "items", header: "Items", hideBelow: "lg", render: (sale) => sale.lines.map((line) => `${line.qty}× ${item(line.sku).product}`).join(", ") },
-          { id: "pay", header: "Payment", hideBelow: "sm", render: (sale) => paymentSummary(sale) },
+          { id: "pay", header: "Paid by", render: (sale) => <PaymentBadges payments={sale.payments} showAmounts /> },
           { id: "total", header: "Total", cellClass: "tabular-nums font-semibold whitespace-nowrap", render: (sale) => formatNaira(saleTotal(sale)) },
-          { id: "by", header: "Recorded by", hideBelow: "lg", cellClass: "whitespace-nowrap", render: (sale) => sale.staff ?? "—" },
           {
             id: "flags",
             header: "",

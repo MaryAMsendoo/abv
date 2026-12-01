@@ -6,13 +6,14 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Icon, type IconName } from "@/components/shared/Icon";
 import { STAFF } from "./data";
+import { PrototypeStoreProvider } from "./store";
 
 const NAV: Array<{ href: string; label: string; icon: IconName; isNew?: boolean }> = [
   { href: "/prototype", label: "About this prototype", icon: "grid" },
   { href: "/prototype/sell", label: "New store sale", icon: "bag", isNew: true },
   { href: "/prototype/sales", label: "Sales records", icon: "receipt", isNew: true },
   { href: "/prototype/cash-up", label: "End-of-day cash-up", icon: "lock", isNew: true },
-  { href: "/prototype/stock-review", label: "Stock to review", icon: "package", isNew: true },
+  { href: "/prototype/stock", label: "Stock", icon: "package" },
   { href: "/prototype/reports/categories", label: "Category reports", icon: "chart", isNew: true },
   { href: "/prototype/finance", label: "Finance", icon: "chart" },
   { href: "/prototype/products/cost-price", label: "Product cost price", icon: "tag", isNew: true },
@@ -81,7 +82,7 @@ export function PrototypeShell({ children }: { children: ReactNode }) {
       )}
       <div className="flex min-h-screen min-w-0 flex-col lg:col-start-2">
         <div className="bg-brand-copper px-4 py-2 text-center text-xs font-medium text-white sm:text-sm">
-          Prototype for review — sample data only. Nothing here is saved or sent.
+          Prototype for review — sample data only. Changes last until you refresh the page.
         </div>
         <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-4 border-b border-border bg-white px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
@@ -102,7 +103,9 @@ export function PrototypeShell({ children }: { children: ReactNode }) {
             <span className="font-medium">{STAFF.name}</span> <span className="text-muted">· {STAFF.role}</span>
           </p>
         </header>
-        <main className="w-full flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="w-full flex-1 p-4 sm:p-6 lg:p-8">
+          <PrototypeStoreProvider>{children}</PrototypeStoreProvider>
+        </main>
       </div>
     </div>
   );

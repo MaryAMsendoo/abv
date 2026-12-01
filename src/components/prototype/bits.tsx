@@ -1,8 +1,13 @@
 "use client";
 
+import Image from "next/image";
+import { useState } from "react";
+import { Modal } from "@/components/admin/ui/Modal";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { formatNaira } from "@/lib/currency";
-import { item, PAY_LABEL, saleSubtotal, saleTotal, type Channel, type Sale } from "./data";
+import { item, PAY_LABEL, saleSubtotal, saleTotal, terminalName, type Channel, type Item, type Payment, type Sale } from "./data";
 
 export type ChannelFilter = "all" | Channel;
 
@@ -78,58 +83,106 @@ export function ChannelBadge({ channel }: { channel: Channel }) {
   );
 }
 
-/** The receipt a customer gets after an in-store sale. */
+const PAY_STYLE: Record<Payment["method"], string> = {
+  paystack: "border-teal-200 bg-teal-50 text-teal-800",
+  bank_transfer: "border-violet-200 bg-violet-50 text-violet-800",
+  cash: "border-green-200 bg-green-50 text-green-800",
+  pos: "border-slate-300 bg-slate-50 text-slate-800",
+};
+
+/** One badge per payment: Paystack, Bank transfer, Cash or POS (with its terminal). */
+export function PaymentBadges({ payments, showAmounts = false }: { payments: Payment[]; showAmounts?: boolean }) {
+  return (
+    <span className="flex flex-wrap gap-1">
+      {payments.map((payment, index) => (
+        <span
+          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-semibold ${PAY_STYLE[payment.method]}`}
+          key={`${payment.method}-${index}`}
+          title={payment.reference ? `Reference ${payment.reference}` : undefined}
+        >
+          {payment.method === "pos" ? terminalName(payment.terminal).split(" · ")[0] : PAY_LABEL[payment.method]}
+          {showAmounts && payments.length > 1 && <span className="font-normal">· {formatNaira(payment.amount)}</span>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The receipt a customer gets: logo on top, the monogram faintly repeated behind. */
 export function Receipt({ sale }: { sale: Sale }) {
+  const total = saleTotal(sale);
   const paid = sale.payments.reduce((sum, payment) => sum + payment.amount, 0);
   return (
-    <div className="mx-auto w-full max-w-sm rounded-md border border-dashed border-border bg-white p-5 font-mono text-[0.8125rem] leading-6 text-foreground">
-      <div className="text-center">
-        <p className="text-base font-bold tracking-wide">ATTRACTIONS BY VERA</p>
-        <p className="text-muted">[Store address from Settings]</p>
-        <p className="text-muted">+234 803 785 8334</p>
-      </div>
-      <div className="my-3 border-t border-dashed border-border" />
-      <p>Receipt: {sale.number}</p>
-      <p>{new Date(sale.at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</p>
-      <p>Served by: {sale.staff ?? "Online"}</p>
-      {sale.customer !== "Walk-in customer" && <p>Customer: {sale.customer}</p>}
-      <div className="my-3 border-t border-dashed border-border" />
-      {sale.lines.map((line) => {
-        const entry = item(line.sku);
-        return (
-          <div className="mb-1.5" key={line.sku}>
-            <p>{entry.product}</p>
-            <p className="flex justify-between text-muted">
+    <div className="relative mx-auto w-full max-w-sm overflow-hidden rounded-lg border border-border bg-white text-foreground shadow-sm">
+      {/* Faint repeating monogram, like security paper. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-[0.09] mix-blend-multiply grayscale invert"
+        style={{
+          backgroundImage: "url(/assets/logo-symbol.png)",
+          backgroundRepeat: "repeat",
+          backgroundSize: "56px 56px",
+          backgroundPosition: "12px 12px",
+          transform: "rotate(-12deg) scale(1.4)",
+        }}
+      />
+      <div className="relative">
+        <div className="h-1.5 bg-gradient-to-r from-brand-copper via-brand-gold to-brand-copper" />
+        <div className="grid justify-items-center gap-1 px-6 pb-4 pt-5 text-center">
+          <Image alt="Attractions by Vera" className="h-auto w-40" height={94} src="/assets/abv-logo.png" width={400} />
+          <p className="text-xs text-muted">[Store address from Settings] · +234 803 785 8334</p>
+        </div>
+        <div className="mx-6 rounded-md bg-surface-subtle/90 px-4 py-3 text-xs">
+          <div className="flex justify-between"><span className="text-muted">Receipt</span><strong>{sale.number}</strong></div>
+          <div className="mt-1 flex justify-between"><span className="text-muted">Date</span><span>{new Date(sale.at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</span></div>
+          <div className="mt-1 flex justify-between"><span className="text-muted">Served by</span><span>{sale.staff ?? "Online order"}</span></div>
+          {sale.customer !== "Walk-in customer" && <div className="mt-1 flex justify-between"><span className="text-muted">Customer</span><span>{sale.customer}</span></div>}
+        </div>
+
+        <ul className="mx-6 mt-4 grid gap-3 text-sm">
+          {sale.lines.map((line) => {
+            const entry = item(line.sku);
+            return (
+              <li className="flex justify-between gap-3" key={line.sku}>
+                <div className="min-w-0">
+                  <p className="font-medium leading-5">{entry.product}</p>
+                  <p className="text-xs text-muted">{entry.variant} · {line.qty} × {formatNaira(line.price)}</p>
+                </div>
+                <p className="font-medium tabular-nums">{formatNaira(line.qty * line.price)}</p>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="mx-6 mt-4 grid gap-1 border-t border-dashed border-border pt-3 text-sm">
+          <p className="flex justify-between"><span className="text-muted">Subtotal</span><span className="tabular-nums">{formatNaira(saleSubtotal(sale))}</span></p>
+          {sale.discount > 0 && <p className="flex justify-between"><span className="text-muted">Discount</span><span className="tabular-nums">−{formatNaira(sale.discount)}</span></p>}
+          {sale.delivery > 0 && <p className="flex justify-between"><span className="text-muted">Delivery</span><span className="tabular-nums">{formatNaira(sale.delivery)}</span></p>}
+        </div>
+        <div className="mx-6 mt-2 flex items-baseline justify-between rounded-md bg-foreground px-4 py-3 text-white">
+          <span className="text-sm font-semibold uppercase tracking-wider">Total</span>
+          <span className="text-xl font-bold tabular-nums">{formatNaira(total)}</span>
+        </div>
+
+        <div className="mx-6 mt-4 grid gap-1.5 text-sm">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Paid by</p>
+          {sale.payments.map((payment, index) => (
+            <div className="flex justify-between gap-3" key={index}>
               <span>
-                {entry.variant} · {line.qty} × {formatNaira(line.price)}
+                {payment.method === "pos" ? terminalName(payment.terminal) : PAY_LABEL[payment.method]}
+                {payment.reference && <span className="block text-xs text-muted">Ref: {payment.reference}</span>}
               </span>
-              <span className="text-foreground">{formatNaira(line.qty * line.price)}</span>
-            </p>
-          </div>
-        );
-      })}
-      <div className="my-3 border-t border-dashed border-border" />
-      <p className="flex justify-between"><span>Subtotal</span><span>{formatNaira(saleSubtotal(sale))}</span></p>
-      {sale.discount > 0 && (
-        <p className="flex justify-between"><span>Discount</span><span>−{formatNaira(sale.discount)}</span></p>
-      )}
-      <p className="flex justify-between text-base font-bold"><span>TOTAL</span><span>{formatNaira(saleTotal(sale))}</span></p>
-      <div className="my-3 border-t border-dashed border-border" />
-      {sale.payments.map((payment) => (
-        <p className="flex justify-between" key={payment.method}>
-          <span>
-            {PAY_LABEL[payment.method]}
-            {payment.reference ? ` (${payment.reference})` : ""}
-          </span>
-          <span>{formatNaira(payment.amount)}</span>
-        </p>
-      ))}
-      {paid > saleTotal(sale) && (
-        <p className="flex justify-between"><span>Change</span><span>{formatNaira(paid - saleTotal(sale))}</span></p>
-      )}
-      <div className="my-3 border-t border-dashed border-border" />
-      <p className="text-center text-muted">Thank you for shopping with us!</p>
-      <p className="text-center text-muted">attractionsbyvera.com</p>
+              <span className="tabular-nums">{formatNaira(payment.amount)}</span>
+            </div>
+          ))}
+          {paid > total && <div className="flex justify-between"><span>Change given</span><span className="tabular-nums">{formatNaira(paid - total)}</span></div>}
+        </div>
+
+        <div className="mt-5 grid justify-items-center gap-1 border-t border-border px-6 py-4 text-center">
+          <p className="text-sm font-semibold text-brand-copper">Thank you for shopping with us!</p>
+          <p className="text-xs text-muted">Keep this receipt for exchanges · attractionsbyvera.com</p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -145,5 +198,106 @@ export function ReceiptActions({ sale }: { sale: Sale }) {
       <button className={action} onClick={() => toast("Emails the receipt to the customer's address, if one was given.", { tone: "info", title: "Email" })} type="button">Email</button>
       <button className={action} onClick={() => toast("Opens WhatsApp with the receipt link ready to send to the customer's phone.", { tone: "info", title: "WhatsApp" })} type="button">WhatsApp</button>
     </div>
+  );
+}
+
+/** A stand-in barcode drawn from the code (the real build prints a scannable Code 128). */
+export function Barcode({ code, className = "" }: { code: string; className?: string }) {
+  const bars: number[] = [];
+  for (const char of `*${code}*`) {
+    const value = char.charCodeAt(0);
+    bars.push(1 + (value % 3), 1 + ((value >> 2) % 2), 1 + ((value >> 3) % 3), 1);
+  }
+  let x = 0;
+  const rects = bars.map((width, index) => {
+    const rect = index % 2 === 0 ? <rect height="40" key={index} width={width} x={x} y="0" /> : null;
+    x += width;
+    return rect;
+  });
+  return (
+    <svg aria-label={`Barcode ${code}`} className={className} preserveAspectRatio="none" role="img" viewBox={`0 0 ${x} 40`}>
+      {rects}
+    </svg>
+  );
+}
+
+/** The sticker printed for each item (one per unit, or one per shelf). */
+export function ItemLabel({ entry }: { entry: Item }) {
+  return (
+    <div className="grid w-56 gap-1 rounded-md border border-border bg-white p-3 text-foreground">
+      <div className="flex items-center justify-between">
+        <Image alt="" className="h-auto w-20" height={94} src="/assets/abv-logo.png" width={400} />
+        <span className="text-sm font-bold tabular-nums">{formatNaira(entry.price)}</span>
+      </div>
+      <p className="truncate text-sm font-semibold leading-5">{entry.product}</p>
+      <p className="text-xs text-muted">{entry.variant}</p>
+      <Barcode className="mt-1 h-10 w-full" code={entry.sku} />
+      <p className="text-center font-mono text-[0.625rem] tracking-wider">{entry.sku}</p>
+    </div>
+  );
+}
+
+/**
+ * Camera scanning, shared by selling and receiving stock. Reads our own
+ * label (the item's code) or a supplier barcode that was linked to an item.
+ */
+export function ScanModal({
+  open,
+  onClose,
+  onFound,
+  items,
+  title = "Scan an item",
+  hint,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onFound: (sku: string) => void;
+  items: Item[];
+  title?: string;
+  hint?: string;
+}) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  function find(value: string) {
+    const wanted = value.trim().toLowerCase();
+    const match = items.find((entry) => entry.sku.toLowerCase() === wanted || entry.supplierBarcode === value.trim());
+    if (!match) {
+      setError("No item has that code. If it's a supplier barcode, link it to the item first (Stock page).");
+      return;
+    }
+    setError("");
+    setCode("");
+    onFound(match.sku);
+  }
+  return (
+    <Modal description={hint ?? "Point the phone or tablet camera at the item's label. A USB or Bluetooth scanner works too."} onClose={onClose} open={open} size="md" title={title}>
+      <div className="grid gap-4">
+        <div className="relative grid aspect-[4/3] place-items-center overflow-hidden rounded-lg bg-[#121214]">
+          <div className="relative h-1/2 w-3/4 rounded-md border-2 border-white/70">
+            <div className="absolute inset-x-2 top-1/2 h-0.5 bg-red-500 shadow-[0_0_12px_2px_rgba(239,68,68,0.7)] motion-safe:animate-pulse" />
+          </div>
+          <p className="absolute bottom-3 text-xs text-white/70">Camera preview (in the real app)</p>
+        </div>
+        <Button
+          onClick={() => {
+            const pick = items[Math.floor(Math.random() * items.length)]!;
+            find(pick.supplierBarcode && Math.random() > 0.5 ? pick.supplierBarcode : pick.sku);
+          }}
+          variant="secondary"
+        >
+          Simulate a scan
+        </Button>
+        <form
+          className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end"
+          onSubmit={(event) => {
+            event.preventDefault();
+            find(code);
+          }}
+        >
+          <Input error={error} id="scan-code" label="Or type the code under the barcode" onChange={(event) => setCode(event.target.value)} placeholder="e.g. LUNA-TOTE-TAN or 6151100023456" value={code} />
+          <Button type="submit" variant="outline">Find</Button>
+        </form>
+      </div>
+    </Modal>
   );
 }
