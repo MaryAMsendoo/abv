@@ -161,7 +161,7 @@ export function SellPage() {
       : total === 0
         ? "The total can't be zero."
         : payMode === "cash" && cashKobo < total
-          ? "Enter the cash received (at least the total)."
+          ? `Enter the cash received: at least ${naira(total)}.`
           : payMode === "pos"
             ? posMissing
             : payMode === "split"
@@ -477,6 +477,11 @@ export function SellPage() {
             {payMode === "cash" && (
               <>
                 <Input id="cash-in" label="Cash received (naira)" onChange={(event) => setCashReceived(event.target.value)} step="any" type="number" value={cashReceived} />
+                {total > 0 && (
+                  <button className="justify-self-start text-sm font-semibold text-brand-copper" onClick={() => setCashReceived(String(total / 100))} type="button">
+                    Exact amount ({naira(total)})
+                  </button>
+                )}
                 {cashKobo >= total && total > 0 && (
                   <p className="flex justify-between rounded-md bg-surface px-3 py-2 text-sm">
                     <span>Change to give</span>
@@ -515,14 +520,6 @@ export function SellPage() {
         </div>
       </div>
 
-      {lines.length > 0 && !done && (
-        <a className="fixed inset-x-3 bottom-3 z-30 flex min-h-14 items-center justify-between rounded-xl bg-foreground px-5 text-white shadow-xl xl:hidden" href="#this-sale">
-          <span className="text-sm">
-            {lines.reduce((sum, line) => sum + line.quantity, 0)} item(s) · <strong className="tabular-nums">{naira(total)}</strong>
-          </span>
-          <span className="text-sm font-semibold">View sale ↓</span>
-        </a>
-      )}
 
       <ScanModal continuous onClose={() => setScanOpen(false)} onDetected={(code) => void scan(code)} open={scanOpen} title="Scan items to sell" />
 

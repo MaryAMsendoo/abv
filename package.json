@@ -8,6 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@mmote/niimbluelib": "^0.49.1",
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",
     "bwip-js": "^4.11.4",

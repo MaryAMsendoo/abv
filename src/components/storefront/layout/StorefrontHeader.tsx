@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchSuggest } from "@/components/storefront/layout/SearchSuggest";
 import { usePublicSettings } from "@/lib/public-settings";
 import Image from "next/image";
 import Link from "next/link";
@@ -154,25 +155,11 @@ export function StorefrontHeader() {
         {/* Desktop right area */}
         <div className="hidden min-w-0 items-center gap-5 xl:flex">
           {/* Search */}
-          <form action="/shop" className="relative w-64">
-            <label className="sr-only" htmlFor="site-search">
-              Search products
-            </label>
-            <input
-              className="h-11 w-full rounded-md border border-transparent bg-surface py-2 pl-4 pr-11 text-sm placeholder:text-muted focus:border-brand-copper"
-              id="site-search"
-              name="q"
-              placeholder="What are you looking for?"
-              type="search"
-            />
-            <button
-              aria-label="Search"
-              className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-foreground hover:text-brand-copper"
-              type="submit"
-            >
-              <Icon name="search" />
-            </button>
-          </form>
+          <SearchSuggest
+            className="w-64"
+            id="site-search"
+            inputClassName="h-11 w-full rounded-md border border-transparent bg-surface py-2 pl-4 pr-11 text-sm placeholder:text-muted focus:border-brand-copper"
+          />
 
           <div className="flex items-center gap-4">
             {/* Wishlist + Cart icons */}
@@ -347,25 +334,11 @@ export function StorefrontHeader() {
       >
         <Container className="py-4">
           {/* Mobile search */}
-          <form action="/shop" className="relative mb-4">
-            <label className="sr-only" htmlFor="mobile-site-search">
-              Search products
-            </label>
-            <input
-              className="h-11 w-full rounded-md border border-border bg-surface py-2 pl-4 pr-11 text-sm placeholder:text-muted focus:border-brand-copper"
-              id="mobile-site-search"
-              name="q"
-              placeholder="What are you looking for?"
-              type="search"
-            />
-            <button
-              aria-label="Search"
-              className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center"
-              type="submit"
-            >
-              <Icon name="search" />
-            </button>
-          </form>
+          <SearchSuggest
+            className="mb-4"
+            id="mobile-site-search"
+            inputClassName="h-11 w-full rounded-md border border-border bg-surface py-2 pl-4 pr-11 text-sm placeholder:text-muted focus:border-brand-copper"
+          />
 
           <nav aria-label="Mobile navigation" className="grid">
             {navItems.map((item) => {

@@ -8,7 +8,10 @@ import { emailReceipt, optionsText, type StoreReceipt } from "@/services/storeSa
 
 /** Kobo to "NGN 12,500" (whole naira, as everywhere in the admin). */
 export function naira(kobo: number): string {
-  return formatNaira(kobo / 100);
+  // Whole naira as before; kobo shown only when there are any (NGN 32,155.50),
+  // so a total is never rounded away from what's actually due.
+  if (Math.round(kobo) % 100 === 0) return formatNaira(kobo / 100);
+  return `NGN ${new Intl.NumberFormat("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(kobo / 100)}`;
 }
 
 export function timeOf(at: string): string {

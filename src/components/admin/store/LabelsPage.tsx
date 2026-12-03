@@ -212,6 +212,10 @@ export function LabelsPage() {
                   ))}
                 </select>
               </label>
+              <p className="text-xs leading-5 text-muted">
+                Best: <strong className="text-foreground">Connect printer</strong> below and print straight from this page (Chrome on Android).
+                Or send the pictures to the NIIMBOT app:
+              </p>
               <ol className="grid list-decimal gap-1 rounded-md bg-surface px-6 py-3 text-xs leading-5 text-muted">
                 <li>Tap <strong className="text-foreground">Share to app</strong> and choose NIIMBOT, or <strong className="text-foreground">Save picture</strong>.</li>
                 <li>In the NIIMBOT app: new label at the same size → <strong className="text-foreground">Image</strong> → pick the picture → stretch it to fill the label.</li>
