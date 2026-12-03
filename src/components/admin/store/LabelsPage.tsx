@@ -8,8 +8,28 @@ import { Card } from "@/components/ui/Card";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { fetchAdminInventory, type AdminInventoryRecord } from "@/services/adminInventoryApi";
 import { labelsPdfUrl } from "@/services/storeSalesApi";
+import { LABEL_SIZES, NiimbotLabels } from "./NiimbotLabels";
 
 type Choice = { record: AdminInventoryRecord; copies: number };
+type Layout = "niimbot" | "roll" | "sheet";
+
+/** "Colour: Brown, Size: 39" → "Brown · 39" for the label. */
+function optionValues(options: string): string {
+  return options
+    .split(", ")
+    .map((part) => part.split(": ").slice(1).join(": ") || part)
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function remembered<T extends string>(key: string, fallback: T, allowed: readonly T[]): T {
+  try {
+    const value = window.localStorage.getItem(key) as T | null;
+    return value && allowed.includes(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 /** Choose items and how many labels of each, then open the PDF to print. */
 export function LabelsPage() {
@@ -18,7 +38,31 @@ export function LabelsPage() {
   const [results, setResults] = useState<AdminInventoryRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [chosen, setChosen] = useState<Choice[]>([]);
-  const [layout, setLayout] = useState<"sheet" | "roll">("sheet");
+  const [layout, setLayoutState] = useState<Layout>("niimbot");
+  const [sizeId, setSizeIdState] = useState("50x30");
+  const size = LABEL_SIZES.find((entry) => entry.id === sizeId) ?? LABEL_SIZES[0]!;
+
+  // The printer and roll size are remembered on this device.
+  useEffect(() => {
+    setLayoutState(remembered<Layout>("abv-label-layout", "niimbot", ["niimbot", "roll", "sheet"]));
+    setSizeIdState(remembered("abv-label-size", "50x30", LABEL_SIZES.map((entry) => entry.id)));
+  }, []);
+  function setLayout(next: Layout) {
+    setLayoutState(next);
+    try {
+      window.localStorage.setItem("abv-label-layout", next);
+    } catch {
+      // Not remembered in a private window; that's fine.
+    }
+  }
+  function setSizeId(next: string) {
+    setSizeIdState(next);
+    try {
+      window.localStorage.setItem("abv-label-size", next);
+    } catch {
+      // As above.
+    }
+  }
   const preloaded = useRef(false);
   const total = chosen.reduce((sum, choice) => sum + choice.copies, 0);
 
@@ -67,7 +111,7 @@ export function LabelsPage() {
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-6">
       <Link className="text-sm font-medium text-muted hover:text-foreground" href="/admin/inventory">← Stock</Link>
       <PageHeading
-        description="Each label shows the logo, price, item, colour and size, and a barcode of the item's code. Scanning it at the till adds that exact item to the sale."
+        description="Each label shows the logo, the item, its colour and size, and a barcode of the item's code (no price). Scanning it at the till adds that exact item to the sale."
         eyebrow="Products"
         title="Print labels"
       />
@@ -138,26 +182,65 @@ export function LabelsPage() {
           )}
 
           <fieldset className="grid gap-2 border-t border-border pt-4">
-            <legend className="text-sm font-semibold">Paper</legend>
+            <legend className="text-sm font-semibold">Printer</legend>
             <label className="flex items-start gap-2 text-sm">
-              <input checked={layout === "sheet"} className="mt-1" name="layout" onChange={() => setLayout("sheet")} type="radio" />
-              <span>A4 sticker sheet <span className="block text-xs text-muted">24 labels a page (3 × 8, 70 × 37 mm), any printer</span></span>
+              <input checked={layout === "niimbot"} className="mt-1" name="layout" onChange={() => setLayout("niimbot")} type="radio" />
+              <span>NIIMBOT (label printer app) <span className="block text-xs text-muted">One picture per item at your roll&apos;s size, to share into the NIIMBOT app</span></span>
             </label>
             <label className="flex items-start gap-2 text-sm">
               <input checked={layout === "roll"} className="mt-1" name="layout" onChange={() => setLayout("roll")} type="radio" />
-              <span>Label printer roll <span className="block text-xs text-muted">One 50 × 30 mm label per page</span></span>
+              <span>Label printer on a computer <span className="block text-xs text-muted">PDF, one 50 × 30 mm label per page</span></span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input checked={layout === "sheet"} className="mt-1" name="layout" onChange={() => setLayout("sheet")} type="radio" />
+              <span>A4 sticker sheet <span className="block text-xs text-muted">PDF, 24 labels a page (3 × 8, 70 × 37 mm), any printer</span></span>
             </label>
           </fieldset>
 
-          <Button
-            disabled={total === 0 || total > 1000}
-            onClick={() => window.open(labelsPdfUrl(chosen.map((choice) => ({ variantId: choice.record.variantId, copies: choice.copies })), layout), "_blank", "noopener")}
-            variant="secondary"
-          >
-            Open {total} label{total === 1 ? "" : "s"} to print
-          </Button>
+          {layout === "niimbot" ? (
+            <div className="grid gap-4 border-t border-border pt-4">
+              <label className="grid gap-1.5 text-sm font-semibold" htmlFor="label-size">
+                Label size (as on the roll)
+                <select
+                  className="min-h-11 rounded-md border border-border bg-white px-3 text-sm font-normal"
+                  id="label-size"
+                  onChange={(event) => setSizeId(event.target.value)}
+                  value={sizeId}
+                >
+                  {LABEL_SIZES.map((entry) => (
+                    <option key={entry.id} value={entry.id}>{entry.label}</option>
+                  ))}
+                </select>
+              </label>
+              <ol className="grid list-decimal gap-1 rounded-md bg-surface px-6 py-3 text-xs leading-5 text-muted">
+                <li>Tap <strong className="text-foreground">Share to app</strong> and choose NIIMBOT, or <strong className="text-foreground">Save picture</strong>.</li>
+                <li>In the NIIMBOT app: new label at the same size → <strong className="text-foreground">Image</strong> → pick the picture → stretch it to fill the label.</li>
+                <li>Set <strong className="text-foreground">Copies</strong> to the number shown, then print.</li>
+              </ol>
+              <NiimbotLabels
+                items={chosen.map((choice) => ({
+                  variantId: choice.record.variantId,
+                  productName: choice.record.productName,
+                  options: optionValues(choice.record.options),
+                  sku: choice.record.sku,
+                  copies: choice.copies,
+                }))}
+                size={size}
+              />
+            </div>
+          ) : (
+            <>
+              <Button
+                disabled={total === 0 || total > 1000}
+                onClick={() => window.open(labelsPdfUrl(chosen.map((choice) => ({ variantId: choice.record.variantId, copies: choice.copies })), layout), "_blank", "noopener")}
+                variant="secondary"
+              >
+                Open {total} label{total === 1 ? "" : "s"} to print
+              </Button>
+              <p className="text-xs text-muted">The labels open as a PDF in a new tab. Print at 100% (actual size), not “fit to page”.</p>
+            </>
+          )}
           {total > 1000 && <p className="text-sm text-danger">Print at most 1,000 labels at a time.</p>}
-          <p className="text-xs text-muted">The labels open as a PDF in a new tab. Print at 100% (actual size), not “fit to page”.</p>
         </Card>
       </div>
     </div>

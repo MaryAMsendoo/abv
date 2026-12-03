@@ -89,6 +89,8 @@ export function SellPage() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SellableItem[]>([]);
   const [searching, setSearching] = useState(false);
+  // The item just scanned: shown alone, so no sibling colour/size is tapped by mistake.
+  const [scanned, setScanned] = useState<SellableItem | null>(null);
   // Bumped after each sale so the stock shown is fresh.
   const [refresh, setRefresh] = useState(0);
   const searchBox = useRef<HTMLInputElement>(null);
@@ -193,7 +195,8 @@ export function SellPage() {
     try {
       const item = await findItemByCode(code);
       add(item);
-      if (!fromCamera) setQuery("");
+      setScanned(item);
+      setQuery("");
       toast(`${item.productName}${Object.keys(item.options).length ? ` (${optionsText(item.options)})` : ""} added.`, { tone: "success", title: "Scanned" });
     } catch (error) {
       // Typed text that isn't a code: the search results below are still shown.
@@ -219,6 +222,7 @@ export function SellPage() {
     setSaleKey(newSaleKey());
     setDone(null);
     setQuery("");
+    setScanned(null);
     setRefresh((current) => current + 1);
   }
 
@@ -328,7 +332,10 @@ export function SellPage() {
               aria-label="Search items or scan a label"
               autoFocus
               className="min-h-11 w-full rounded-md border border-border bg-surface pl-10 pr-4 text-sm focus:border-brand-copper focus:bg-white"
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value);
+                setScanned(null);
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   event.preventDefault();
@@ -343,11 +350,25 @@ export function SellPage() {
           <Button onClick={() => setScanOpen(true)} variant="secondary">Scan</Button>
           </div>
           <p className="-mt-2 text-xs text-muted">A USB barcode scanner works here, or tap Scan to use the camera. Our labels and linked supplier barcodes both work.</p>
-          {results.length === 0 ? (
+          {scanned ? (
+            <div className="grid gap-2">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-success">Just scanned · added to the sale</p>
+                <button className="text-xs font-semibold text-brand-copper" onClick={() => setScanned(null)} type="button">
+                  Done
+                </button>
+              </div>
+            </div>
+          ) : !query.trim() ? (
+            // Phones and tablets: no list until something is searched, so staff
+            // can't tap the wrong colour or size by accident.
+            <p className="rounded-md bg-surface px-4 py-6 text-center text-sm text-muted xl:hidden">Scan a label, or search by name, colour or size.</p>
+          ) : null}
+          {!scanned && results.length === 0 && (query.trim() || searching) ? (
             <p className="rounded-md bg-surface px-4 py-6 text-center text-sm text-muted">{searching ? "Searching…" : "Nothing matches that search."}</p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-              {results.map((item) => {
+            <div className={`gap-3 sm:grid-cols-2 2xl:grid-cols-3 ${scanned || query.trim() ? "grid" : "hidden xl:grid"}`}>
+              {(scanned ? [scanned] : results).map((item) => {
                 const inSale = lines.find((line) => line.item.variantId === item.variantId)?.quantity ?? 0;
                 return (
                   <button
