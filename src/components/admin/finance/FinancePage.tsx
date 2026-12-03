@@ -10,6 +10,9 @@ import { DataTable } from "@/components/admin/ui/DataTable";
 import { StatCard, StatGrid } from "@/components/admin/ui/StatCard";
 import { formatDateTime } from "@/data/admin/format";
 import { formatNaira } from "@/lib/currency";
+import { ChannelTabs, CostNote, DateFilter, rangeFor } from "@/components/admin/store/ReportBits";
+import { Difference, PaymentBadges, type PaymentBadgeInput } from "@/components/admin/store/StoreBits";
+import type { Channel } from "@/services/salesReportsApi";
 import {
   fetchFinanceSummary,
   fetchReconciliationRuns,
@@ -23,18 +26,6 @@ function lagosDay(offset = 0) {
   return new Date(Date.now() + 3_600_000 + offset * 86_400_000).toISOString().slice(0, 10);
 }
 
-const RANGES = [
-  { id: "today", label: "Today", from: () => lagosDay(0), to: () => lagosDay(0) },
-  { id: "7d", label: "Last 7 days", from: () => lagosDay(-6), to: () => lagosDay(0) },
-  { id: "30d", label: "Last 30 days", from: () => lagosDay(-29), to: () => lagosDay(0) },
-  {
-    id: "month",
-    label: "This month",
-    from: () => `${lagosDay(0).slice(0, 8)}01`,
-    to: () => lagosDay(0),
-  },
-] as const;
-
 const naira = (kobo: number) => formatNaira(kobo / 100);
 
 const PROBLEM: Record<ReconciliationRun["differences"][number]["problem"], string> = {
@@ -44,7 +35,8 @@ const PROBLEM: Record<ReconciliationRun["differences"][number]["problem"], strin
 };
 
 export function FinancePage() {
-  const [rangeId, setRangeId] = useState<(typeof RANGES)[number]["id"]>("30d");
+  const [range, setRange] = useState(() => rangeFor("30"));
+  const [channel, setChannel] = useState<Channel>("all");
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [runs, setRuns] = useState<ReconciliationRun[]>([]);
   const [error, setError] = useState("");
@@ -53,11 +45,10 @@ export function FinancePage() {
   const [openRun, setOpenRun] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const range = RANGES.find((item) => item.id === rangeId)!;
     setError("");
     try {
       const [nextSummary, nextRuns] = await Promise.all([
-        fetchFinanceSummary(range.from(), range.to()),
+        fetchFinanceSummary(range.from, range.to),
         fetchReconciliationRuns(),
       ]);
       setSummary(nextSummary);
@@ -65,7 +56,7 @@ export function FinancePage() {
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load finance figures.");
     }
-  }, [rangeId]);
+  }, [range]);
 
   useEffect(() => {
     void load();
@@ -91,28 +82,60 @@ export function FinancePage() {
     }
   }
 
-  const activeDays = summary?.daily.filter((day) => day.receivedKobo > 0 || day.refundedKobo > 0) ?? [];
+  const showOnline = channel !== "in_store";
+  const showStore = channel !== "online";
+  const days = (summary?.daily ?? []).map((day) => {
+    const store = summary?.inStore.daily[day.day] ?? 0;
+    const online = day.receivedKobo;
+    return { ...day, onlineKobo: online, storeKobo: store, receivedKobo: (showOnline ? online : 0) + (showStore ? store : 0) };
+  });
+  const activeDays = days.filter((day) => day.receivedKobo > 0 || (showOnline && day.refundedKobo > 0));
   const peak = Math.max(1, ...activeDays.map((day) => day.receivedKobo));
+
+  // Money received, by how it was paid.
+  type MethodRow = { key: string; badge: PaymentBadgeInput; details: string; channel: "online" | "in_store"; count: number; amountKobo: number; feesKobo: number };
+  const methodRows: MethodRow[] = summary
+    ? ([
+        { key: "paystack", badge: { method: "paystack" }, details: "Card, bank or USSD", channel: "online", count: summary.paystack.count, amountKobo: summary.paystack.amountKobo, feesKobo: summary.paystack.feesKobo },
+        { key: "bank_transfer", badge: { method: "bank_transfer" }, details: "Receipts approved by staff", channel: "online", count: summary.bankTransfer.count, amountKobo: summary.bankTransfer.amountKobo, feesKobo: 0 },
+        { key: "cash", badge: { method: "cash" }, details: "Cash drawer", channel: "in_store", count: summary.inStore.cash.count, amountKobo: summary.inStore.cash.amountKobo, feesKobo: 0 },
+        ...summary.inStore.terminals.map((terminal): MethodRow => ({
+          key: terminal.terminalId,
+          badge: { method: "pos", terminal: terminal.name },
+          details: terminal.location,
+          channel: "in_store",
+          count: terminal.count,
+          amountKobo: terminal.amountKobo,
+          feesKobo: 0,
+        })),
+      ] satisfies MethodRow[] as MethodRow[]).filter((row) => (row.channel === "online" ? showOnline : showStore))
+    : [];
+  const receivedKobo = methodRows.reduce((sum, row) => sum + row.amountKobo, 0);
+  const feesKobo = showOnline ? (summary?.paystack.feesKobo ?? 0) : 0;
+  const profitRows = (summary?.profit ?? []).filter((row) => (row.channel === "online" ? showOnline : showStore));
+  const profit = profitRows.reduce(
+    (sum, row) => ({
+      salesWithCost: sum.salesWithCost + row.salesWithCostKobo,
+      cost: sum.cost + row.costKobo,
+      discount: sum.discount + row.discountKobo,
+      unitsWithoutCost: sum.unitsWithoutCost + row.unitsWithoutCost,
+    }),
+    { salesWithCost: 0, cost: 0, discount: 0, unitsWithoutCost: 0 },
+  );
+  const profitKobo = profit.salesWithCost - profit.cost - profit.discount - feesKobo;
+  const tills = summary?.inStore.tills;
 
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-6">
       <PageHeading
         eyebrow="Insights"
         title="Finance"
-        description="Money in, money refunded and Paystack fees, day by day."
+        description="Money received online (Paystack, bank transfer) and at the shop (cash, each POS), fees, refunds and, for the Super Admin, profit after cost price."
       />
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Date range">
-        {RANGES.map((range) => (
-          <Button
-            aria-pressed={rangeId === range.id}
-            key={range.id}
-            onClick={() => setRangeId(range.id)}
-            variant={rangeId === range.id ? "primary" : "outline"}
-          >
-            {range.label}
-          </Button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ChannelTabs onChange={setChannel} value={channel} />
+        <DateFilter onChange={setRange} value={range} />
       </div>
 
       {error && (
@@ -129,22 +152,68 @@ export function FinancePage() {
         <>
           <StatGrid>
             <StatCard
-              hint={`${summary.paystack.count} Paystack · ${summary.bankTransfer.count} bank transfer`}
+              hint={`Online ${naira(summary.receivedKobo)} · In-store ${naira(summary.inStore.amountKobo)}`}
               label="Money received"
-              value={naira(summary.receivedKobo)}
+              value={naira(receivedKobo)}
             />
             <StatCard
-              hint={summary.paystack.paymentsWithoutFee ? `${summary.paystack.paymentsWithoutFee} older payments have no fee recorded` : "Kept by Paystack on card and online payments"}
+              hint={
+                !showOnline
+                  ? "POS charges aren't recorded here; check each terminal's statement"
+                  : summary.paystack.paymentsWithoutFee
+                    ? `${summary.paystack.paymentsWithoutFee} older payments have no fee recorded`
+                    : "Kept by Paystack on card and online payments"
+              }
               label="Paystack fees"
-              value={naira(summary.paystack.feesKobo)}
+              value={showOnline ? naira(summary.paystack.feesKobo) : "—"}
             />
-            <StatCard
-              hint={`Fees lost on refunded payments: ${naira(summary.feesLostOnRefundsKobo)}`}
-              label="Refunded"
-              value={naira(summary.refundedKobo)}
-            />
-            <StatCard hint="Received minus fees and refunds" label="Net" value={naira(summary.netKobo)} />
+            {summary.profit ? (
+              <StatCard
+                hint={`Item sales with a cost price − cost − discounts${showOnline ? " − Paystack fees" : ""}${profit.unitsWithoutCost ? ` · ${profit.unitsWithoutCost} unit(s) without a cost price left out` : ""}`}
+                label="Profit"
+                value={naira(profitKobo)}
+              />
+            ) : (
+              <StatCard
+                hint={`Fees lost on refunded payments: ${naira(summary.feesLostOnRefundsKobo)}`}
+                label="Refunded"
+                value={naira(summary.refundedKobo)}
+              />
+            )}
+            {showStore && tills ? (
+              <StatCard
+                hint={`${tills.closed} till(s) closed${tills.unbalanced ? `, ${tills.unbalanced} didn't balance` : ""}${tills.stillOpen ? ` · ${tills.stillOpen} still open` : ""}`}
+                label="Till differences"
+                value={tills.cashDifferenceKobo + tills.posDifferenceKobo === 0 ? "Balanced" : `${tills.cashDifferenceKobo + tills.posDifferenceKobo < 0 ? "Short " : "Over "}${naira(Math.abs(tills.cashDifferenceKobo + tills.posDifferenceKobo))}`}
+              />
+            ) : (
+              <StatCard hint="Received minus fees and refunds" label="Net" value={naira(summary.netKobo)} />
+            )}
           </StatGrid>
+          {!summary.profit && <CostNote />}
+
+          <section className="grid gap-3">
+            <h2 className="text-lg font-semibold text-foreground">By payment method</h2>
+            <DataTable
+              caption="Money received by payment method"
+              columns={[
+                { id: "method", header: "Paid by", render: (row) => <PaymentBadges payments={[row.badge]} /> },
+                { id: "details", header: "Details", hideBelow: "md", render: (row) => row.details },
+                { id: "channel", header: "Channel", hideBelow: "sm", render: (row) => (row.channel === "online" ? "Online" : "In-store") },
+                { id: "count", header: "Payments", cellClass: "tabular-nums", render: (row) => row.count },
+                { id: "amount", header: "Received", cellClass: "tabular-nums font-semibold", render: (row) => naira(row.amountKobo) },
+                { id: "fees", header: "Fees", hideBelow: "md", cellClass: "tabular-nums", render: (row) => (row.feesKobo ? naira(row.feesKobo) : "—") },
+              ]}
+              rowKey={(row) => row.key}
+              rows={methodRows}
+            />
+            {showStore && tills && (tills.cashDifferenceKobo !== 0 || tills.posDifferenceKobo !== 0) && (
+              <p className="text-sm text-muted">
+                Closed tills: cash <Difference kobo={tills.cashDifferenceKobo} />, POS <Difference kobo={tills.posDifferenceKobo} />. Each till&apos;s note is on the{" "}
+                <a className="font-semibold text-brand-copper" href="/admin/store/till">Till page</a>.
+              </p>
+            )}
+          </section>
 
           {(summary.open.transfersToCheck > 0 || summary.open.refunds > 0) && (
             <Card>
@@ -196,7 +265,10 @@ export function FinancePage() {
                     </span>
                   ),
                 },
-                { id: "refunded", header: "Refunded", cellClass: "tabular-nums", render: (row) => (row.refundedKobo ? naira(row.refundedKobo) : "—") },
+                ...(channel === "all"
+                  ? [{ id: "split", header: "Online / in-store", hideBelow: "md" as const, cellClass: "tabular-nums", render: (row: (typeof activeDays)[number]) => `${naira(row.onlineKobo)} / ${naira(row.storeKobo)}` }]
+                  : []),
+                { id: "refunded", header: "Refunded", cellClass: "tabular-nums", render: (row) => (showOnline && row.refundedKobo ? naira(row.refundedKobo) : "—") },
               ]}
               emptyState={<EmptyState description="No payments or refunds in this period." title="Nothing yet" />}
               rowKey={(row) => row.day}
