@@ -23,6 +23,7 @@ import {
   type TerminalDay,
   type TillSummary,
 } from "@/services/storeSalesApi";
+import { MyTillNotice } from "@/components/admin/profile/MyTillNotice";
 import { dateTimeOf, Difference, naira, PaymentBadges, timeOf } from "./StoreBits";
 
 function message(error: unknown, fallback: string) {
@@ -379,6 +380,8 @@ export function TillPage() {
         title="Till"
         description="Open your till before selling and close it when you finish. Sales are recorded under your open till, so closing shows exactly what you should hand over."
       />
+
+      <MyTillNotice />
 
       {canSell &&
         (loading ? (
