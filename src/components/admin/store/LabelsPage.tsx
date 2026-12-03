@@ -66,6 +66,14 @@ export function LabelsPage() {
   const preloaded = useRef(false);
   const total = chosen.reduce((sum, choice) => sum + choice.copies, 0);
 
+  // Picking an item adds it and hides the other matches (no scrolling past them).
+  const [picked, setPicked] = useState<string | null>(null);
+  function pick(record: AdminInventoryRecord, copies = 1) {
+    add(record, copies);
+    setPicked(record.productName);
+    setSearch("");
+  }
+
   function add(record: AdminInventoryRecord, copies = 1) {
     setChosen((current) =>
       current.some((choice) => choice.record.variantId === record.variantId)
@@ -123,12 +131,19 @@ export function LabelsPage() {
             <input
               className="min-h-11 rounded-md border border-border bg-surface px-4 text-sm focus:border-brand-copper focus:bg-white"
               id="labels-search"
-              onChange={(event) => setSearch(event.target.value)}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPicked(null);
+              }}
               placeholder="Product name, SKU or supplier barcode"
               value={search}
             />
           </label>
-          {loading && results.length === 0 ? (
+          {picked ? (
+            <p className="rounded-md bg-success/10 px-4 py-3 text-sm text-success" role="status">
+              {picked} added. Search for the next item.
+            </p>
+          ) : loading && results.length === 0 ? (
             <p className="text-sm text-muted" role="status">Searching…</p>
           ) : results.length === 0 ? (
             <p className="text-sm text-muted">Nothing matches that search.</p>
@@ -141,9 +156,9 @@ export function LabelsPage() {
                     <p className="text-xs text-muted">{[record.options, record.sku, `${record.onHand} on hand`].filter(Boolean).join(" · ")}</p>
                   </div>
                   <div className="flex gap-2">
-                    <Button className="min-h-9 px-3 py-1 text-xs" onClick={() => add(record)} variant="outline">+ 1</Button>
+                    <Button className="min-h-9 px-3 py-1 text-xs" onClick={() => pick(record)} variant="outline">+ 1</Button>
                     {record.onHand > 1 && (
-                      <Button className="min-h-9 px-3 py-1 text-xs" onClick={() => add(record, record.onHand)} title="One label for each unit on hand" variant="outline">
+                      <Button className="min-h-9 px-3 py-1 text-xs" onClick={() => pick(record, record.onHand)} title="One label for each unit on hand" variant="outline">
                         + {record.onHand}
                       </Button>
                     )}
@@ -229,6 +244,7 @@ export function LabelsPage() {
                   sku: choice.record.sku,
                   copies: choice.copies,
                 }))}
+                onPrinted={() => setChosen([])}
                 size={size}
               />
             </div>
@@ -236,7 +252,11 @@ export function LabelsPage() {
             <>
               <Button
                 disabled={total === 0 || total > 1000}
-                onClick={() => window.open(labelsPdfUrl(chosen.map((choice) => ({ variantId: choice.record.variantId, copies: choice.copies })), layout), "_blank", "noopener")}
+                onClick={() => {
+                  window.open(labelsPdfUrl(chosen.map((choice) => ({ variantId: choice.record.variantId, copies: choice.copies })), layout), "_blank", "noopener");
+                  // Printed: start the next batch from nothing.
+                  setChosen([]);
+                }}
                 variant="secondary"
               >
                 Open {total} label{total === 1 ? "" : "s"} to print

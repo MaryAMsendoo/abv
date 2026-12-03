@@ -202,7 +202,7 @@ async function printLabels(
 }
 
 /** Connect to the NIIMBOT and print every label in one go. */
-function DirectPrint({ items, size }: { items: PictureLabel[]; size: { w: number; h: number } }) {
+function DirectPrint({ items, size, onPrinted }: { items: PictureLabel[]; size: { w: number; h: number }; onPrinted?: () => void }) {
   const toast = useToast();
   const [printer, setPrinter] = useState<Printer | null>(connected);
   const [busy, setBusy] = useState<"connecting" | "printing" | null>(null);
@@ -240,6 +240,7 @@ function DirectPrint({ items, size }: { items: PictureLabel[]; size: { w: number
       await printLabels(printer, items, size, density, setProgress);
       toast(`${total} label${total === 1 ? "" : "s"} printed.`, { tone: "success", title: "Printer" });
       setProgress("");
+      onPrinted?.();
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
       toast(`Printing stopped: ${text}`, { tone: "error", title: "Printer" });
@@ -306,7 +307,7 @@ function saveFile(dataUrl: string, name: string) {
  * per item at the roll's exact size, to share or save into the app and print
  * with the number of copies shown.
  */
-export function NiimbotLabels({ items, size }: { items: PictureLabel[]; size: { w: number; h: number } }) {
+export function NiimbotLabels({ items, size, onPrinted }: { items: PictureLabel[]; size: { w: number; h: number }; onPrinted?: () => void }) {
   const toast = useToast();
   const [pictures, setPictures] = useState<Record<string, string>>({});
   const canShare = typeof navigator !== "undefined" && typeof navigator.canShare === "function";
@@ -353,7 +354,7 @@ export function NiimbotLabels({ items, size }: { items: PictureLabel[]; size: { 
   if (items.length === 0) return null;
   return (
     <div className="grid gap-4">
-      <DirectPrint items={items} size={size} />
+      <DirectPrint items={items} onPrinted={onPrinted} size={size} />
       <ul className="grid gap-3">
         {items.map((item) => (
           <li className="grid gap-2 rounded-md border border-border p-3" key={item.variantId}>

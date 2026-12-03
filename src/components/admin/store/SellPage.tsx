@@ -33,6 +33,11 @@ import { OpenTillCard } from "./TillPage";
 type PayMode = "cash" | "pos" | "split";
 type Line = { item: SellableItem; quantity: number };
 
+/** A mouse/trackpad device (a computer), where a USB scanner types into the search box. */
+function hasMouse(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches;
+}
+
 function newSaleKey(): string {
   return crypto.randomUUID();
 }
@@ -111,6 +116,11 @@ export function SellPage() {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState<{ receipt: StoreReceipt; phone: string } | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
+
+  // Ready for a USB scanner on a computer; phones and tablets keep the keyboard closed.
+  useEffect(() => {
+    if (till && !till.fromEarlierDay && hasMouse()) searchBox.current?.focus();
+  }, [till]);
 
   useEffect(() => {
     let active = true;
@@ -204,7 +214,9 @@ export function SellPage() {
         toast(error instanceof Error ? error.message : "Couldn't look up that code.", { tone: "error" });
       }
     } finally {
-      searchBox.current?.focus();
+      // Back to the box for the next USB scan, on a computer only: on a phone or
+      // tablet that would pop the keyboard up over the sale.
+      if (!fromCamera && hasMouse()) searchBox.current?.focus();
     }
   }
 
@@ -330,7 +342,6 @@ export function SellPage() {
             <Icon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" name="search" />
             <input
               aria-label="Search items or scan a label"
-              autoFocus
               className="min-h-11 w-full rounded-md border border-border bg-surface pl-10 pr-4 text-sm focus:border-brand-copper focus:bg-white"
               onChange={(event) => {
                 setQuery(event.target.value);
@@ -353,7 +364,7 @@ export function SellPage() {
           {scanned ? (
             <div className="grid gap-2">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-success">Just scanned · added to the sale</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-success">Added to the sale</p>
                 <button className="text-xs font-semibold text-brand-copper" onClick={() => setScanned(null)} type="button">
                   Done
                 </button>
@@ -374,7 +385,15 @@ export function SellPage() {
                   <button
                     className={`relative grid gap-1 rounded-lg border bg-white p-3.5 text-left transition-colors hover:border-brand-copper/60 hover:bg-[#b85c28]/[0.03] ${inSale ? "border-brand-copper/60" : "border-border"}`}
                     key={item.variantId}
-                    onClick={() => add(item)}
+                    onClick={() => {
+                      add(item);
+                      // Picked: hide the other matches (and close the phone keyboard).
+                      if (!scanned) {
+                        setScanned(item);
+                        setQuery("");
+                        searchBox.current?.blur();
+                      }
+                    }}
                     type="button"
                   >
                     {inSale > 0 && (
