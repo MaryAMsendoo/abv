@@ -34,9 +34,21 @@ const STOCK_CHANGE: Record<string, string> = {
   receipt: "Stock added",
   adjustment: "Correction",
   reservation: "Held for an order",
+  reservation_release: "Hold released",
+  fulfillment: "Sold online",
+  store_sale: "Sold in store",
+  // Older names, kept so past history still reads well.
   release: "Hold released",
   sale: "Sold",
   return: "Returned",
+};
+
+const PAYMENT_METHOD: Record<string, string> = {
+  paystack: "Paystack",
+  bank_transfer: "Bank transfer",
+  cash_on_delivery: "Cash on delivery",
+  // A sale recorded at the shop till (cash, POS or both).
+  in_store: "In-store",
 };
 
 function fallback(value: string): string {
@@ -58,4 +70,8 @@ export function paymentStatusLabel(status: string): string {
 
 export function stockChangeLabel(type: string): string {
   return STOCK_CHANGE[type] ?? fallback(type);
+}
+
+export function paymentMethodLabel(method: string): string {
+  return PAYMENT_METHOD[method] ?? fallback(method);
 }

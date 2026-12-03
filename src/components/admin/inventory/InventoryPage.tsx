@@ -10,6 +10,8 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Select } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
+import { LinkBarcodeModal, StockReview } from "@/components/admin/store/StockReview";
+import { fetchStockFlags } from "@/services/storeSalesApi";
 import { formatDateTime } from "@/data/admin/format";
 import { useAuth } from "@/context/auth-context";
 import {
@@ -67,6 +69,20 @@ export function InventoryPage() {
   const [historyRetry, setHistoryRetry] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
+  const [tab, setTab] = useState<"all" | "review">("all");
+  const [toReview, setToReview] = useState(0);
+  const [linking, setLinking] = useState<AdminInventoryRecord | null>(null);
+
+  // How many items wait for a recount (shown on the tab).
+  useEffect(() => {
+    let active = true;
+    fetchStockFlags("open")
+      .then((flags) => active && setToReview(flags.length))
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [retry]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -201,12 +217,33 @@ export function InventoryPage() {
         <StatCard label="Items sold out" value={String(summary.outOfStock)} hint="Nothing currently available to sell." />
       </StatGrid>
 
+      <div className="flex gap-1 border-b border-border" role="tablist">
+        {(["all", "review"] as const).map((key) => (
+          <button
+            aria-selected={tab === key}
+            className={`-mb-px min-h-11 border-b-2 px-4 text-sm font-semibold ${
+              tab === key ? "border-brand-copper text-foreground" : "border-transparent text-muted hover:text-foreground"
+            }`}
+            key={key}
+            onClick={() => setTab(key)}
+            role="tab"
+            type="button"
+          >
+            {key === "all" ? "All items" : `To review${toReview ? ` (${toReview})` : ""}`}
+          </button>
+        ))}
+      </div>
+
+      {tab === "review" ? (
+        <StockReview canAdjust={canAdjust} onChanged={() => setRetry((current) => current + 1)} />
+      ) : (
+      <>
       <FilterBar
         onSearchChange={setSearchValue}
         resultLabel={`${loading ? "Loading" : records.length} of ${pagination.total} variants`}
         searchId="inventory-search"
         searchLabel="Search inventory"
-        searchPlaceholder="Product or SKU"
+        searchPlaceholder="Product, SKU or supplier barcode"
         searchValue={searchValue}
       >
         <Select
@@ -253,6 +290,16 @@ export function InventoryPage() {
                     <p className="font-semibold text-foreground">{record.productName}</p>
                     <p className="text-xs text-muted">{record.sku}</p>
                     {record.options && <p className="text-xs text-muted">{record.options}</p>}
+                    {record.supplierBarcode && <p className="text-xs text-muted">Supplier barcode: {record.supplierBarcode}</p>}
+                    {canAdjust && (
+                      <button
+                        className="mt-1 text-xs font-semibold text-brand-copper"
+                        onClick={() => setLinking(record)}
+                        type="button"
+                      >
+                        {record.supplierBarcode ? "Change supplier barcode" : "Link supplier barcode"}
+                      </button>
+                    )}
                   </div>
                 ),
               },
@@ -385,6 +432,14 @@ export function InventoryPage() {
           )}
         </>
       )}
+      </>
+      )}
+
+      <LinkBarcodeModal
+        item={linking}
+        onClose={() => setLinking(null)}
+        onSaved={() => setRetry((current) => current + 1)}
+      />
     </div>
   );
 }

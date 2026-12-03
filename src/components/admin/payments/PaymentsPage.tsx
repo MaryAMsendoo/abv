@@ -1,5 +1,6 @@
 "use client";
 
+import { paymentMethodLabel as methodLabel } from "@/lib/status-labels";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -19,9 +20,8 @@ const PAGE_SIZE = 20;
 const ALL = "all";
 
 function paymentMethodLabel(method: CustomerOrder["paymentMethod"]) {
-  if (method === "cash_on_delivery") return "Cash on delivery";
   if (method === "bank_transfer") return "Legacy bank transfer";
-  return "Paystack";
+  return methodLabel(method);
 }
 
 function statusLabel(status: CustomerOrder["status"]) {
@@ -148,6 +148,7 @@ export function PaymentsPage() {
           <option value="paystack">Paystack</option>
           <option value="cash_on_delivery">Cash on delivery</option>
           <option value="bank_transfer">Legacy bank transfer</option>
+          <option value="in_store">In-store</option>
         </Select>
         <Select
           id="payment-status-filter"

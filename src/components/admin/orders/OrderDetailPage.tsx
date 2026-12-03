@@ -1,6 +1,6 @@
 "use client";
 
-import { orderStatusLabel, paymentStatusLabel } from "@/lib/status-labels";
+import { orderStatusLabel, paymentMethodLabel, paymentStatusLabel } from "@/lib/status-labels";
 import { useConfirm } from "@/components/admin/ui/ConfirmProvider";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
@@ -26,6 +26,7 @@ import {
 
 import { useNoticeToast } from "@/components/ui/Toast";
 import { OrderItemPhoto } from "@/components/shared/OrderItemPhoto";
+import { InStoreSaleCard } from "@/components/admin/store/InStoreSaleCard";
 function statusTone(status: AdminOrderStatus): "brand" | "success" | "danger" | "warning" {
   if (status === "delivered") return "success";
   if (status === "rejected" || status === "cancelled") return "danger";
@@ -335,7 +336,7 @@ export function OrderDetailPage() {
             <div className="flex items-center justify-between gap-4">
               <dt className="text-muted">Method</dt>
               <dd className="font-semibold text-foreground">
-                {order.paymentMethod === "paystack" ? "Paystack" : order.paymentMethod === "cash_on_delivery" ? "Cash on delivery" : "Bank transfer"}
+                {paymentMethodLabel(order.paymentMethod)}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4">
@@ -366,6 +367,9 @@ export function OrderDetailPage() {
         </Card>
       </div>
 
+      {order.paymentMethod === "in_store" ? (
+        <InStoreSaleCard orderId={order.id} phone={order.recipientPhoneSnapshot ?? ""} />
+      ) : (
       <Card>
         <h2 className="text-lg font-semibold text-foreground">Delivery address</h2>
         <address className="mt-3 grid gap-1 text-sm not-italic leading-6 text-foreground">
@@ -377,6 +381,7 @@ export function OrderDetailPage() {
           <span>{order.recipientPhoneSnapshot}</span>
         </address>
       </Card>
+      )}
 
       <section>
         <h2 className="mb-3 text-lg font-semibold text-foreground">Order items</h2>

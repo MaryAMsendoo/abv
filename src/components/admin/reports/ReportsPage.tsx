@@ -1,5 +1,6 @@
 "use client";
 
+import { paymentMethodLabel } from "@/lib/status-labels";
 import { useEffect, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -28,9 +29,8 @@ function defaultRange(): AdminDateRange {
 }
 
 function paymentLabel(method: string) {
-  if (method === "cash_on_delivery") return "Cash on delivery";
   if (method === "bank_transfer") return "Legacy bank transfer";
-  return "Paystack";
+  return paymentMethodLabel(method);
 }
 
 function statusLabel(status: string) {
