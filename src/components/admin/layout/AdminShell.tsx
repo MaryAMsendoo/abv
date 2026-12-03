@@ -269,7 +269,15 @@ function AdminSidebar({
           onNavigate={onNavigate}
         />
       </div>
-      <div className="border-t border-white/10 p-4">
+      <div className="grid gap-1 border-t border-white/10 p-4">
+        <Link
+          className="inline-flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium text-white/75 hover:bg-white/8 hover:text-white"
+          href="/admin/profile"
+          onClick={onNavigate}
+        >
+          <Icon className="size-[1.125rem]" name="user" />
+          My profile
+        </Link>
         <Link
           className="inline-flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium text-white/75 hover:bg-white/8 hover:text-white"
           href="/"
@@ -284,6 +292,8 @@ function AdminSidebar({
 }
 
 function getCurrentSection(pathname: string) {
+  if (pathname.startsWith("/admin/profile")) return "My profile";
+  if (pathname.startsWith("/admin/security")) return "Security";
   return currentPage(pathname)?.label ?? "Dashboard";
 }
 
@@ -397,9 +407,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {account && (
               <>
-                <span className="hidden max-w-48 truncate text-sm font-medium text-foreground sm:inline">
+                <Link
+                  className="hidden max-w-48 truncate text-sm font-medium text-foreground hover:text-brand-copper sm:inline"
+                  href="/admin/profile"
+                  title="My profile"
+                >
                   {account.fullName}
-                </span>
+                </Link>
                 <Link
                   className="min-h-10 inline-flex items-center rounded-full border border-border px-3 text-xs font-semibold text-foreground hover:bg-surface"
                   href="/admin/security"

@@ -79,8 +79,8 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Every staff member can manage their own two-step login.
-  if (pathname.startsWith("/admin/security")) {
+  // Every staff member can manage their own two-step login and profile.
+  if (pathname.startsWith("/admin/security") || pathname.startsWith("/admin/profile")) {
     const isStaff = account.roles.includes("admin") || account.roles.includes("manager");
     return isStaff ? <>{children}</> : (
       <AdminMessage description="This page is for store staff." title="Access restricted" />
