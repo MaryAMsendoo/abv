@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -18,6 +19,7 @@ export function SettingsPage() {
   const permissions = account?.permissions ?? [];
   const canRead = permissions.includes("settings.read");
   const canManageDelivery = permissions.includes("delivery_zones.manage");
+  const canManagePos = permissions.includes("pos_terminals.manage");
 
   const [settings, setSettings] = useState<AdminSetting[]>([]);
   const [canManage, setCanManage] = useState(false);
@@ -82,6 +84,18 @@ export function SettingsPage() {
       )}
 
       {canManageDelivery && <DeliverySettings />}
+
+      {canManagePos && (
+        <Card className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">POS terminals</h2>
+            <p className="text-sm text-muted">The shop&apos;s card machines, picked by staff when a customer pays by POS.</p>
+          </div>
+          <Link className="inline-flex min-h-10 items-center rounded-md border border-border px-4 text-sm font-semibold hover:bg-surface" href="/admin/settings/pos">
+            Manage terminals
+          </Link>
+        </Card>
+      )}
 
       {canRead && !loading && !error && <SettingsHistory refreshKey={historyKey} />}
     </div>

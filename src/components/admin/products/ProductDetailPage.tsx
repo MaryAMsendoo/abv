@@ -25,6 +25,7 @@ import {
   type ProductImageDraft,
 } from "@/components/admin/products/ProductImagesEditor";
 import { ProductDiscountCard } from "@/components/admin/products/ProductDiscountCard";
+import { ProductCostCard } from "@/components/admin/products/ProductCostCard";
 import { ProductOptionsEditor } from "@/components/admin/products/ProductOptionsEditor";
 import { PhotoStockEditor } from "@/components/admin/products/PhotoStockEditor";
 import { cardsFromProduct, saveCards, type ProductCards } from "@/components/admin/products/productCards";
@@ -58,6 +59,8 @@ function draftFrom(product: AdminProductDetail): ProductDraft {
 export function ProductDetailPage({ productId }: { productId: string }) {
   const { account } = useAuth();
   const canDiscount = account?.permissions.includes("products.discount") ?? false;
+  // Super Admin only: cost prices, profit and margin.
+  const canSeeCosts = account?.permissions.includes("costs.view") ?? false;
   const [product, setProduct] = useState<AdminProductDetail | null>(null);
   const [draft, setDraft] = useState<ProductDraft | null>(null);
   const [loading, setLoading] = useState(true);
@@ -350,6 +353,8 @@ export function ProductDetailPage({ productId }: { productId: string }) {
           product={product}
         />
       )}
+
+      {canSeeCosts && <ProductCostCard priceKobo={Number(product.basePriceKobo)} productId={product.id} />}
 
       {cards && (
         <Card>

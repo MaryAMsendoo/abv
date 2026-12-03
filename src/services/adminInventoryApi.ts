@@ -6,6 +6,8 @@ export type AdminInventoryRecord = {
   productName: string;
   productSlug: string;
   sku: string;
+  /** A barcode printed by the supplier, linked to this item. */
+  supplierBarcode: string | null;
   options: string;
   onHand: number;
   reserved: number;

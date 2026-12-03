@@ -43,6 +43,15 @@ const navigation: AdminNavigationEntry[] = [
       { href: "/admin/orders/problems", label: "Order problems", icon: "cart", permission: "orders.read" },
     ],
   },
+  {
+    label: "Store sales",
+    icon: "receipt",
+    children: [
+      { href: "/admin/store/sell", label: "New sale", icon: "receipt", permission: "store_sales.record" },
+      { href: "/admin/store/till", label: "Till", icon: "receipt", permission: ["store_sales.record", "store_sales.review"] },
+      { href: "/admin/settings/pos", label: "POS terminals", icon: "settings", permission: "pos_terminals.manage" },
+    ],
+  },
   { href: "/admin/customers", label: "Customers", icon: "users", permission: "customers.read" },
   {
     label: "Payments",

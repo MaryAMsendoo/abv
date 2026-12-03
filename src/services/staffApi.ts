@@ -91,6 +91,11 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "coupons.manage": "Coupon codes",
   "promotions.manage": "Homepage promotions",
   "products.discount": "Product discounts",
+  "store_sales.record": "Open a till and record in-store sales",
+  "store_sales.discount": "Give in-store discounts",
+  "store_sales.review": "Review every till and check POS slips",
+  "pos_terminals.manage": "Add and edit POS terminals",
+  "costs.view": "Cost prices, profit and margin",
 };
 
 export function permissionLabel(code: string): string {

@@ -1,6 +1,6 @@
 "use client";
 
-import { orderStatusLabel, paymentStatusLabel } from "@/lib/status-labels";
+import { orderStatusLabel, paymentMethodLabel, paymentStatusLabel } from "@/lib/status-labels";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DataTable } from "@/components/admin/ui/DataTable";
@@ -154,6 +154,7 @@ export function OrdersPage() {
           <option value="paystack">Paystack</option>
           <option value="cash_on_delivery">Cash on delivery</option>
           <option value="bank_transfer">Bank transfer (legacy)</option>
+          <option value="in_store">In-store</option>
         </Select>
       </FilterBar>
 
@@ -218,11 +219,7 @@ export function OrdersPage() {
                 id: "method",
                 header: "Payment",
                 hideBelow: "lg",
-                render: (order) => order.paymentMethod === "paystack"
-                  ? "Paystack"
-                  : order.paymentMethod === "cash_on_delivery"
-                    ? "Cash on delivery"
-                    : "Bank transfer",
+                render: (order) => paymentMethodLabel(order.paymentMethod),
               },
               {
                 id: "paymentStatus",

@@ -216,3 +216,22 @@ textarea {
     transform: translateX(0);
   }
 }
+
+/* Printing a store receipt: only the receipt is printed (StoreBits.tsx). */
+@media print {
+  body.print-receipt * {
+    visibility: hidden;
+  }
+  body.print-receipt .receipt-printable,
+  body.print-receipt .receipt-printable * {
+    visibility: visible;
+  }
+  body.print-receipt .receipt-printable {
+    position: absolute;
+    inset: 0 auto auto 0;
+    box-shadow: none;
+    border: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

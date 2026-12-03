@@ -441,8 +441,10 @@ export type CustomerOrder = {
   id: string;
   orderNumber: string;
   userId: string;
+  /** "in_store" for a sale recorded at the shop till. */
+  channel?: "online" | "in_store";
   status: "pending" | "accepted" | "rejected" | "cancelled" | "on_transit" | "delivered";
-  paymentMethod: "paystack" | "bank_transfer" | "cash_on_delivery";
+  paymentMethod: "paystack" | "bank_transfer" | "cash_on_delivery" | "in_store";
   paymentStatus: "unpaid" | "pending_verification" | "paid" | "failed" | "partially_refunded" | "refunded";
   /** Unpaid online orders are cancelled after this time. */
   paymentExpiresAt?: string | null;
