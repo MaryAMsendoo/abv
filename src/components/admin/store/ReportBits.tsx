@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useToast } from "@/components/ui/Toast";
 import { lagosToday } from "@/services/storeSalesApi";
 import type { Channel, DayRange } from "@/services/salesReportsApi";
 
@@ -138,4 +139,56 @@ export function CostNote() {
 
 export function marginText(sales: number, profit: number): string {
   return sales > 0 ? `${((profit / sales) * 100).toFixed(1)}%` : "—";
+}
+
+/** Downloads a file from the API, showing the server's message if it fails. */
+async function download(url: string): Promise<void> {
+  const response = await fetch(url, { credentials: "same-origin" });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
+    throw new Error(body?.error?.message ?? "The file couldn't be made. Try again.");
+  }
+  const name = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "report";
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(await response.blob());
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+}
+
+/** Excel and PDF download buttons for a report. `path` is the API export path; `query` its filters. */
+export function ExportButtons({ path, query }: { path: string; query: Record<string, string | undefined> }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState<"xlsx" | "pdf" | null>(null);
+  const button =
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-border bg-white px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface disabled:opacity-50";
+
+  async function get(format: "xlsx" | "pdf") {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) if (value) params.set(key, value);
+    params.set("format", format);
+    setBusy(format);
+    try {
+      await download(`/api/v1${path}?${params}`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "The download failed.", { tone: "error", title: "Download" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      <button className={button} disabled={busy !== null} onClick={() => void get("xlsx")} type="button">
+        <span aria-hidden className="grid size-5 place-items-center rounded-sm bg-[#1d6f42] text-[0.625rem] font-bold text-white">X</span>
+        {busy === "xlsx" ? "Preparing…" : "Excel"}
+      </button>
+      <button className={button} disabled={busy !== null} onClick={() => void get("pdf")} type="button">
+        <span aria-hidden className="grid size-5 place-items-center rounded-sm bg-[#c8302c] text-[0.5625rem] font-bold text-white">PDF</span>
+        {busy === "pdf" ? "Preparing…" : "PDF"}
+      </button>
+    </div>
+  );
 }

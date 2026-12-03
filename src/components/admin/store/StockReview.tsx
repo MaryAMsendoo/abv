@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { fetchStockFlags, optionsText, resolveStockFlag, setSupplierBarcode, type StockFlag } from "@/services/storeSalesApi";
+import { ScanModal } from "./ScanModal";
 import { dateTimeOf } from "./StoreBits";
 
 /** Items sold in the shop beyond the recorded stock, waiting for a shelf count. */
@@ -144,6 +145,7 @@ export function LinkBarcodeModal({
   const toast = useToast();
   const [code, setCode] = useState("");
   const [saving, setSaving] = useState(false);
+  const [camera, setCamera] = useState(false);
 
   useEffect(() => {
     setCode("");
@@ -193,6 +195,8 @@ export function LinkBarcodeModal({
           <p className="rounded-md bg-surface px-3 py-2">
             {item.supplierBarcode ? `Linked now: ${item.supplierBarcode}. Saving a new one replaces it.` : "Not linked yet."}
           </p>
+          <Button className="justify-self-start" onClick={() => setCamera(true)} type="button" variant="outline">Scan with the camera</Button>
+          <ScanModal onClose={() => setCamera(false)} onDetected={setCode} open={camera} title="Scan the supplier's barcode" />
           <Input
             autoFocus
             id="supplier-barcode"

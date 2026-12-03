@@ -229,3 +229,18 @@ export async function saveProductCosts(
 ): Promise<ProductCosts> {
   return (await api<{ data: ProductCosts }>(`/admin/products/${encodeURIComponent(productId)}/costs`, json("PUT", input))).data;
 }
+
+// Stage 4: emailed receipts, receiving stock, labels.
+export async function emailReceipt(orderId: string, email: string): Promise<{ queued: boolean }> {
+  return (await api<{ data: { queued: boolean } }>(`/admin/store-sales/${encodeURIComponent(orderId)}/receipt/email`, json("POST", { email }))).data;
+}
+
+export async function receiveStock(input: { lines: Array<{ variantId: string; quantity: number }>; note: string }): Promise<{ items: number; units: number }> {
+  return (await api<{ data: { items: number; units: number } }>("/admin/inventory/receive", json("POST", input))).data;
+}
+
+/** A link to the labels PDF (opened in a new tab to print). */
+export function labelsPdfUrl(items: Array<{ variantId: string; copies: number }>, layout: "sheet" | "roll"): string {
+  const list = items.filter((item) => item.copies > 0).map((item) => `${item.variantId}:${item.copies}`).join(",");
+  return `/api/v1/admin/labels.pdf?${new URLSearchParams({ items: list, layout })}`;
+}

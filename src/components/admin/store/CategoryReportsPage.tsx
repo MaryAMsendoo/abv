@@ -16,7 +16,7 @@ import {
   type CategoryOverview,
   type Channel,
 } from "@/services/salesReportsApi";
-import { ChannelTabs, CostNote, DateFilter, Delta, marginText, pctChange, rangeFor, type DateRange } from "./ReportBits";
+import { ChannelTabs, CostNote, DateFilter, Delta, ExportButtons, marginText, pctChange, rangeFor, type DateRange } from "./ReportBits";
 import { naira } from "./StoreBits";
 
 function useReport<T>(load: (range: DateRange, channel: Channel) => Promise<T>, key: string) {
@@ -117,6 +117,7 @@ export function CategoryReportsPage() {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-6">
       <PageHeading
+        action={<ExportButtons path="/admin/reports/categories/export" query={{ from: report.range.from, to: report.range.to, channel: report.channel }} />}
         description="How each category is selling for the dates you pick, compared with the same length of time just before. Open a category for its full report."
         eyebrow="Reports"
         title="Sales by category"
@@ -193,7 +194,12 @@ export function CategoryReportDetail({ categoryId }: { categoryId: string }) {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-6">
       <Link className="text-sm font-medium text-muted hover:text-foreground" href="/admin/reports/categories">← All categories</Link>
-      <PageHeading description={`Sales and stock for ${name.toLowerCase()} for the dates you pick.`} eyebrow="Category report" title={name} />
+      <PageHeading
+        action={<ExportButtons path={`/admin/reports/categories/${categoryId}/export`} query={{ from: report.range.from, to: report.range.to, channel: report.channel }} />}
+        description={`Sales and stock for ${name.toLowerCase()} for the dates you pick.`}
+        eyebrow="Category report"
+        title={name}
+      />
       <Filters {...report} />
       {report.error ? (
         <EmptyState action={<Button onClick={report.retry} variant="outline">Try again</Button>} description={report.error} title="The report didn't load" />

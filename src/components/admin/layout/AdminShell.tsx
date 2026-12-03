@@ -33,6 +33,7 @@ const navigation: AdminNavigationEntry[] = [
       { href: "/admin/products", label: "All products", icon: "package", permission: "catalog.manage" },
       { href: "/admin/categories", label: "Categories", icon: "layers", permission: "catalog.manage" },
       { href: "/admin/inventory", label: "Stock", icon: "chart", permission: "inventory.read" },
+      { href: "/admin/inventory/labels", label: "Labels", icon: "tag", permission: "inventory.read" },
     ],
   },
   {

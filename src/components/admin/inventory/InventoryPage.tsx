@@ -10,7 +10,9 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Select } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
+import Link from "next/link";
 import { LinkBarcodeModal, StockReview } from "@/components/admin/store/StockReview";
+import { ReceiveStockModal } from "@/components/admin/store/ReceiveStock";
 import { fetchStockFlags } from "@/services/storeSalesApi";
 import { formatDateTime } from "@/data/admin/format";
 import { useAuth } from "@/context/auth-context";
@@ -72,6 +74,7 @@ export function InventoryPage() {
   const [tab, setTab] = useState<"all" | "review">("all");
   const [toReview, setToReview] = useState(0);
   const [linking, setLinking] = useState<AdminInventoryRecord | null>(null);
+  const [receiving, setReceiving] = useState(false);
 
   // How many items wait for a recount (shown on the tab).
   useEffect(() => {
@@ -205,6 +208,14 @@ export function InventoryPage() {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-8">
       <PageHeading
+        action={
+          <div className="flex flex-wrap gap-2">
+            {canAdjust && <Button onClick={() => setReceiving(true)} variant="secondary">Receive stock</Button>}
+            <Link className="inline-flex min-h-11 items-center rounded-md border border-border bg-white px-4 text-sm font-semibold hover:bg-surface" href="/admin/inventory/labels">
+              Print labels
+            </Link>
+          </div>
+        }
         eyebrow="Products"
         title="Stock"
         description="How many of each item you have, and what's held for orders waiting to be paid."
@@ -291,15 +302,20 @@ export function InventoryPage() {
                     <p className="text-xs text-muted">{record.sku}</p>
                     {record.options && <p className="text-xs text-muted">{record.options}</p>}
                     {record.supplierBarcode && <p className="text-xs text-muted">Supplier barcode: {record.supplierBarcode}</p>}
-                    {canAdjust && (
-                      <button
-                        className="mt-1 text-xs font-semibold text-brand-copper"
-                        onClick={() => setLinking(record)}
-                        type="button"
-                      >
-                        {record.supplierBarcode ? "Change supplier barcode" : "Link supplier barcode"}
-                      </button>
-                    )}
+                    <span className="mt-1 flex flex-wrap gap-x-3">
+                      <Link className="text-xs font-semibold text-brand-copper" href={`/admin/inventory/labels?sku=${encodeURIComponent(record.sku)}`}>
+                        Label
+                      </Link>
+                      {canAdjust && (
+                        <button
+                          className="text-xs font-semibold text-brand-copper"
+                          onClick={() => setLinking(record)}
+                          type="button"
+                        >
+                          {record.supplierBarcode ? "Change supplier barcode" : "Link supplier barcode"}
+                        </button>
+                      )}
+                    </span>
                   </div>
                 ),
               },
@@ -434,6 +450,12 @@ export function InventoryPage() {
       )}
       </>
       )}
+
+      <ReceiveStockModal
+        onClose={() => setReceiving(false)}
+        onSaved={() => setRetry((current) => current + 1)}
+        open={receiving}
+      />
 
       <LinkBarcodeModal
         item={linking}
