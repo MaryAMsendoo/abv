@@ -109,7 +109,11 @@ export function ProductDetailPage({ productId }: { productId: string }) {
       setPrices(savedPrices(refreshed));
       loadCards(refreshed);
       setNotice(
-        `Photos, colours, sizes and stock saved.${summary.switchedOff ? ` ${summary.switchedOff} no longer offered (kept for past orders).` : ""}`,
+        `Photos, colours, sizes and stock saved.${summary.switchedOff ? ` ${summary.switchedOff} no longer offered (kept for past orders).` : ""}${
+          summary.waitingApproval
+            ? ` Lowered stock for ${summary.waitingApproval} item${summary.waitingApproval === 1 ? "" : "s"} is sent to the Super Admin: it stays as it was until they approve.`
+            : ""
+        }`,
       );
     } catch (requestError) {
       setCardsError(requestError instanceof Error ? requestError.message : "Couldn't save. Try again.");

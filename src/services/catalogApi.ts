@@ -386,8 +386,9 @@ export async function saveProductStockGrid(
     colourGroup?: string;
     sizeGroup?: string;
   },
-): Promise<{ kept: number; added: number; switchedOff: number }> {
-  const { data } = await api<{ data: { kept: number; added: number; switchedOff: number } }>(
+): Promise<{ kept: number; added: number; switchedOff: number; waitingApproval?: number }> {
+  // Lowered units (by anyone but the Super Admin) wait for approval: waitingApproval counts them.
+  const { data } = await api<{ data: { kept: number; added: number; switchedOff: number; waitingApproval?: number } }>(
     `/admin/products/${encodeURIComponent(productId)}/stock-grid`,
     { method: "PUT", body: JSON.stringify(grid) },
   );

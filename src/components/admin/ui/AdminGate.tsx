@@ -27,7 +27,8 @@ function requiredPermissions(pathname: string): string[] {
   if (pathname.startsWith("/admin/roles")) return ["staff.manage"];
   if (pathname.startsWith("/admin/store/sales")) return ["orders.read"];
   if (pathname.startsWith("/admin/store/sell")) return ["store_sales.record"];
-  if (pathname.startsWith("/admin/store/till")) return ["store_sales.record", "store_sales.review"];
+  // The Till page also holds the stock check, for stock staff.
+  if (pathname.startsWith("/admin/store/till")) return ["store_sales.record", "store_sales.review", "inventory.read"];
   if (pathname.startsWith("/admin/settings/pos")) return ["pos_terminals.manage"];
   if (pathname.startsWith("/admin/settings")) return ["settings.read", "delivery_zones.manage"];
   if (pathname.startsWith("/admin/reports")) return ["orders.read"];
@@ -84,6 +85,19 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     const isStaff = account.roles.includes("admin") || account.roles.includes("manager");
     return isStaff ? <>{children}</> : (
       <AdminMessage description="This page is for store staff." title="Access restricted" />
+    );
+  }
+
+  // Every staff account needs two-step login on before using the admin (the
+  // server refuses too). Security and My profile stay open to turn it on.
+  const isStaff = account.roles.some((role) => role !== "customer");
+  if (isStaff && account.mfaEnabled === false) {
+    return (
+      <AdminMessage
+        action={<ButtonLink href="/admin/security">Turn on two-step login</ButtonLink>}
+        description="Every staff account needs two-step login before using the admin, so a password on its own is never enough to get in. It takes two minutes with an authenticator app on your phone."
+        title="Turn on two-step login first"
+      />
     );
   }
 

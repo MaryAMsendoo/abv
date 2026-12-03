@@ -61,15 +61,16 @@ export async function adjustAdminInventory(input: {
   variantId: string;
   onHand: number;
   note: string;
-}): Promise<AdminInventoryRecord> {
-  const response = await api<{ data: AdminInventoryRecord }>(
+}): Promise<AdminInventoryRecord & { waitingApproval: boolean }> {
+  // Lowering stock (by anyone but the Super Admin) waits for approval: 202.
+  const response = await api<{ data: AdminInventoryRecord; pendingApproval?: { requestId: string } }>(
     `/admin/inventory/${encodeURIComponent(input.variantId)}/adjustment`,
     {
       method: "POST",
       body: JSON.stringify({ onHand: input.onHand, note: input.note }),
     },
   );
-  return response.data;
+  return { ...response.data, waitingApproval: Boolean(response.pendingApproval) };
 }
 
 export async function fetchAdminInventoryMovements(input: {
