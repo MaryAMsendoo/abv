@@ -77,7 +77,7 @@ export async function saveCards(
   photos: ProductImageDraft[],
   sizes: string[],
   mainPrice: string,
-): Promise<{ kept: number; added: number; switchedOff: number }> {
+): Promise<{ kept: number; added: number; switchedOff: number; waitingApproval?: number }> {
   const ready = photos.filter((photo) => photo.status === "ready");
   const built = buildStockGrid(
     ready.map((photo) => ({ id: photo.id, details: photo.details ?? emptyPhotoDetails() })),

@@ -16,14 +16,18 @@ import {
   fetchMyTill,
   fetchTerminalDay,
   fetchTills,
+  fetchTillsToReview,
   lagosToday,
   nairaToKobo,
   openMyTill,
   recordTerminalCheck,
+  reviewTill,
   type TerminalDay,
   type TillSummary,
+  type TillToReview,
 } from "@/services/storeSalesApi";
 import { MyTillNotice } from "@/components/admin/profile/MyTillNotice";
+import { StockCheck } from "./StockCheck";
 import { dateTimeOf, Difference, naira, PaymentBadges, timeOf } from "./StoreBits";
 
 function message(error: unknown, fallback: string) {
@@ -34,17 +38,14 @@ function message(error: unknown, fallback: string) {
 export function OpenTillCard({ compact = false, onOpened }: { compact?: boolean; onOpened: (till: TillSummary) => void }) {
   const toast = useToast();
   const { account } = useAuth();
-  const [float, setFloat] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
-  const floatKobo = nairaToKobo(float);
 
   async function open() {
-    if (floatKobo === null) return;
     setSaving(true);
     try {
-      const till = await openMyTill(floatKobo);
-      toast(`Till open with ${naira(floatKobo)}. Sales you record are now under your name.`, { tone: "success", title: "Till open" });
+      const till = await openMyTill();
+      toast("Till open with an empty drawer. Sales you record are now under your name.", { tone: "success", title: "Till open" });
       onOpened(till);
     } catch (error) {
       toast(message(error, "Couldn't open the till."), { tone: "error" });
@@ -58,8 +59,9 @@ export function OpenTillCard({ compact = false, onOpened }: { compact?: boolean;
       <div>
         <h2 className="text-lg font-semibold">{compact ? "Open your till first" : "Open your till"}</h2>
         <p className="mt-1 text-sm text-muted">
-          Every in-store sale is recorded under the person whose till is open. Count the cash you&apos;re starting with
-          (change in the drawer), so closing knows what to expect from you.
+          Every in-store sale is recorded under the person whose till is open. The drawer starts empty: whoever used it
+          before takes out their cash, and you keep your own money apart. At closing, every naira in the drawer should
+          come from your sales.
         </p>
       </div>
       <dl className="grid grid-cols-2 gap-2 rounded-md bg-surface px-4 py-3 text-sm">
@@ -67,21 +69,14 @@ export function OpenTillCard({ compact = false, onOpened }: { compact?: boolean;
         <dd className="font-semibold">{account?.fullName}</dd>
         <dt className="text-muted">Business day</dt>
         <dd className="font-semibold">{new Date(`${lagosToday()}T12:00:00`).toLocaleDateString("en-NG", { dateStyle: "medium" })}</dd>
+        <dt className="text-muted">Cash in the drawer</dt>
+        <dd className="font-semibold">{naira(0)}</dd>
       </dl>
-      <Input
-        id="till-float"
-        label="Opening cash in the drawer, in naira (float)"
-        onChange={(event) => setFloat(event.target.value)}
-        placeholder="0 if you start with no cash"
-        step="any"
-        type="number"
-        value={float}
-      />
       <label className="flex items-start gap-2 text-sm">
         <input checked={confirmed} className="mt-1" onChange={(event) => setConfirmed(event.target.checked)} type="checkbox" />
-        I counted this cash myself.
+        The drawer is empty, and my own money is kept apart.
       </label>
-      <Button disabled={floatKobo === null || !confirmed || saving} onClick={() => void open()} variant="secondary">
+      <Button disabled={!confirmed || saving} onClick={() => void open()} variant="secondary">
         {saving ? "Opening…" : "Open till"}
       </Button>
     </Card>
@@ -131,8 +126,10 @@ function CloseTill({ till, onClosed }: { till: TillSummary; onClosed: () => void
       <h2 className="text-lg font-semibold">Close your till</h2>
       <div className="grid gap-4 sm:grid-cols-[1fr_14rem] sm:items-end">
         <dl className="grid gap-1 text-sm">
-          <div className="flex justify-between gap-3"><dt className="text-muted">Opening cash</dt><dd className="tabular-nums">{naira(till.openingFloatKobo)}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted">+ Cash sales</dt><dd className="tabular-nums">{naira(till.cashSalesKobo)}</dd></div>
+          {till.openingFloatKobo > 0 && (
+            <div className="flex justify-between gap-3"><dt className="text-muted">Opening cash</dt><dd className="tabular-nums">{naira(till.openingFloatKobo)}</dd></div>
+          )}
+          <div className="flex justify-between gap-3"><dt className="text-muted">{till.openingFloatKobo > 0 ? "+ Cash sales" : "Cash sales"}</dt><dd className="tabular-nums">{naira(till.cashSalesKobo)}</dd></div>
           <div className="flex justify-between gap-3 border-t border-border pt-1 font-semibold">
             <dt>Cash you should have</dt>
             <dd className="tabular-nums">{naira(till.expectedCashKobo)}</dd>
@@ -315,7 +312,15 @@ function DayTills({ tills }: { tills: TillSummary[] }) {
             !till.counted ? (
               <Badge tone="brand">Open</Badge>
             ) : (
-              <Difference kobo={till.counted.cashKobo - till.expectedCashKobo + till.counted.posConfirmedKobo - till.posRecordedKobo} />
+              <div>
+                <Difference kobo={till.counted.cashKobo - till.expectedCashKobo + till.counted.posConfirmedKobo - till.posRecordedKobo} />
+                {till.review && (
+                  <p className="text-xs text-muted">
+                    Accepted by {till.review.by}
+                    {till.review.note ? `: ${till.review.note}` : ""}
+                  </p>
+                )}
+              </div>
             ),
         },
         { id: "note", header: "Note", hideBelow: "md", render: (till) => till.counted?.note ?? "—" },
@@ -327,10 +332,96 @@ function DayTills({ tills }: { tills: TillSummary[] }) {
   );
 }
 
+/** Tills that closed short: the Super Admin accepts each one (or follows it up first). */
+function ShortTills({ onChanged }: { onChanged: () => void }) {
+  const toast = useToast();
+  const [tills, setTills] = useState<TillToReview[] | null>(null);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setTills(await fetchTillsToReview());
+    } catch {
+      setTills([]);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function accept(till: TillToReview) {
+    setSaving(till.id);
+    try {
+      await reviewTill(till.id, notes[till.id] ?? "");
+      toast(`${till.openedBy}'s till is accepted.`, { tone: "success", title: "Till accepted" });
+      await load();
+      onChanged();
+    } catch (error) {
+      toast(message(error, "Couldn't accept the till."), { tone: "error" });
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  if (!tills || tills.length === 0) return null;
+  return (
+    <Card className="grid gap-4 border-danger/40" id="short-tills">
+      <div>
+        <h2 className="text-lg font-semibold">Tills that didn&apos;t balance ({tills.length})</h2>
+        <p className="text-sm text-muted">Read the note, talk to the person if needed, then accept it. Accepted tills leave this list.</p>
+      </div>
+      {tills.map((till) => (
+        <div className="grid gap-3 border-t border-border pt-3 md:grid-cols-[1fr_20rem] md:items-start" key={till.id}>
+          <div className="grid gap-1 text-sm">
+            <p className="font-semibold">
+              {till.openedBy} · {new Date(`${till.businessDay}T12:00:00Z`).toLocaleDateString("en-NG", { dateStyle: "medium", timeZone: "UTC" })}
+            </p>
+            <p>
+              {till.cashDifferenceKobo !== 0 && <>Cash: <Difference kobo={till.cashDifferenceKobo} /> </>}
+              {till.posDifferenceKobo !== 0 && <>POS: <Difference kobo={till.posDifferenceKobo} /></>}
+            </p>
+            <p className="text-muted">Their note: {till.note ?? "none"}</p>
+            {till.shortagesIn30Days > 1 && (
+              <p className="font-semibold text-danger">{till.shortagesIn30Days} short tills from {till.openedBy} in the last 30 days.</p>
+            )}
+          </div>
+          <div className="grid gap-2">
+            <input
+              aria-label={`Your note on ${till.openedBy}'s till`}
+              className="min-h-10 rounded-md border border-border bg-white px-3 text-sm"
+              maxLength={1000}
+              onChange={(event) => setNotes((current) => ({ ...current, [till.id]: event.target.value }))}
+              placeholder="Your note (optional), e.g. deducted from pay"
+              value={notes[till.id] ?? ""}
+            />
+            <Button disabled={saving === till.id} onClick={() => void accept(till)} variant="outline">
+              {saving === till.id ? "Saving…" : "Accept"}
+            </Button>
+          </div>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
 export function TillPage() {
   const { account } = useAuth();
   const canSell = account?.permissions.includes("store_sales.record") ?? false;
   const canReview = account?.permissions.includes("store_sales.review") ?? false;
+  const canApprove = account?.permissions.includes("store_controls.approve") ?? false;
+  const canStock = (account?.permissions.includes("inventory.read") ?? false) || canReview;
+  const canTill = canSell || canReview;
+  const [tab, setTab] = useState<"till" | "stock">("till");
+  // #stock-check opens the stock check straight away (links from elsewhere).
+  useEffect(() => {
+    const follow = () => {
+      if (window.location.hash === "#stock-check" || !canTill) setTab("stock");
+    };
+    follow();
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, [canTill]);
   const [till, setTill] = useState<TillSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -381,9 +472,29 @@ export function TillPage() {
         description="Open your till before selling and close it when you finish. Sales are recorded under your open till, so closing shows exactly what you should hand over."
       />
 
-      <MyTillNotice />
+      {canStock && canTill && (
+        <div aria-label="Till or stock" className="inline-flex justify-self-start rounded-lg border border-border bg-white p-1" role="group">
+          {([["till", "Till"], ["stock", "Stock check"]] as const).map(([key, label]) => (
+            <button
+              aria-pressed={tab === key}
+              className={`min-h-9 rounded-md px-4 text-sm font-medium transition-colors ${tab === key ? "bg-foreground text-white" : "text-muted hover:text-foreground"}`}
+              key={key}
+              onClick={() => setTab(key)}
+              type="button"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {canSell &&
+      {tab === "stock" && canStock && <StockCheck />}
+
+      {tab === "till" && <MyTillNotice />}
+
+      {tab === "till" && canApprove && <ShortTills onChanged={() => void loadDay()} />}
+
+      {tab === "till" && canSell &&
         (loading ? (
           <div aria-busy className="h-48 animate-pulse rounded-lg bg-border/60" />
         ) : error ? (
@@ -403,7 +514,8 @@ export function TillPage() {
                 <div>
                   <h2 className="text-lg font-semibold">Your till · {till.openedBy.name}</h2>
                   <p className="text-sm text-muted">
-                    Open since {dateTimeOf(till.openedAt)} · opening cash {naira(till.openingFloatKobo)} · {till.sales.length} sale(s)
+                    Open since {dateTimeOf(till.openedAt)}
+                    {till.openingFloatKobo > 0 ? ` · opening cash ${naira(till.openingFloatKobo)}` : ""} · {till.sales.length} sale(s)
                   </p>
                 </div>
                 <Badge tone="success">Open</Badge>
@@ -440,7 +552,7 @@ export function TillPage() {
           </>
         ))}
 
-      {canReview && (
+      {tab === "till" && canReview && (
         <section className="grid gap-4">
           <div className="flex flex-wrap items-end justify-between gap-3 border-t border-border pt-6">
             <div>

@@ -57,6 +57,8 @@ export type TillSummary = {
   posPayments: TillPosPayment[];
   posRecordedKobo: number;
   counted: null | { cashKobo: number; posConfirmedKobo: number; note: string | null };
+  /** The Super Admin's acceptance of a till that didn't balance. */
+  review: null | { by: string; at: string; note: string | null };
 };
 
 export type TerminalDay = {
@@ -89,6 +91,8 @@ export type StoreSaleInput = {
   saleKey: string;
   lines: Array<{ variantId: string; quantity: number }>;
   discount?: { amountKobo: number; reason: string };
+  /** A Super Admin's PIN, typed on the till, for a discount above the limit. */
+  discountApproval?: { approverId: string; pin: string };
   customer?: { name?: string; phone?: string };
   payments: StorePaymentInput[];
 };
@@ -178,8 +182,9 @@ export async function savePosTerminal(input: PosTerminalInput, id?: string): Pro
 export async function fetchMyTill(): Promise<TillSummary | null> {
   return (await api<{ data: TillSummary | null }>("/admin/till")).data;
 }
-export async function openMyTill(openingFloatKobo: number): Promise<TillSummary> {
-  return (await api<{ data: TillSummary }>("/admin/till/open", json("POST", { openingFloatKobo }))).data;
+/** Opens my till with an empty drawer (the float is always 0). */
+export async function openMyTill(): Promise<TillSummary> {
+  return (await api<{ data: TillSummary }>("/admin/till/open", json("POST", {}))).data;
 }
 export async function closeMyTill(input: { countedCashKobo: number; confirmedPaymentIds: string[]; note?: string }): Promise<TillSummary> {
   return (await api<{ data: TillSummary }>("/admin/till/close", json("POST", input))).data;
@@ -212,8 +217,9 @@ export async function fetchStoreReceipt(orderId: string): Promise<StoreReceipt> 
 export async function fetchStockFlags(status: "open" | "resolved" | "all" = "open"): Promise<StockFlag[]> {
   return (await api<{ data: StockFlag[] }>(`/admin/stock-flags?status=${status}`)).data;
 }
-export async function resolveStockFlag(flagId: string, countedOnHand: number): Promise<void> {
-  await api<void>(`/admin/stock-flags/${encodeURIComponent(flagId)}/resolve`, json("POST", { countedOnHand }));
+/** Saves a recount. A lower count waits for the Super Admin (`waitingApproval`). */
+export async function resolveStockFlag(flagId: string, countedOnHand: number): Promise<{ waitingApproval: boolean }> {
+  return (await api<{ data: { waitingApproval: boolean } }>(`/admin/stock-flags/${encodeURIComponent(flagId)}/resolve`, json("POST", { countedOnHand }))).data;
 }
 export async function setSupplierBarcode(variantId: string, barcode: string | null): Promise<void> {
   await api<void>(`/admin/variants/${encodeURIComponent(variantId)}/supplier-barcode`, json("PUT", { barcode }));
@@ -243,4 +249,89 @@ export async function receiveStock(input: { lines: Array<{ variantId: string; qu
 export function labelsPdfUrl(items: Array<{ variantId: string; copies: number }>, layout: "sheet" | "roll"): string {
   const list = items.filter((item) => item.copies > 0).map((item) => `${item.variantId}:${item.copies}`).join(",");
   return `/api/v1/admin/labels.pdf?${new URLSearchParams({ items: list, layout })}`;
+}
+
+// Checks against theft (backend migration 040)
+export type DiscountRules = { limitPercent: number; noLimit: boolean; approvers: Array<{ userId: string; name: string }> };
+export async function fetchDiscountRules(): Promise<DiscountRules> {
+  return (await api<{ data: DiscountRules }>("/admin/store-sales/discount-rules")).data;
+}
+
+export type TillToReview = {
+  id: string;
+  openedBy: string;
+  businessDay: string;
+  closedAt: string;
+  cashDifferenceKobo: number;
+  posDifferenceKobo: number;
+  note: string | null;
+  shortagesIn30Days: number;
+};
+export async function fetchTillsToReview(): Promise<TillToReview[]> {
+  return (await api<{ data: TillToReview[] }>("/admin/tills/to-review")).data;
+}
+export async function reviewTill(tillId: string, note: string): Promise<void> {
+  await api<void>(`/admin/tills/${encodeURIComponent(tillId)}/review`, json("POST", note.trim() ? { note: note.trim() } : {}));
+}
+
+export type StockRequest = {
+  id: string;
+  variantId: string;
+  productName: string;
+  options: Record<string, string>;
+  sku: string;
+  source: "correction" | "product" | "recount" | "count";
+  onHandBefore: number;
+  delta: number;
+  onHandNow: number;
+  reason: string;
+  requestedBy: string;
+  requestedById: string;
+  requestedAt: string;
+  status: "pending" | "approved" | "rejected";
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+};
+export async function fetchStockRequests(status: "pending" | "decided" | "all" = "pending"): Promise<StockRequest[]> {
+  return (await api<{ data: StockRequest[] }>(`/admin/stock-requests?status=${status}`)).data;
+}
+export async function decideStockRequest(requestId: string, approve: boolean, note: string): Promise<{ status: string; onHandNow: number }> {
+  return (
+    await api<{ data: { status: string; onHandNow: number } }>(
+      `/admin/stock-requests/${encodeURIComponent(requestId)}/decision`,
+      json("POST", note.trim() ? { approve, note: note.trim() } : { approve }),
+    )
+  ).data;
+}
+
+export type StockCheckRow = {
+  variantId: string;
+  productName: string;
+  categoryName: string;
+  options: Record<string, string>;
+  sku: string;
+  startOnHand: number;
+  added: number;
+  soldInStore: number;
+  soldOnline: number;
+  removed: number;
+  expectedNow: number;
+  heldForOrders: number;
+  pendingReduction: number;
+  lastCount: null | { at: string; by: string; expected: number; counted: number };
+};
+export type StockCheck = {
+  since: string;
+  rows: StockCheckRow[];
+  totals: { items: number; startOnHand: number; added: number; sold: number; removed: number; expectedNow: number };
+  recentCounts: Array<{ id: string; at: string; by: string; items: number; shortItems: number; shortUnits: number; overUnits: number; note: string | null }>;
+};
+export async function fetchStockCheck(since: string, q = ""): Promise<StockCheck> {
+  const query = new URLSearchParams({ since, ...(q.trim() ? { q: q.trim() } : {}) });
+  return (await api<{ data: StockCheck }>(`/admin/stock-check?${query}`)).data;
+}
+export type StockCountResult = { countId: string; items: number; shortItems: number; shortUnits: number; overUnits: number; waitingApproval: number };
+export async function saveStockCount(lines: Array<{ variantId: string; counted: number }>, note: string): Promise<StockCountResult> {
+  return (await api<{ data: StockCountResult }>("/admin/stock-counts", json("POST", note.trim() ? { lines, note: note.trim() } : { lines }))).data;
 }

@@ -14,12 +14,14 @@ import { useAuth } from "@/context/auth-context";
 import { ApiError } from "@/lib/api";
 import {
   createStoreSale,
+  fetchDiscountRules,
   fetchMyTill,
   fetchPosTerminals,
   findItemByCode,
   nairaToKobo,
   optionsText,
   searchSellableItems,
+  type DiscountRules,
   type PosTerminal,
   type SellableItem,
   type StorePaymentInput,
@@ -104,6 +106,12 @@ export function SellPage() {
   const [discount, setDiscount] = useState<{ amountKobo: number; reason: string } | null>(null);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [discountDraft, setDiscountDraft] = useState({ amount: "", reason: "" });
+  const [rules, setRules] = useState<DiscountRules | null>(null);
+  // A Super Admin approving a discount above the limit with their PIN.
+  const [approvalOpen, setApprovalOpen] = useState(false);
+  const [approver, setApprover] = useState("");
+  const [approverPin, setApproverPin] = useState("");
+  const [approvalError, setApprovalError] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [payMode, setPayMode] = useState<PayMode>("cash");
@@ -116,6 +124,16 @@ export function SellPage() {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState<{ receipt: StoreReceipt; phone: string } | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
+
+  useEffect(() => {
+    if (!canDiscount) return;
+    fetchDiscountRules()
+      .then((loaded) => {
+        setRules(loaded);
+        if (loaded.approvers.length === 1) setApprover(loaded.approvers[0]!.userId);
+      })
+      .catch(() => setRules(null));
+  }, [canDiscount]);
 
   // Ready for a USB scanner on a computer; phones and tablets keep the keyboard closed.
   useEffect(() => {
@@ -157,6 +175,7 @@ export function SellPage() {
   const subtotal = lines.reduce((sum, line) => sum + line.item.priceKobo * line.quantity, 0);
   const discountKobo = Math.min(discount?.amountKobo ?? 0, subtotal);
   const total = subtotal - discountKobo;
+  const overLimit = Boolean(rules && !rules.noLimit && discountKobo > 0 && discountKobo * 100 > subtotal * rules.limitPercent);
   const cashKobo = nairaToKobo(cashReceived) ?? 0;
   const splitCashKobo = nairaToKobo(splitCash) ?? 0;
   const splitPosKobo = nairaToKobo(splitPos) ?? 0;
@@ -238,8 +257,13 @@ export function SellPage() {
     setRefresh((current) => current + 1);
   }
 
-  async function complete() {
+  async function complete(approval?: { approverId: string; pin: string }) {
     if (payProblem || submitting) return;
+    if (!approval && overLimit) {
+      setApprovalError("");
+      setApprovalOpen(true);
+      return;
+    }
     const pos = { method: "pos" as const, terminalId: terminal, reference: posRef.trim() };
     const payments: StorePaymentInput[] =
       payMode === "cash"
@@ -258,9 +282,12 @@ export function SellPage() {
         saleKey,
         lines: lines.map((line) => ({ variantId: line.item.variantId, quantity: line.quantity })),
         ...(discount && discountKobo > 0 ? { discount: { amountKobo: discountKobo, reason: discount.reason } } : {}),
+        ...(approval && discountKobo > 0 ? { discountApproval: approval } : {}),
         ...(name || phone ? { customer: { ...(name ? { name } : {}), ...(phone ? { phone } : {}) } } : {}),
         payments,
       });
+      setApprovalOpen(false);
+      setApproverPin("");
       setDone({ receipt: result.receipt, phone });
       const units = lines.reduce((sum, line) => sum + line.quantity, 0);
       toast(result.repeated ? "This sale was already recorded; nothing was added twice." : `${units} item(s) taken off stock.`, {
@@ -274,6 +301,13 @@ export function SellPage() {
         );
       }
     } catch (error) {
+      setApproverPin("");
+      if (error instanceof ApiError && (error.code === "DISCOUNT_APPROVAL_REQUIRED" || error.code?.startsWith("APPROVER_"))) {
+        // Ask (again) for the Super Admin's PIN.
+        setApprovalError(error.code === "DISCOUNT_APPROVAL_REQUIRED" ? "" : error.message);
+        setApprovalOpen(true);
+        return;
+      }
       toast(error instanceof Error ? error.message : "The sale wasn't recorded. Try again.", { tone: "error", title: "Not recorded" });
       if (error instanceof ApiError && error.code === "TILL_NOT_OPEN") setTill(null);
     } finally {
@@ -466,7 +500,12 @@ export function SellPage() {
                   </span>
                   <span className="tabular-nums">−{naira(discountKobo)}</span>
                 </p>
-              ) : canDiscount ? (
+              ) : null}
+              {discount && overLimit ? (
+                <p className="text-xs font-medium text-warning">
+                  More than {rules?.limitPercent}% off: a Super Admin approves with their PIN when you complete the sale.
+                </p>
+              ) : discount ? null : canDiscount ? (
                 <button className="justify-self-start text-sm font-semibold text-brand-copper disabled:opacity-40" disabled={lines.length === 0} onClick={() => setDiscountOpen(true)} type="button">
                   + Add discount
                 </button>
@@ -566,8 +605,59 @@ export function SellPage() {
         title="Add a discount"
       >
         <div className="grid gap-4">
+          {rules && !rules.noLimit && (
+            <p className="rounded-md bg-surface px-3 py-2 text-xs text-muted">
+              Up to {rules.limitPercent}% off ({naira(Math.floor((subtotal * rules.limitPercent) / 100))} on this sale) you can give yourself. More than that needs a Super Admin&apos;s PIN.
+            </p>
+          )}
           <Input id="disc-amt" label="Amount off (naira)" onChange={(event) => setDiscountDraft((current) => ({ ...current, amount: event.target.value }))} required step="any" type="number" value={discountDraft.amount} />
           <Input id="disc-reason" label="Reason" maxLength={200} onChange={(event) => setDiscountDraft((current) => ({ ...current, reason: event.target.value }))} placeholder="e.g. Loyal customer, slight mark on item" required value={discountDraft.reason} />
+        </div>
+      </Modal>
+
+      <Modal
+        description={`${naira(discountKobo)} off (${subtotal ? Math.round((discountKobo * 100) / subtotal) : 0}%) is above the ${rules?.limitPercent ?? 0}% limit. A Super Admin types their PIN on this screen to approve it.`}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button onClick={() => { setApprovalOpen(false); setApproverPin(""); }} variant="outline">Cancel</Button>
+            <Button
+              disabled={!approver || !/^\d{6}$/.test(approverPin) || submitting}
+              onClick={() => void complete({ approverId: approver, pin: approverPin })}
+              variant="secondary"
+            >
+              {submitting ? "Checking…" : "Approve and complete"}
+            </Button>
+          </div>
+        }
+        onClose={() => { setApprovalOpen(false); setApproverPin(""); }}
+        open={approvalOpen}
+        size="md"
+        title="Super Admin approval"
+      >
+        <div className="grid gap-4">
+          {rules && rules.approvers.length === 0 ? (
+            <p className="text-sm text-danger">No Super Admin has a transaction PIN yet, so this discount can&apos;t be approved. Lower it, or ask the Super Admin to set a PIN in Security.</p>
+          ) : (
+            <>
+              <Select id="approver" label="Super Admin approving" onChange={(event) => setApprover(event.target.value)} value={approver}>
+                <option value="">Choose…</option>
+                {rules?.approvers.map((person) => (
+                  <option key={person.userId} value={person.userId}>{person.name}</option>
+                ))}
+              </Select>
+              <Input
+                autoComplete="off"
+                id="approver-pin"
+                inputMode="numeric"
+                label="Their 6-digit transaction PIN"
+                maxLength={6}
+                onChange={(event) => setApproverPin(event.target.value.replace(/\D/g, ""))}
+                type="password"
+                value={approverPin}
+              />
+            </>
+          )}
+          {approvalError && <p className="text-sm text-danger" role="alert">{approvalError}</p>}
         </div>
       </Modal>
 

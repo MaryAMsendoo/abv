@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Input } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { MyTillNotice } from "@/components/admin/profile/MyTillNotice";
+import { ApprovalsNotice } from "@/components/admin/store/ApprovalsNotice";
 import { DataTable, TableRowLink } from "@/components/admin/ui/DataTable";
 import { StatCard, StatGrid } from "@/components/admin/ui/StatCard";
 import { TrendChart } from "@/components/admin/ui/TrendChart";
@@ -98,6 +99,7 @@ export function DashboardPage() {
         action={<ButtonLink href="/admin/orders" variant="outline">See orders</ButtonLink>}
       />
 
+      <ApprovalsNotice />
       <MyTillNotice />
 
       <Card>

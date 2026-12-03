@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { fetchStockFlags, optionsText, resolveStockFlag, setSupplierBarcode, type StockFlag } from "@/services/storeSalesApi";
 import { ScanModal } from "./ScanModal";
+import { StockApprovals } from "./StockApprovals";
 import { dateTimeOf } from "./StoreBits";
 
 /** Items sold in the shop beyond the recorded stock, waiting for a shelf count. */
@@ -44,8 +45,13 @@ export function StockReview({ canAdjust, onChanged }: { canAdjust: boolean; onCh
     if (!recount || counted === "") return;
     setSaving(true);
     try {
-      await resolveStockFlag(recount.id, Number(counted));
-      toast(`${recount.productName} set to ${counted} on the shelf.`, { tone: "success", title: "Recount saved" });
+      const result = await resolveStockFlag(recount.id, Number(counted));
+      toast(
+        result.waitingApproval
+          ? `${recount.productName}: ${counted} counted. Lowering the stock is sent to the Super Admin to approve.`
+          : `${recount.productName} set to ${counted} on the shelf.`,
+        { tone: result.waitingApproval ? "info" : "success", title: "Recount saved" },
+      );
       setRecount(null);
       setCounted("");
       onChanged();
@@ -59,10 +65,11 @@ export function StockReview({ canAdjust, onChanged }: { canAdjust: boolean; onCh
 
   return (
     <section className="grid gap-4">
+      <StockApprovals onChanged={onChanged} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted">
           When the shop sells more than the system shows, the sale still goes through and the item lands here. Count
-          what&apos;s really on the shelf and save it; the stock is corrected with a note.
+          what&apos;s really on the shelf and save it. More units are added at once; fewer wait for the Super Admin to approve.
         </p>
         <div className="inline-flex rounded-lg border border-border bg-white p-1" role="group">
           {(["open", "resolved"] as const).map((key) => (

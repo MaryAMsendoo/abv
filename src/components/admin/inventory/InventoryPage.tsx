@@ -13,7 +13,8 @@ import { PageHeading } from "@/components/ui/PageHeading";
 import Link from "next/link";
 import { LinkBarcodeModal, StockReview } from "@/components/admin/store/StockReview";
 import { ReceiveStockModal } from "@/components/admin/store/ReceiveStock";
-import { fetchStockFlags } from "@/services/storeSalesApi";
+import { fetchStockFlags, fetchStockRequests } from "@/services/storeSalesApi";
+import { useToast } from "@/components/ui/Toast";
 import { formatDateTime } from "@/data/admin/format";
 import { useAuth } from "@/context/auth-context";
 import {
@@ -38,6 +39,7 @@ const LEVEL_FILTERS = {
 type LevelFilter = keyof typeof LEVEL_FILTERS;
 
 export function InventoryPage() {
+  const toast = useToast();
   const { account } = useAuth();
   const canAdjust = account?.permissions.includes("inventory.adjust") ?? false;
   const [records, setRecords] = useState<AdminInventoryRecord[]>([]);
@@ -72,15 +74,19 @@ export function InventoryPage() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [tab, setTab] = useState<"all" | "review">("all");
+  // ?tab=review (from the Dashboard) opens the items to review.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "review") setTab("review");
+  }, []);
   const [toReview, setToReview] = useState(0);
   const [linking, setLinking] = useState<AdminInventoryRecord | null>(null);
   const [receiving, setReceiving] = useState(false);
 
-  // How many items wait for a recount (shown on the tab).
+  // How many items wait for a recount or a reduction approval (shown on the tab).
   useEffect(() => {
     let active = true;
-    fetchStockFlags("open")
-      .then((flags) => active && setToReview(flags.length))
+    Promise.all([fetchStockFlags("open"), fetchStockRequests("pending").catch(() => [])])
+      .then(([flags, requests]) => active && setToReview(flags.length + requests.length))
       .catch(() => undefined);
     return () => {
       active = false;
@@ -165,7 +171,13 @@ export function InventoryPage() {
     setSavingId(record.variantId);
     setAdjustError("");
     try {
-      await adjustAdminInventory({ variantId: record.variantId, onHand, note });
+      const saved = await adjustAdminInventory({ variantId: record.variantId, onHand, note });
+      if (saved.waitingApproval) {
+        toast(
+          `Lowering ${record.productName} to ${onHand} is sent to the Super Admin. The stock stays at ${record.onHand} until they approve.`,
+          { tone: "info", title: "Waiting for approval" },
+        );
+      }
       setDrafts((current) => {
         const next = { ...current };
         delete next[record.variantId];
