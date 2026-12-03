@@ -10,7 +10,7 @@ import { DataTable } from "@/components/admin/ui/DataTable";
 import { StatCard, StatGrid } from "@/components/admin/ui/StatCard";
 import { formatDateTime } from "@/data/admin/format";
 import { formatNaira } from "@/lib/currency";
-import { ChannelTabs, CostNote, DateFilter, rangeFor } from "@/components/admin/store/ReportBits";
+import { ChannelTabs, CostNote, DateFilter, ExportButtons, rangeFor } from "@/components/admin/store/ReportBits";
 import { Difference, PaymentBadges, type PaymentBadgeInput } from "@/components/admin/store/StoreBits";
 import type { Channel } from "@/services/salesReportsApi";
 import {
@@ -128,6 +128,7 @@ export function FinancePage() {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-6">
       <PageHeading
+        action={<ExportButtons path="/admin/finance/export" query={{ from: range.from, to: range.to, channel }} />}
         eyebrow="Insights"
         title="Finance"
         description="Money received online (Paystack, bank transfer) and at the shop (cash, each POS), fees, refunds and, for the Super Admin, profit after cost price."

@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import { useState } from "react";
+import { useToast } from "@/components/ui/Toast";
 import { formatNaira } from "@/lib/currency";
-import { optionsText, type StoreReceipt } from "@/services/storeSalesApi";
+import { emailReceipt, optionsText, type StoreReceipt } from "@/services/storeSalesApi";
 
 /** Kobo to "NGN 12,500" (whole naira, as everywhere in the admin). */
 export function naira(kobo: number): string {
@@ -150,8 +152,29 @@ export function Receipt({ receipt }: { receipt: StoreReceipt }) {
   );
 }
 
-/** Print it, save it as a PDF (from the print dialog) or send it on WhatsApp. */
+/** Print it, save it as a PDF (from the print dialog), email it or send it on WhatsApp. */
 export function ReceiptActions({ receipt, phone }: { receipt: StoreReceipt; phone?: string }) {
+  const toast = useToast();
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [sending, setSending] = useState(false);
+
+  async function sendEmail() {
+    const to = email.trim();
+    if (!to) return;
+    setSending(true);
+    try {
+      const result = await emailReceipt(receipt.orderId, to);
+      toast(result.queued ? `Receipt sent to ${to}.` : `This receipt was already sent to ${to}.`, { tone: result.queued ? "success" : "info", title: "Email" });
+      setEmailOpen(false);
+      setEmail("");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "The email couldn't be sent.", { tone: "error", title: "Email" });
+    } finally {
+      setSending(false);
+    }
+  }
+
   const action =
     "inline-flex min-h-11 items-center justify-center rounded-md border border-border bg-white px-3 text-sm font-semibold hover:bg-surface";
 
@@ -179,12 +202,40 @@ export function ReceiptActions({ receipt, phone }: { receipt: StoreReceipt; phon
   ].join("\n");
 
   return (
-    <div className="grid grid-cols-3 gap-2">
-      <button className={action} onClick={print} type="button">Print</button>
-      <button className={action} onClick={print} title="Choose “Save as PDF” in the print window" type="button">Save PDF</button>
-      <a className={action} href={`https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`} rel="noopener noreferrer" target="_blank">
-        WhatsApp
-      </a>
+    <div className="grid gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <button className={action} onClick={print} type="button">Print</button>
+        <button className={action} onClick={print} title="Choose “Save as PDF” in the print window" type="button">Save PDF</button>
+        <button aria-expanded={emailOpen} className={action} onClick={() => setEmailOpen((current) => !current)} type="button">Email</button>
+        <a className={action} href={`https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`} rel="noopener noreferrer" target="_blank">
+          WhatsApp
+        </a>
+      </div>
+      {emailOpen && (
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void sendEmail();
+          }}
+        >
+          <label className="sr-only" htmlFor={`receipt-email-${receipt.orderId}`}>Customer's email</label>
+          <input
+            autoFocus
+            className="min-h-11 flex-1 rounded-md border border-border bg-surface px-3 text-sm"
+            id={`receipt-email-${receipt.orderId}`}
+            inputMode="email"
+            maxLength={254}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="customer@example.com"
+            type="email"
+            value={email}
+          />
+          <button className={`${action} bg-foreground text-white hover:bg-foreground/90`} disabled={sending || !email.trim()} type="submit">
+            {sending ? "Sending…" : "Send"}
+          </button>
+        </form>
+      )}
     </div>
   );
 }

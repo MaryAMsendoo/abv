@@ -27,6 +27,7 @@ import {
   type TillSummary,
 } from "@/services/storeSalesApi";
 import { naira, Receipt, ReceiptActions, timeOf } from "./StoreBits";
+import { ScanModal } from "./ScanModal";
 import { OpenTillCard } from "./TillPage";
 
 type PayMode = "cash" | "pos" | "split";
@@ -107,6 +108,7 @@ export function SellPage() {
   const [saleKey, setSaleKey] = useState(newSaleKey);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState<{ receipt: StoreReceipt; phone: string } | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -185,17 +187,17 @@ export function SellPage() {
   }
 
   /** A scanner types the code and presses Enter: add that exact item. */
-  async function scan() {
-    const code = query.trim();
+  async function scan(fromCamera?: string) {
+    const code = (fromCamera ?? query).trim();
     if (!code) return;
     try {
       const item = await findItemByCode(code);
       add(item);
-      setQuery("");
+      if (!fromCamera) setQuery("");
       toast(`${item.productName}${Object.keys(item.options).length ? ` (${optionsText(item.options)})` : ""} added.`, { tone: "success", title: "Scanned" });
     } catch (error) {
-      // Not a code: the search results below are still shown.
-      if (!(error instanceof ApiError && error.status === 404)) {
+      // Typed text that isn't a code: the search results below are still shown.
+      if (fromCamera || !(error instanceof ApiError && error.status === 404)) {
         toast(error instanceof Error ? error.message : "Couldn't look up that code.", { tone: "error" });
       }
     } finally {
@@ -319,7 +321,8 @@ export function SellPage() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
         <Card className="grid content-start gap-4">
-          <div className="relative">
+          <div className="flex gap-2">
+          <div className="relative flex-1">
             <Icon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" name="search" />
             <input
               aria-label="Search items or scan a label"
@@ -337,7 +340,9 @@ export function SellPage() {
               value={query}
             />
           </div>
-          <p className="-mt-2 text-xs text-muted">A barcode scanner works here: scan a label (or a linked supplier barcode) and the item is added.</p>
+          <Button onClick={() => setScanOpen(true)} variant="secondary">Scan</Button>
+          </div>
+          <p className="-mt-2 text-xs text-muted">A USB barcode scanner works here, or tap Scan to use the camera. Our labels and linked supplier barcodes both work.</p>
           {results.length === 0 ? (
             <p className="rounded-md bg-surface px-4 py-6 text-center text-sm text-muted">{searching ? "Searching…" : "Nothing matches that search."}</p>
           ) : (
@@ -497,6 +502,8 @@ export function SellPage() {
           <span className="text-sm font-semibold">View sale ↓</span>
         </a>
       )}
+
+      <ScanModal continuous onClose={() => setScanOpen(false)} onDetected={(code) => void scan(code)} open={scanOpen} title="Scan items to sell" />
 
       <Modal
         description="Shown on the receipt and in reports, with your name and the reason."

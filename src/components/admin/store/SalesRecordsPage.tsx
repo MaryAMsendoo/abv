@@ -11,7 +11,7 @@ import { Select } from "@/components/ui/Input";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { fetchSalesRecords, type Channel, type SaleRecord, type SalesRecords } from "@/services/salesReportsApi";
 import { fetchPosTerminals, fetchStoreReceipt, type PosTerminal, type StoreReceipt } from "@/services/storeSalesApi";
-import { ChannelBadge, ChannelTabs, DateFilter, rangeFor } from "./ReportBits";
+import { ChannelBadge, ChannelTabs, DateFilter, ExportButtons, rangeFor } from "./ReportBits";
 import { dateTimeOf, naira, PaymentBadges, Receipt, ReceiptActions, type PaymentBadgeInput } from "./StoreBits";
 
 const PAGE_SIZE = 25;
@@ -91,6 +91,19 @@ export function SalesRecordsPage() {
   return (
     <div className="mx-auto grid w-full max-w-[var(--content-width)] gap-6">
       <PageHeading
+        action={
+          <ExportButtons
+            path="/admin/sales/export"
+            query={{
+              from: range.from,
+              to: range.to,
+              channel,
+              method: method.startsWith("terminal:") ? "all" : method,
+              terminalId: method.startsWith("terminal:") ? method.slice("terminal:".length) : undefined,
+              search,
+            }}
+          />
+        }
         description="Every sale in one place: online orders (Paystack or bank transfer) and sales made at the shop (cash or POS)."
         eyebrow="Store sales"
         title="Sales records"
