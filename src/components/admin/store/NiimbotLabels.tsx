@@ -66,8 +66,17 @@ function fit(context: CanvasRenderingContext2D, text: string, maxWidth: number):
 
 /** Draws one label (no price) as a PNG data URL at the exact label size. */
 async function drawLabel(item: PictureLabel, wMm: number, hMm: number): Promise<string> {
+  return (await drawLabelCanvas(item, wMm, hMm, PX_PER_MM)).toDataURL("image/png");
+}
+
+/**
+ * Draws one label on a canvas at `pxPerMm` (8 for a 203 dpi printer).
+ * `maxWidthPx` caps the width at the print head (a B1 prints 48 mm across).
+ */
+async function drawLabelCanvas(item: PictureLabel, wMm: number, hMm: number, pxPerMm: number, maxWidthPx?: number): Promise<HTMLCanvasElement> {
+  const PX_PER_MM = pxPerMm;
   const bwip = await import("bwip-js/browser");
-  const W = Math.round(wMm * PX_PER_MM);
+  const W = Math.min(Math.round(wMm * PX_PER_MM), maxWidthPx ?? Infinity);
   const H = Math.round(hMm * PX_PER_MM);
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -105,19 +114,177 @@ async function drawLabel(item: PictureLabel, wMm: number, hMm: number): Promise<
     y += Math.round(optionSize * 1.2);
   }
 
-  // Barcode of the item's code, stretched to the label width, bars kept crisp.
+  // Barcode of the item's code. Every bar is a whole number of dots wide (as
+  // wide as fits), so the printer reproduces it exactly and scanners read it.
   const codeSize = Math.round(Math.max(nameSize * 0.75, 1.6 * PX_PER_MM));
   const barcode = document.createElement("canvas");
-  bwip.toCanvas(barcode, { bcid: "code128", text: item.sku, scale: 4, height: 10, includetext: false, paddingwidth: 0, paddingheight: 0 });
+  bwip.toCanvas(barcode, { bcid: "code128", text: item.sku, scale: 1, height: 10, includetext: false, paddingwidth: 0, paddingheight: 0 });
+  const modules = barcode.width;
+  const moduleWidth = Math.max(1, Math.floor(inner / modules));
+  const barWidth = Math.min(modules * moduleWidth, inner);
   const barTop = y + Math.round(0.4 * PX_PER_MM);
-  const barHeight = H - barTop - pad - codeSize - Math.round(0.3 * PX_PER_MM);
+  const barHeight = Math.max(H - barTop - pad - codeSize - Math.round(0.3 * PX_PER_MM), Math.round(4 * PX_PER_MM));
   context.imageSmoothingEnabled = false;
-  context.drawImage(barcode, pad, barTop, inner, Math.max(barHeight, Math.round(4 * PX_PER_MM)));
+  context.drawImage(barcode, Math.round((W - barWidth) / 2), barTop, barWidth, barHeight);
 
   context.font = `${codeSize}px Arial, Helvetica, sans-serif`;
   context.textAlign = "center";
   context.fillText(item.sku, W / 2, H - pad - codeSize);
-  return canvas.toDataURL("image/png");
+  return canvas;
+}
+
+// ---------------------------------------------------------------------------
+// Printing straight to a NIIMBOT over Bluetooth (Chrome on Android or a computer).
+
+type NiimbotLib = typeof import("@mmote/niimbluelib");
+type NiimbotClient = InstanceType<NiimbotLib["NiimbotBluetoothClient"]>;
+type Printer = { client: NiimbotClient; name: string; task: string; dpi: number; headPx: number; direction: "left" | "top" };
+
+// One connection for the whole page visit (connecting asks the user to pick the printer).
+let connected: Printer | null = null;
+
+function bluetoothAvailable(): boolean {
+  return typeof navigator !== "undefined" && "bluetooth" in navigator;
+}
+
+async function connectPrinter(): Promise<Printer> {
+  const lib = await import("@mmote/niimbluelib");
+  if (connected?.client.isConnected()) return connected;
+  const client = new lib.NiimbotBluetoothClient();
+  const info = await client.connect();
+  const meta = client.getModelMetadata();
+  connected = {
+    client,
+    name: info.deviceName ?? meta?.model ?? "NIIMBOT",
+    // B1 when the printer doesn't say; the B1 series all use the B1 print task.
+    task: client.getPrintTaskType() ?? "B1",
+    dpi: meta?.dpi ?? 203,
+    headPx: meta?.printheadPixels ?? 384,
+    direction: (meta?.printDirection as "left" | "top" | undefined) ?? "top",
+  };
+  client.on("disconnect", () => {
+    connected = null;
+  });
+  return connected;
+}
+
+/** Prints each label with its number of copies. */
+async function printLabels(
+  printer: Printer,
+  items: PictureLabel[],
+  size: { w: number; h: number },
+  density: number,
+  onProgress: (text: string) => void,
+): Promise<void> {
+  const lib = await import("@mmote/niimbluelib");
+  const pxPerMm = printer.dpi / 25.4;
+  for (const [index, item] of items.entries()) {
+    if (item.copies < 1) continue;
+    onProgress(`Printing ${index + 1} of ${items.length}: ${item.productName} × ${item.copies}`);
+    const canvas = await drawLabelCanvas(item, size.w, size.h, pxPerMm, printer.headPx);
+    const encoded = lib.ImageEncoder.encodeCanvas(canvas, lib.PageColorType.SingleColor, printer.direction);
+    const task = printer.client.protocol.newPrintTask(printer.task as Parameters<NiimbotClient["protocol"]["newPrintTask"]>[0], {
+      totalPages: item.copies,
+      density,
+      labelType: lib.LabelType.WithGaps,
+      statusPollIntervalMs: 100,
+      statusTimeoutMs: 8_000,
+    });
+    try {
+      await task.printInit();
+      await task.printPage(encoded, item.copies);
+      await task.waitForPageFinished();
+      await task.waitForFinished();
+    } finally {
+      await task.printEnd();
+    }
+  }
+}
+
+/** Connect to the NIIMBOT and print every label in one go. */
+function DirectPrint({ items, size }: { items: PictureLabel[]; size: { w: number; h: number } }) {
+  const toast = useToast();
+  const [printer, setPrinter] = useState<Printer | null>(connected);
+  const [busy, setBusy] = useState<"connecting" | "printing" | null>(null);
+  const [progress, setProgress] = useState("");
+  const [density, setDensity] = useState(3);
+  const total = items.reduce((sum, item) => sum + item.copies, 0);
+
+  if (!bluetoothAvailable()) {
+    return (
+      <p className="rounded-md bg-surface px-3 py-2 text-xs leading-5 text-muted">
+        Printing straight to the NIIMBOT works in <strong className="text-foreground">Chrome on Android</strong> (or on a computer). On this
+        browser, use Share or Save below.
+      </p>
+    );
+  }
+
+  async function connect() {
+    setBusy("connecting");
+    try {
+      const next = await connectPrinter();
+      setPrinter(next);
+      toast(`Connected to ${next.name}.`, { tone: "success", title: "Printer" });
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      if (!/cancel|chosen/i.test(text)) toast(`Couldn't connect: ${text}. Is the printer on, with Bluetooth on the phone?`, { tone: "error", title: "Printer" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function print() {
+    if (!printer) return;
+    setBusy("printing");
+    try {
+      await printLabels(printer, items, size, density, setProgress);
+      toast(`${total} label${total === 1 ? "" : "s"} printed.`, { tone: "success", title: "Printer" });
+      setProgress("");
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      toast(`Printing stopped: ${text}`, { tone: "error", title: "Printer" });
+      setProgress("");
+      if (!printer.client.isConnected()) setPrinter(null);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="grid gap-3 rounded-md border border-brand-copper/30 bg-brand-copper/5 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold">Print straight to the NIIMBOT</p>
+        {printer && <span className="rounded-full bg-success/10 px-2.5 py-0.5 text-xs font-semibold text-success">Connected: {printer.name}</span>}
+      </div>
+      {!printer ? (
+        <>
+          <p className="text-xs leading-5 text-muted">Turn the printer on, then tap Connect and pick it from the list (B1 series).</p>
+          <Button disabled={busy !== null} onClick={() => void connect()} variant="secondary">
+            {busy === "connecting" ? "Connecting…" : "Connect printer"}
+          </Button>
+        </>
+      ) : (
+        <>
+          <label className="flex items-center justify-between gap-3 text-sm">
+            <span>Darkness</span>
+            <select
+              className="min-h-10 rounded-md border border-border bg-white px-3 text-sm"
+              onChange={(event) => setDensity(Number(event.target.value))}
+              value={density}
+            >
+              {[1, 2, 3, 4, 5].map((level) => (
+                <option key={level} value={level}>{level}{level === 3 ? " (normal)" : ""}</option>
+              ))}
+            </select>
+          </label>
+          <Button disabled={busy !== null || total === 0} onClick={() => void print()} variant="secondary">
+            {busy === "printing" ? "Printing…" : `Print ${total} label${total === 1 ? "" : "s"}`}
+          </Button>
+          {progress && <p className="text-xs text-muted" role="status">{progress}</p>}
+        </>
+      )}
+    </div>
+  );
 }
 
 async function pngFile(dataUrl: string, name: string): Promise<File> {
@@ -186,6 +353,7 @@ export function NiimbotLabels({ items, size }: { items: PictureLabel[]; size: { 
   if (items.length === 0) return null;
   return (
     <div className="grid gap-4">
+      <DirectPrint items={items} size={size} />
       <ul className="grid gap-3">
         {items.map((item) => (
           <li className="grid gap-2 rounded-md border border-border p-3" key={item.variantId}>
