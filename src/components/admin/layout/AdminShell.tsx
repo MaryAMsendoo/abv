@@ -49,6 +49,7 @@ const navigation: AdminNavigationEntry[] = [
     children: [
       { href: "/admin/store/sell", label: "New sale", icon: "receipt", permission: "store_sales.record" },
       { href: "/admin/store/till", label: "Till", icon: "receipt", permission: ["store_sales.record", "store_sales.review"] },
+      { href: "/admin/store/sales", label: "Sales records", icon: "receipt", permission: "orders.read" },
       { href: "/admin/settings/pos", label: "POS terminals", icon: "settings", permission: "pos_terminals.manage" },
     ],
   },
@@ -72,7 +73,14 @@ const navigation: AdminNavigationEntry[] = [
       { href: "/admin/messages", label: "Messages", icon: "megaphone", permission: "customers.message" },
     ],
   },
-  { href: "/admin/reports", label: "Reports", icon: "chart", permission: "orders.read" },
+  {
+    label: "Reports",
+    icon: "chart",
+    children: [
+      { href: "/admin/reports", label: "Overview", icon: "chart", permission: "orders.read" },
+      { href: "/admin/reports/categories", label: "By category", icon: "chart", permission: "orders.read" },
+    ],
+  },
   { href: "/admin/finance", label: "Finance", icon: "chart", permission: "finance.read" },
   { href: "/admin/roles", label: "Staff & roles", icon: "users", permission: "staff.manage" },
   { href: "/admin/settings", label: "Settings", icon: "settings", permission: ["settings.read", "delivery_zones.manage"] },
