@@ -4,6 +4,7 @@ import { ServiceHighlights } from "@/components/storefront/home/ServiceHighlight
 import { StoreBreadcrumb } from "@/components/storefront/layout/StoreBreadcrumb";
 import { Container } from "@/components/ui/Container";
 import { PageHeading } from "@/components/ui/PageHeading";
+import { ContactForm } from "./ContactForm";
 import { phoneHref, usePublicSettings } from "@/lib/public-settings";
 
 /** "+234 803 785 8334" → "2348037858334" for a WhatsApp link. */
@@ -72,6 +73,10 @@ export function ContactPage() {
             </li>
           ))}
         </ul>
+
+        <div className="mt-8 max-w-3xl sm:mt-10" id="message">
+          <ContactForm />
+        </div>
 
         <div className="mt-10 sm:mt-14">
           <ServiceHighlights />

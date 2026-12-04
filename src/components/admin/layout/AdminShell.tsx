@@ -56,6 +56,7 @@ const navigation: AdminNavigationEntry[] = [
     ],
   },
   { href: "/admin/customers", label: "Customers", icon: "users", permission: "customers.read" },
+  { href: "/admin/contact-messages", label: "Contact messages", icon: "megaphone", permission: "contact_messages.read" },
   {
     label: "Payments",
     icon: "shield",

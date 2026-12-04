@@ -96,6 +96,8 @@ export const PERMISSION_LABELS: Record<string, string> = {
   "store_sales.review": "Review every till and check POS slips",
   "pos_terminals.manage": "Add and edit POS terminals",
   "costs.view": "Cost prices, profit and margin",
+  "store_controls.approve": "Approve stock reductions and accept short tills",
+  "contact_messages.read": "Read messages from the Contact page",
 };
 
 export function permissionLabel(code: string): string {
