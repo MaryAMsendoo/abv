@@ -19,9 +19,11 @@ import { ApiError } from "@/lib/api";
 import { usePublicSettings } from "@/lib/public-settings";
 import {
   createCheckoutOrder,
+  fetchCustomerAddresses,
   fetchCustomerCart,
   fetchDeliveryQuote,
   initializePaystackPayment,
+  type BackendAddress,
   type BackendCart,
 } from "@/services/storefrontApi";
 
@@ -68,6 +70,7 @@ const NIGERIAN_STATES = [
 export function CheckoutPage() {
   const router = useRouter();
   const { account } = useAuth();
+  const accountId = account?.id;
   const { clearCart, isHydrated } = useStorefrontState();
 
   // Online payment or direct bank transfer; no cash on delivery.
@@ -82,10 +85,38 @@ export function CheckoutPage() {
   const paymentWindowMinutes = settings.payment_window_minutes;
   const [selectedState, setSelectedState] = useState("");
   const [city, setCity] = useState("");
+  // Saved addresses: the default one fills the form; "new" leaves it for typing.
+  const [addresses, setAddresses] = useState<BackendAddress[]>([]);
+  const [addressChoice, setAddressChoice] = useState("new");
+  const chosenAddress = addresses.find((address) => address.id === addressChoice) ?? null;
   const [deliveryFeeKobo, setDeliveryFeeKobo] = useState(0);
   const [isQuoting, setIsQuoting] = useState(false);
   const [quotedAddress, setQuotedAddress] = useState("");
   const [deliveryQuoteError, setDeliveryQuoteError] = useState("");
+
+  useEffect(() => {
+    if (!accountId) return;
+    let active = true;
+    fetchCustomerAddresses()
+      .then((saved) => {
+        if (!active || saved.length === 0) return;
+        setAddresses(saved);
+        const preferred = saved.find((address) => address.isDefault) ?? (saved.length === 1 ? saved[0] : undefined);
+        if (preferred) applyAddress(preferred);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [accountId]);
+
+  /** Fills state and town (the other fields take the address as their starting values). */
+  function applyAddress(address: BackendAddress | null) {
+    setAddressChoice(address?.id ?? "new");
+    // A new address starts with empty state and town too.
+    setSelectedState(address?.state ?? "");
+    setCity(address?.city ?? "");
+  }
 
   const [checkoutCart, setCheckoutCart] = useState<BackendCart | null>(null);
   const [isLoadingCart, setIsLoadingCart] = useState(true);
@@ -440,10 +471,29 @@ export function CheckoutPage() {
               >
                 1. Delivery details
               </h2>
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {addresses.length > 0 && (
+                <div className="mt-5">
+                  <Select
+                    id="checkout-saved-address"
+                    label="Deliver to"
+                    onChange={(event) => applyAddress(addresses.find((address) => address.id === event.target.value) ?? null)}
+                    value={addressChoice}
+                  >
+                    {addresses.map((address) => (
+                      <option key={address.id} value={address.id}>
+                        {address.recipientName} · {address.street}, {address.city}
+                        {address.isDefault ? " (default)" : ""}
+                      </option>
+                    ))}
+                    <option value="new">A new address</option>
+                  </Select>
+                </div>
+              )}
+              {/* Re-created when another saved address is picked, so its details fill the boxes. */}
+              <div className="mt-5 grid gap-4 sm:grid-cols-2" key={addressChoice}>
                 <Input
                   autoComplete="name"
-                  defaultValue={account?.fullName ?? ""}
+                  defaultValue={chosenAddress?.recipientName ?? account?.fullName ?? ""}
                   id="checkout-full-name"
                   label="Full name"
                   name="fullName"
@@ -460,7 +510,7 @@ export function CheckoutPage() {
                 />
                 <Input
                   autoComplete="tel"
-                  defaultValue={account?.phone ?? ""}
+                  defaultValue={chosenAddress?.recipientPhone ?? account?.phone ?? ""}
                   id="checkout-phone"
                   label="Phone number"
                   name="phone"
@@ -476,6 +526,7 @@ export function CheckoutPage() {
                   value={selectedState}
                 >
                   <option value="">Select a state</option>
+                  {selectedState && !NIGERIAN_STATES.includes(selectedState) && <option value={selectedState}>{selectedState}</option>}
                   {NIGERIAN_STATES.map((state) => (
                     <option key={state} value={state}>
                       {state}
@@ -485,6 +536,7 @@ export function CheckoutPage() {
                 <div className="sm:col-span-2">
                   <Input
                     autoComplete="street-address"
+                    defaultValue={chosenAddress?.street ?? ""}
                     id="checkout-address"
                     label="Street address"
                     name="streetAddress"
@@ -494,6 +546,7 @@ export function CheckoutPage() {
                 </div>
                 <Input
                   autoComplete="address-line2"
+                  defaultValue={chosenAddress?.apartment ?? ""}
                   id="checkout-apartment"
                   label="Apartment, suite, unit (optional)"
                   name="apartment"
