@@ -31,7 +31,7 @@ function requiredPermissions(pathname: string): string[] {
   // The Till page also holds the stock check, for stock staff.
   if (pathname.startsWith("/admin/store/till")) return ["store_sales.record", "store_sales.review", "inventory.read"];
   if (pathname.startsWith("/admin/settings/pos")) return ["pos_terminals.manage"];
-  if (pathname.startsWith("/admin/settings/audit-log")) return ["settings.read"];
+  if (pathname.startsWith("/admin/settings/audit-log")) return ["settings.read", "staff.manage"];
   if (pathname.startsWith("/admin/settings")) return ["settings.read", "delivery_zones.manage"];
   if (pathname.startsWith("/admin/reports")) return ["orders.read"];
   if (pathname.startsWith("/admin/finance")) return ["finance.read"];

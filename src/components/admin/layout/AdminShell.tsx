@@ -91,7 +91,7 @@ const navigation: AdminNavigationEntry[] = [
     icon: "settings",
     children: [
       { href: "/admin/settings", label: "General", icon: "settings", permission: ["settings.read", "delivery_zones.manage"] },
-      { href: "/admin/settings/audit-log", label: "Audit log", icon: "shield", permission: "settings.read" },
+      { href: "/admin/settings/audit-log", label: "Audit log", icon: "shield", permission: ["settings.read", "staff.manage"] },
     ],
   },
 ];
