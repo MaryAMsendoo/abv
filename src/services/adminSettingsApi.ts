@@ -85,9 +85,8 @@ export async function fetchTestEmailStatus(id: string): Promise<TestEmailStatus>
   return data;
 }
 
-export async function fetchAdminSettingHistory(limit = 30): Promise<AdminSettingChange[]> {
-  const { data } = await api<{ data: AdminSettingChange[] }>(
-    `/admin/settings/history?limit=${limit}`,
-  );
+export async function fetchAdminSettingHistory(limit = 30, key?: string): Promise<AdminSettingChange[]> {
+  const query = new URLSearchParams({ limit: String(limit), ...(key ? { key } : {}) });
+  const { data } = await api<{ data: AdminSettingChange[] }>(`/admin/settings/history?${query}`);
   return data;
 }

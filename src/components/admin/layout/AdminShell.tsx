@@ -86,7 +86,14 @@ const navigation: AdminNavigationEntry[] = [
   },
   { href: "/admin/finance", label: "Finance", icon: "chart", permission: "finance.read" },
   { href: "/admin/roles", label: "Staff & roles", icon: "users", permission: "staff.manage" },
-  { href: "/admin/settings", label: "Settings", icon: "settings", permission: ["settings.read", "delivery_zones.manage"] },
+  {
+    label: "Settings",
+    icon: "settings",
+    children: [
+      { href: "/admin/settings", label: "General", icon: "settings", permission: ["settings.read", "delivery_zones.manage"] },
+      { href: "/admin/settings/audit-log", label: "Audit log", icon: "shield", permission: "settings.read" },
+    ],
+  },
 ];
 
 function isGroup(entry: AdminNavigationEntry): entry is AdminNavigationGroup {
