@@ -21,6 +21,8 @@ import {
 } from "@/services/adminInsightsApi";
 import { formatDateTime } from "@/data/admin/format";
 import { formatNaira } from "@/lib/currency";
+import Link from "next/link";
+import { useAuth } from "@/context/auth-context";
 
 function defaultRange(): AdminDateRange {
   const to = new Date().toISOString().slice(0, 10);
@@ -37,7 +39,55 @@ function orderStatusTone(status: string): "brand" | "success" | "danger" | "neut
   return "neutral";
 }
 
+/** Pages a staff member without sales figures can jump to, by permission. */
+const SHORTCUTS: Array<{ href: string; label: string; hint: string; permission: string }> = [
+  { href: "/admin/store/sell", label: "New sale", hint: "Record a sale in the shop", permission: "store_sales.record" },
+  { href: "/admin/store/till", label: "Till", hint: "Open or close your till", permission: "store_sales.record" },
+  { href: "/admin/store/till#stock-check", label: "Stock check", hint: "Count the shelf", permission: "inventory.read" },
+  { href: "/admin/inventory", label: "Stock", hint: "Stock levels and corrections", permission: "inventory.read" },
+  { href: "/admin/inventory/labels", label: "Labels", hint: "Print price-free labels", permission: "inventory.read" },
+  { href: "/admin/products", label: "Products", hint: "Add and edit products", permission: "catalog.manage" },
+  { href: "/admin/customers", label: "Customers", hint: "Find a customer", permission: "customers.read" },
+  { href: "/admin/contact-messages", label: "Contact messages", hint: "Messages from the shop", permission: "contact_messages.read" },
+];
+
+/**
+ * The Dashboard's figures need order access. Staff without it (for example
+ * a seller who only handles stock) get their notices and shortcuts instead
+ * of an error.
+ */
 export function DashboardPage() {
+  const { account } = useAuth();
+  if (account && !account.permissions.includes("orders.read")) {
+    const mine = SHORTCUTS.filter((item) => account.permissions.includes(item.permission));
+    return (
+      <div className="mx-auto grid min-w-0 w-full max-w-[var(--content-width)] gap-8">
+        <PageHeading description="Your notices and the pages you use." eyebrow="Overview" title={`Hello, ${account.fullName.split(" ")[0]}`} />
+        <ContactNotice />
+        <ApprovalsNotice />
+        <MyTillNotice />
+        {mine.length > 0 && (
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {mine.map((item) => (
+              <li key={item.href}>
+                <Link
+                  className="grid gap-1 rounded-lg border border-border bg-white p-4 shadow-[var(--shadow-card)] transition-colors hover:border-brand-copper"
+                  href={item.href}
+                >
+                  <span className="font-semibold text-foreground">{item.label} →</span>
+                  <span className="text-sm text-muted">{item.hint}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+  return <SalesDashboard />;
+}
+
+function SalesDashboard() {
   const [draftRange, setDraftRange] = useState(defaultRange);
   const [range, setRange] = useState(defaultRange);
   const [summary, setSummary] = useState<AdminDashboardSummary | null>(null);
