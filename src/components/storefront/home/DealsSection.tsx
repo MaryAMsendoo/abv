@@ -71,7 +71,7 @@ function Countdown({ endsAt }: { endsAt: string }) {
  * "Deals": products a Super Admin put on sale, with a live countdown to the
  * sale that ends first. Hidden when nothing is on sale.
  */
-export function DealsSection({ products }: { products: Product[] }) {
+export function DealsSection({ products, priorityCount = 0 }: { products: Product[]; priorityCount?: number }) {
   const firstEnd = products
     .map((product) => product.saleEndsAt)
     .filter((value): value is string => Boolean(value))
@@ -89,7 +89,11 @@ export function DealsSection({ products }: { products: Product[] }) {
             Deals
           </h2>
         </div>
-        <Countdown endsAt={firstEnd} />
+        {/* A fixed-height slot (its own line on phones), so the boxes appearing
+            after load don't push the products down. */}
+        <div className="order-last flex min-h-11 w-full items-center sm:order-none sm:w-auto">
+          <Countdown endsAt={firstEnd} />
+        </div>
         <Link
           className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-1 text-sm font-semibold text-white hover:underline"
           href="/shop?sale=1"
@@ -100,8 +104,8 @@ export function DealsSection({ products }: { products: Product[] }) {
         </Link>
       </div>
       <Rail label="Deals">
-        {products.map((product) => (
-          <ProductCard key={product.id} product={product} />
+        {products.map((product, index) => (
+          <ProductCard key={product.id} priority={index < priorityCount} product={product} />
         ))}
       </Rail>
     </section>

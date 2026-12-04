@@ -14,6 +14,8 @@ import type { Product } from "@/types/product";
 
 type ProductCardProps = {
   product: Product;
+  /** The first cards on a page: load the photo at once (it's the biggest thing on a phone screen). */
+  priority?: boolean;
 };
 
 function getDiscount(product: Product) {
@@ -26,7 +28,7 @@ function getDiscount(product: Product) {
   );
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, priority = false }: ProductCardProps) {
   const { wishlistIds, toggleWishlist } = useStorefrontState();
   const wishlistEnabled = usePublicSettings().wishlist_enabled;
   const discount = getDiscount(product);
@@ -51,7 +53,9 @@ export function ProductCard({ product }: ProductCardProps) {
             className={`object-contain p-4 transition-[transform,opacity] duration-500 group-hover:scale-[1.04] sm:p-5 ${
               product.hoverImage ? "group-hover:opacity-0" : ""
             }`}
+            fetchPriority={priority ? "high" : undefined}
             fill
+            loading={priority ? "eager" : "lazy"}
             sizes="(max-width: 639px) 76vw, (max-width: 1023px) 42vw, (max-width: 1279px) 30vw, 22vw"
             src={product.image}
             unoptimized
