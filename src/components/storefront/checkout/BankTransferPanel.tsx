@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "reac
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { formatNaira } from "@/lib/currency";
+import { prepareReceiptImage } from "@/lib/receipt-image";
+import { ReceiptViewer } from "@/components/shared/ReceiptViewer";
 import {
   customerReceiptLink,
   fetchCustomerBankTransfer,
@@ -11,7 +13,6 @@ import {
   type CustomerBankTransfer,
 } from "@/services/bankTransferApi";
 
-const MAX_BYTES = 5 * 1024 * 1024;
 
 function formatDeadline(iso: string) {
   return new Date(iso).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" });
@@ -30,6 +31,7 @@ const STATUS: Record<CustomerBankTransfer["status"], { label: string; tone: "war
 export function BankTransferPanel({ orderId, onChanged }: { orderId: string; onChanged?: () => void }) {
   const [transfer, setTransfer] = useState<CustomerBankTransfer | null>(null);
   const [error, setError] = useState("");
+  const [viewing, setViewing] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState("");
@@ -62,17 +64,11 @@ export function BankTransferPanel({ orderId, onChanged }: { orderId: string; onC
     event.target.value = "";
     if (!file) return;
     setError("");
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setError("Upload a screenshot or photo of the receipt (JPEG, PNG or WebP).");
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      setError("The image must be 5 MB or smaller.");
-      return;
-    }
     setUploading(true);
     try {
-      await uploadTransferReceipt(orderId, file, note);
+      // Any phone photo works: unusual formats and big photos become a JPEG here.
+      const ready = await prepareReceiptImage(file);
+      await uploadTransferReceipt(orderId, ready, note);
       setNote("");
       await load();
       onChanged?.();
@@ -85,7 +81,7 @@ export function BankTransferPanel({ orderId, onChanged }: { orderId: string; onC
 
   async function openReceipt(receiptId: string) {
     try {
-      window.open(await customerReceiptLink(orderId, receiptId), "_blank", "noopener,noreferrer");
+      setViewing(await customerReceiptLink(orderId, receiptId));
     } catch (openError) {
       setError(openError instanceof Error ? openError.message : "The receipt couldn't be opened.");
     }
@@ -207,7 +203,7 @@ export function BankTransferPanel({ orderId, onChanged }: { orderId: string; onC
             value={note}
           />
           <input
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/*"
             className="hidden"
             id="transfer-receipt"
             onChange={(event) => void onPick(event)}
@@ -219,7 +215,7 @@ export function BankTransferPanel({ orderId, onChanged }: { orderId: string; onC
               {uploading ? "Uploading..." : "Upload receipt"}
             </Button>
             <span className="text-xs text-muted">
-              A screenshot from your bank app is fine (JPEG, PNG or WebP, up to 5 MB). You only need to upload it once.
+              A screenshot or photo from your bank app is fine. You only need to upload it once.
             </span>
           </div>
         </div>
@@ -230,6 +226,7 @@ export function BankTransferPanel({ orderId, onChanged }: { orderId: string; onC
           {error}
         </p>
       )}
+      <ReceiptViewer onClose={() => setViewing(null)} title="Your receipt" url={viewing} />
     </section>
   );
 }

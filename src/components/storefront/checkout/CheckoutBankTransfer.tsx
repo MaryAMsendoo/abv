@@ -2,11 +2,10 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { formatNaira } from "@/lib/currency";
+import { prepareReceiptImage } from "@/lib/receipt-image";
 import { fetchCheckoutBankDetails } from "@/services/storefrontApi";
 import type { BankDetails } from "@/services/bankTransferApi";
 
-const MAX_BYTES = 5 * 1024 * 1024;
-const TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 /**
  * Checkout, paying by bank transfer: ABV's account and the exact amount,
@@ -74,20 +73,17 @@ export function CheckoutBankTransfer({
     }
   }
 
-  function pick(event: ChangeEvent<HTMLInputElement>) {
+  async function pick(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!TYPES.includes(file.type)) {
-      setFileError("Choose a screenshot or photo of the receipt (JPEG, PNG or WebP).");
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      setFileError("The image must be 5 MB or smaller.");
-      return;
-    }
     setFileError("");
-    onReceipt(file);
+    try {
+      // Any phone photo works: unusual formats and big photos become a JPEG here.
+      onReceipt(await prepareReceiptImage(file));
+    } catch (error) {
+      setFileError(error instanceof Error ? error.message : "This photo can't be used. Try a screenshot of the receipt.");
+    }
   }
 
   if (loadError) {
@@ -147,11 +143,11 @@ export function CheckoutBankTransfer({
           start preparing your order as soon as the money is confirmed.
         </p>
         <input
-          accept={TYPES.join(",")}
+          accept="image/*"
           className="sr-only"
           disabled={disabled}
           id="checkout-receipt"
-          onChange={pick}
+          onChange={(event) => void pick(event)}
           ref={fileInput}
           type="file"
         />
@@ -182,7 +178,7 @@ export function CheckoutBankTransfer({
             type="button"
           >
             <span className="text-sm font-semibold text-brand-copper">Choose receipt image</span>
-            <span className="text-xs text-muted">JPEG, PNG or WebP, up to 5 MB</span>
+            <span className="text-xs text-muted">A screenshot or photo from your phone</span>
           </button>
         )}
         {fileError && (

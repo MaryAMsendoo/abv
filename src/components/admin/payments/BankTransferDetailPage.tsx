@@ -1,5 +1,6 @@
 "use client";
 
+import { ReceiptViewer } from "@/components/shared/ReceiptViewer";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -28,6 +29,7 @@ export function BankTransferDetailPage({ transferId }: { transferId: string }) {
   const [transfer, setTransfer] = useState<StaffBankTransfer | null>(null);
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
+  const [viewing, setViewing] = useState<{ url: string; title: string } | null>(null);
   const [notice, setNotice] = useNoticeToast();
   const [bankReference, setBankReference] = useState("");
   const [reason, setReason] = useState("");
@@ -48,7 +50,8 @@ export function BankTransferDetailPage({ transferId }: { transferId: string }) {
 
   async function openReceipt(receiptId: string) {
     try {
-      window.open(await staffReceiptLink(transferId, receiptId), "_blank", "noopener,noreferrer");
+      const index = transfer?.receipts.findIndex((receipt) => receipt.id === receiptId) ?? 0;
+      setViewing({ url: await staffReceiptLink(transferId, receiptId), title: `Receipt ${index + 1}` });
     } catch (openError) {
       setActionError(openError instanceof Error ? openError.message : "The receipt couldn't be opened.");
     }
@@ -167,7 +170,8 @@ export function BankTransferDetailPage({ transferId }: { transferId: string }) {
               ))}
             </div>
           )}
-          <p className="mt-2 text-xs text-muted">Receipts open in a new tab through a private link that expires after 5 minutes.</p>
+          <p className="mt-2 text-xs text-muted">Receipts open through a private link that expires after 5 minutes.</p>
+          <ReceiptViewer onClose={() => setViewing(null)} title={viewing?.title ?? "Receipt"} url={viewing?.url ?? null} />
         </div>
       </Card>
 
