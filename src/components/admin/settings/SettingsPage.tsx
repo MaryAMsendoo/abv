@@ -9,7 +9,6 @@ import { DeliverySettings } from "@/components/admin/settings/DeliverySettings";
 import { EmailSettings } from "@/components/admin/settings/EmailSettings";
 import { FeatureSettings } from "@/components/admin/settings/FeatureSettings";
 import { PaymentSettings } from "@/components/admin/settings/PaymentSettings";
-import { SettingsHistory } from "@/components/admin/settings/SettingsHistory";
 import { StoreProfileSettings } from "@/components/admin/settings/StoreProfileSettings";
 import { useAuth } from "@/context/auth-context";
 import { fetchAdminSettings, type AdminSetting } from "@/services/adminSettingsApi";
@@ -25,7 +24,6 @@ export function SettingsPage() {
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(canRead);
   const [error, setError] = useState("");
-  const [historyKey, setHistoryKey] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,7 +45,6 @@ export function SettingsPage() {
 
   function handleSaved(next: AdminSetting[]) {
     setSettings(next);
-    setHistoryKey((key) => key + 1);
   }
 
   return (
@@ -97,7 +94,12 @@ export function SettingsPage() {
         </Card>
       )}
 
-      {canRead && !loading && !error && <SettingsHistory refreshKey={historyKey} />}
+      {canRead && (
+        <p className="text-sm text-muted">
+          Every change to these settings is kept in the{" "}
+          <Link className="font-semibold text-brand-copper" href="/admin/settings/audit-log">audit log</Link>.
+        </p>
+      )}
     </div>
   );
 }

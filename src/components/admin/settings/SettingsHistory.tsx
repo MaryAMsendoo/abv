@@ -20,8 +20,8 @@ const dateFormat = new Intl.DateTimeFormat("en-NG", {
   timeStyle: "short",
 });
 
-/** Recent setting changes. `refreshKey` changes after every save. */
-export function SettingsHistory({ refreshKey }: { refreshKey: number }) {
+/** Setting changes, newest first, optionally for one setting. */
+export function SettingsHistory({ refreshKey = 0, settingKey, limit = 100 }: { refreshKey?: number; settingKey?: string; limit?: number }) {
   const [changes, setChanges] = useState<AdminSettingChange[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -30,13 +30,13 @@ export function SettingsHistory({ refreshKey }: { refreshKey: number }) {
     setLoading(true);
     setError("");
     try {
-      setChanges(await fetchAdminSettingHistory(30));
+      setChanges(await fetchAdminSettingHistory(limit, settingKey));
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load the history.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [limit, settingKey]);
 
   useEffect(() => {
     void load();
@@ -44,9 +44,9 @@ export function SettingsHistory({ refreshKey }: { refreshKey: number }) {
 
   return (
     <Card>
-      <h2 className="text-lg font-semibold text-foreground">Change history</h2>
+      <h2 className="text-lg font-semibold text-foreground">Setting changes</h2>
       <p className="mt-2 text-sm leading-6 text-muted">
-        Every change, newest first.
+        Who changed what, and when: newest first{limit ? `, the last ${limit}` : ""}.
       </p>
 
       {error && (
