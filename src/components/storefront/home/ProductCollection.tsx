@@ -10,10 +10,12 @@ type ProductCollectionProps = {
   products: Product[];
   id?: string;
   viewAllHref?: string;
+  /** How many of the first cards load their photo at once (the first section on the page). */
+  priorityCount?: number;
 };
 
 /** A homepage product section: one row that slides sideways. */
-export function ProductCollection({ eyebrow, title, products, id, viewAllHref = "/shop" }: ProductCollectionProps) {
+export function ProductCollection({ eyebrow, title, products, id, viewAllHref = "/shop", priorityCount = 0 }: ProductCollectionProps) {
   if (products.length === 0) return null;
   return (
     <section aria-labelledby={id ? `${id}-heading` : undefined} className="py-6 sm:py-8" id={id}>
@@ -44,8 +46,8 @@ export function ProductCollection({ eyebrow, title, products, id, viewAllHref = 
         }
         label={title}
       >
-        {products.map((product) => (
-          <ProductCard key={product.id} product={product} />
+        {products.map((product, index) => (
+          <ProductCard key={product.id} priority={index < priorityCount} product={product} />
         ))}
       </Rail>
     </section>

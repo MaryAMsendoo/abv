@@ -25,14 +25,16 @@ export function Reveal({
     const element = ref.current;
     if (!element || typeof IntersectionObserver === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const box = element.getBoundingClientRect();
-    // Already on screen when the page opens: animate straight away.
-    setState(box.top < window.innerHeight && box.bottom > 0 ? "shown" : "waiting");
+    // The observer's first report says whether the card is on screen, without
+    // measuring the page for every card while it loads (slow on phones).
+    // On screen: it stays as it is. Off screen: hidden until scrolled to.
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           setState("shown");
           observer.disconnect();
+        } else {
+          setState((current) => (current === "idle" ? "waiting" : current));
         }
       },
       { rootMargin: "0px 0px -10% 0px", threshold: 0.1 },

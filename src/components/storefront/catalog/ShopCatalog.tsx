@@ -520,9 +520,9 @@ export function ShopCatalog({ initial, categories, fixedCategory }: ShopCatalogP
         ) : (
           <>
             <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-3 xl:grid-cols-4">
-              {products.map((product) => (
+              {products.map((product, index) => (
                 <li key={product.id}>
-                  <ProductCard product={product} />
+                  <ProductCard priority={index < 2} product={product} />
                 </li>
               ))}
             </ul>

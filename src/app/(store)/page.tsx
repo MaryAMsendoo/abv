@@ -49,6 +49,9 @@ export default async function StorefrontHomePage() {
   const newArrivals = highlights.newArrivals.map(toProductCard);
   const deals = highlights.deals.map(toProductCard);
   const hasProducts = latest.length > 0;
+  // The first product row is what a phone shows first: its first 2 photos load at once.
+  const first = deals.length ? "deals" : featured.length ? "featured" : bestSellers.length ? "best" : "latest";
+  const lead = (section: typeof first) => (first === section ? 2 : 0);
 
   return (
     <main className="flex-1" id="main-content">
@@ -66,27 +69,39 @@ export default async function StorefrontHomePage() {
             />
           </section>
         )}
-        <DealsSection products={deals} />
+        <DealsSection priorityCount={lead("deals")} products={deals} />
         {featured.length > 0 && (
-          <ProductCollection eyebrow="Picked for you" id="featured-products" products={featured} title="Featured" />
+          <ProductCollection eyebrow="Picked for you" id="featured-products" priorityCount={lead("featured")} products={featured} title="Featured" />
         )}
-        <CategoryBrowser initial={categories} />
+        {/* Below the first screen: the browser skips laying these out until they're near (abv-defer). */}
+        <div className="abv-defer">
+          <CategoryBrowser initial={categories} />
+        </div>
         {bestSellers.length > 0 && (
-          <ProductCollection
-            eyebrow="Last 90 days"
-            id="best-sellers"
-            products={bestSellers}
-            title="Best sellers"
-          />
+          <div className={first === "best" ? "" : "abv-defer"}>
+            <ProductCollection
+              eyebrow="Last 90 days"
+              id="best-sellers"
+              priorityCount={lead("best")}
+              products={bestSellers}
+              title="Best sellers"
+            />
+          </div>
         )}
-        <WideBanner promotion={promotions.wide} />
+        <div className="abv-defer">
+          <WideBanner promotion={promotions.wide} />
+        </div>
         {hasProducts && (
-          <ProductCollection eyebrow="Just added" id="our-products" products={latest} title="Latest products" />
+          <div className={first === "latest" ? "" : "abv-defer"}>
+            <ProductCollection eyebrow="Just added" id="our-products" priorityCount={lead("latest")} products={latest} title="Latest products" />
+          </div>
         )}
-        <PromotionSection tiles={promotions.tiles} />
-        <NewArrivalsSection products={newArrivals.slice(0, 6)} />
-        <RecentlyViewed />
-        <ServiceHighlights />
+        <div className="abv-defer">
+          <PromotionSection tiles={promotions.tiles} />
+          <NewArrivalsSection products={newArrivals.slice(0, 6)} />
+          <RecentlyViewed />
+          <ServiceHighlights />
+        </div>
       </Container>
     </main>
   );

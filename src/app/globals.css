@@ -136,6 +136,14 @@ textarea {
 }
 
 /* Homepage promotions: a slow zoom on the photo, like an advert. */
+/* Homepage sections below the first screen: the browser skips their layout
+   and painting until they come near, which keeps slow phones responsive.
+   The size is a guess for the scrollbar; the browser remembers the real one. */
+.abv-defer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 640px;
+}
+
 @keyframes abv-kenburns {
   from {
     transform: scale(1);
