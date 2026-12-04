@@ -146,6 +146,7 @@ export function StockCheck() {
         <h2 className="text-xl font-semibold">Stock check</h2>
         <p className="text-sm text-muted">
           For each item: the stock at the start of the period, what came in, what was sold, and what should be on the shelf now.
+          Online orders marked &ldquo;On its way&rdquo; have left the shop, so they aren&apos;t expected on the shelf.
           {canCount
             ? " Count the shelf and type the numbers to find anything missing. Missing units only come off the stock once the Super Admin approves."
             : ""}
@@ -217,8 +218,14 @@ export function StockCheck() {
             <StatCard hint="Deliveries and found units" label="Added" value={`+${totals.added.toLocaleString()}`} />
             <StatCard hint={totals.removed ? `${totals.removed} more removed by corrections` : "In the shop and sent online"} label="Sold" value={totals.sold.toLocaleString()} />
             <StatCard
-              hint={entered.length ? `${short.length} short, ${shortUnits} unit${shortUnits === 1 ? "" : "s"} missing so far` : "Units that should be on the shelf"}
-              label="Expected now"
+              hint={
+                entered.length
+                  ? `${short.length} short, ${shortUnits} unit${shortUnits === 1 ? "" : "s"} missing so far`
+                  : totals.outForDelivery
+                    ? `${totals.outForDelivery} more out for delivery`
+                    : "Units that should be on the shelf"
+              }
+              label="On the shelf"
               value={totals.expectedNow.toLocaleString()}
             />
           </StatGrid>
@@ -271,13 +278,21 @@ export function StockCheck() {
               },
               { id: "removed", header: "Removed", hideBelow: "lg", cellClass: "tabular-nums", render: (row) => (row.removed ? `−${row.removed}` : "—") },
               {
+                id: "out",
+                header: "Out for delivery",
+                hideBelow: "md",
+                cellClass: "tabular-nums",
+                render: (row) => (row.outForDelivery ? row.outForDelivery : "—"),
+              },
+              {
                 id: "expected",
-                header: "Expected now",
+                header: "On the shelf",
                 cellClass: "tabular-nums",
                 render: (row) => (
                   <div>
                     <p className="font-semibold">{row.expectedNow}</p>
                     {row.heldForOrders > 0 && <p className="text-xs text-muted">{row.heldForOrders} kept for online orders</p>}
+                    {row.outForDelivery > 0 && <p className="text-xs text-muted md:hidden">+{row.outForDelivery} out for delivery</p>}
                     {row.pendingReduction > 0 && <p className="text-xs text-warning">−{row.pendingReduction} waiting approval</p>}
                   </div>
                 ),

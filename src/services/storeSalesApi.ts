@@ -316,7 +316,10 @@ export type StockCheckRow = {
   soldInStore: number;
   soldOnline: number;
   removed: number;
+  /** What should be on the shelf now (stock minus units out for delivery). */
   expectedNow: number;
+  /** Units in online orders marked "On its way": still in stock until delivered. */
+  outForDelivery: number;
   heldForOrders: number;
   pendingReduction: number;
   lastCount: null | { at: string; by: string; expected: number; counted: number };
@@ -324,7 +327,7 @@ export type StockCheckRow = {
 export type StockCheck = {
   since: string;
   rows: StockCheckRow[];
-  totals: { items: number; startOnHand: number; added: number; sold: number; removed: number; expectedNow: number };
+  totals: { items: number; startOnHand: number; added: number; sold: number; removed: number; outForDelivery: number; expectedNow: number };
   recentCounts: Array<{ id: string; at: string; by: string; items: number; shortItems: number; shortUnits: number; overUnits: number; note: string | null }>;
 };
 export async function fetchStockCheck(since: string, q = ""): Promise<StockCheck> {
