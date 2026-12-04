@@ -51,8 +51,8 @@ export function StorefrontFooter() {
                 </Link>
               </li>
             ))}
-            <li><a className="hover:text-brand-gold" href="/#privacy">Privacy Policy</a></li>
-            <li><a className="hover:text-brand-gold" href="/#terms">Terms of Use</a></li>
+            <li><a className="hover:text-brand-gold" href="/privacy">Privacy Policy</a></li>
+            <li><a className="hover:text-brand-gold" href="/terms">Terms of Use</a></li>
           </ul>
         </nav>
       </Container>
