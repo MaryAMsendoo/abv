@@ -120,7 +120,7 @@ export function PrivacyPage() {
       </Section>
       <Section title="Keeping it safe">
         <p>
-          Everything travels over secure (HTTPS) connections. Staff accounts need two-step login, and every staff action
+          Everything travels over secure (HTTPS) connections. Refunds and other money actions by staff need extra confirmation (two-step login or a PIN), and every staff action
           is recorded. Only staff who need your information to serve you can see it.
         </p>
       </Section>

@@ -90,19 +90,6 @@ export function AdminGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Every staff account needs two-step login on before using the admin (the
-  // server refuses too). Security and My profile stay open to turn it on.
-  const isStaff = account.roles.some((role) => role !== "customer");
-  if (isStaff && account.mfaEnabled === false) {
-    return (
-      <AdminMessage
-        action={<ButtonLink href="/admin/security">Turn on two-step login</ButtonLink>}
-        description="Every staff account needs two-step login before using the admin, so a password on its own is never enough to get in. It takes two minutes with an authenticator app on your phone."
-        title="Turn on two-step login first"
-      />
-    );
-  }
-
   const required = requiredPermissions(pathname);
   if (
     required.length === 0 ||
