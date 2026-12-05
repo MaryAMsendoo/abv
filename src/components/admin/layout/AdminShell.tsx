@@ -1,6 +1,7 @@
 "use client";
 
 import { useIsAdminHost } from "@/lib/admin-host";
+import { IdleSignOut } from "@/components/admin/security/IdleSignOut";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -452,6 +453,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             )}
           </div>
         </header>
+        {account && account.roles.some((role) => role !== "customer") && <IdleSignOut />}
         <main className="w-full flex-1 p-4 sm:p-6 lg:p-8" id="admin-main-content">
           {logoutError && <p className="mb-4 text-sm text-danger" role="alert">{logoutError}</p>}
           {account?.pinSet === false &&
