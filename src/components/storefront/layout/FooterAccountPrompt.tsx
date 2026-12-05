@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { hasHadAccount, useAuth } from "@/context/auth-context";
+import { useIsAdminHost } from "@/lib/admin-host";
 
 /**
  * "Create an account" for first-time visitors only: hidden when signed in,
@@ -11,12 +12,13 @@ import { hasHadAccount, useAuth } from "@/context/auth-context";
 export function FooterAccountPrompt() {
   const { account, loading } = useAuth();
   const [returning, setReturning] = useState(true);
+  const staffAddress = useIsAdminHost();
 
   useEffect(() => {
     setReturning(hasHadAccount());
   }, [account]);
 
-  if (loading || account || returning) return null;
+  if (loading || account || returning || staffAddress) return null;
 
   return (
     <Link

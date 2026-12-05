@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsAdminHost } from "@/lib/admin-host";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -17,6 +18,7 @@ type AuthFormProps = {
 };
 
 export function AuthForm({ mode }: AuthFormProps) {
+  const staffAddress = useIsAdminHost();
   const isRegistration = mode === "register";
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -160,7 +162,7 @@ export function AuthForm({ mode }: AuthFormProps) {
               Attractions by Vera
             </p>
             <h1 className="mt-3 max-w-md text-3xl font-semibold tracking-tight sm:text-4xl">
-              {isRegistration ? "Create an account" : "Welcome back"}
+              {isRegistration ? "Create an account" : staffAddress ? "Staff sign-in" : "Welcome back"}
             </h1>
             <p className="mt-3 max-w-md text-sm leading-6 text-white/75">
               New arrivals and favourites, delivered across Nigeria.
@@ -401,6 +403,8 @@ export function AuthForm({ mode }: AuthFormProps) {
             </form>
             )}
 
+            {/* The staff address never offers to create an account. */}
+            {!staffAddress && (
             <p className="mt-6 text-center text-sm text-muted">
               {isRegistration ? "Already have an account?" : "New to ABV?"}{" "}
               <Link
@@ -410,6 +414,7 @@ export function AuthForm({ mode }: AuthFormProps) {
                 {isRegistration ? "Log in" : "Create an account"}
               </Link>
             </p>
+            )}
           </div>
         </section>
       </div>

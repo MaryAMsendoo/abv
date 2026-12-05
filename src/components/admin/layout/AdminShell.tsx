@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsAdminHost } from "@/lib/admin-host";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -250,6 +251,9 @@ function AdminSidebar({
   permissions: string[];
   onNavigate?: () => void;
 }) {
+  // On the staff address the shop lives on the main address.
+  const staffAddress = useIsAdminHost();
+  const storefrontHref = staffAddress ? `https://${window.location.hostname.slice("admin.".length)}/` : "/";
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="border-b border-white/10 px-5 py-5">
@@ -287,14 +291,14 @@ function AdminSidebar({
           <Icon className="size-[1.125rem]" name="user" />
           My profile
         </Link>
-        <Link
+        <a
           className="inline-flex min-h-11 items-center gap-3 rounded-md px-3 text-sm font-medium text-white/75 hover:bg-white/8 hover:text-white"
-          href="/"
+          href={storefrontHref}
           onClick={onNavigate}
         >
           <Icon className="size-[1.125rem]" name="arrow-right" />
           View storefront
-        </Link>
+        </a>
       </div>
     </div>
   );

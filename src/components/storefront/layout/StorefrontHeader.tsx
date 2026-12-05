@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsAdminHost } from "@/lib/admin-host";
 import { SearchSuggest } from "@/components/storefront/layout/SearchSuggest";
 import { usePublicSettings } from "@/lib/public-settings";
 import Image from "next/image";
@@ -94,9 +95,10 @@ export function StorefrontHeader() {
     setMenuOpen(false);
   }
 
+  const staffAddress = useIsAdminHost();
   const navItems = [
     ...baseNavigation,
-    ...(account ? [] : [{ href: "/register", label: "Sign Up" }]),
+    ...(account || staffAddress ? [] : [{ href: "/register", label: "Sign Up" }]),
   ];
 
   const initials = account?.fullName ? getInitials(account.fullName) : "?";
@@ -416,13 +418,15 @@ export function StorefrontHeader() {
                 >
                   Sign In
                 </Link>
-                <Link
-                  className="text-sm font-semibold text-foreground"
-                  href="/register"
-                  onClick={closeMenu}
-                >
-                  Sign Up
-                </Link>
+                {!staffAddress && (
+                  <Link
+                    className="text-sm font-semibold text-foreground"
+                    href="/register"
+                    onClick={closeMenu}
+                  >
+                    Sign Up
+                  </Link>
+                )}
               </div>
             )}
           </nav>
