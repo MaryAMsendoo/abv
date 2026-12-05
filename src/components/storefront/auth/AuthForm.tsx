@@ -36,6 +36,8 @@ export function AuthForm({ mode }: AuthFormProps) {
   // Staff who signed in fully on this browser in the last 24 hours: PIN only.
   const [quick, setQuick] = useState<QuickSignInInfo | null>(null);
   const [notice, setNotice] = useNoticeToast();
+  // Signed out by the admin's 30-minute inactivity rule: say so on the form.
+  const idleSignOut = searchParams.get("idle") === "1";
 
   useEffect(() => {
     if (isRegistration) return;
@@ -188,6 +190,11 @@ export function AuthForm({ mode }: AuthFormProps) {
                     : "Enter your email and password to sign in."}
             </p>
 
+            {idleSignOut && !isRegistration && !challenge && (
+              <p className="mt-4 rounded-md border border-brand-copper/30 bg-brand-copper/5 px-3 py-2 text-sm text-foreground" role="status">
+                You were signed out after 30 minutes without activity. Sign in again to continue.
+              </p>
+            )}
             {notice && !quick && (
               <p className="mt-5 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground" role="status">
                 {notice}
