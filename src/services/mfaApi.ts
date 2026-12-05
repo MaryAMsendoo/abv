@@ -44,8 +44,9 @@ export async function resetStaffMfa(staffId: string): Promise<void> {
 }
 
 /** Sets or changes the transaction PIN; needs a current authenticator code. */
-export async function setTransactionPin(pin: string, code: string): Promise<void> {
-  await api("/auth/pin", { method: "POST", body: JSON.stringify({ pin, code }) });
+/** Sets or changes the PIN: needs the password, and the app code when two-step login is on. */
+export async function setTransactionPin(pin: string, password: string, code?: string): Promise<void> {
+  await api("/auth/pin", { method: "POST", body: JSON.stringify(code ? { pin, password, code } : { pin, password }) });
 }
 
 /** Approves the next money or staff action with the PIN. */

@@ -450,25 +450,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </header>
         <main className="w-full flex-1 p-4 sm:p-6 lg:p-8" id="admin-main-content">
           {logoutError && <p className="mb-4 text-sm text-danger" role="alert">{logoutError}</p>}
-          {account?.roles.includes("admin") && account.mfaEnabled === false && pathname !== "/admin/security" && (
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3">
-              <p className="text-sm text-foreground">
-                <span className="font-semibold">Set up two-step login.</span> Refunds, bank transfer approvals, money
-                settings and staff changes need it.
-              </p>
-              <Link
-                className="inline-flex min-h-9 items-center rounded-md bg-brand-copper px-3 text-sm font-semibold text-white"
-                href="/admin/security"
-              >
-                Set it up
-              </Link>
-            </div>
-          )}
-          {account?.mfaEnabled === true && account.pinSet === false && pathname !== "/admin/security" && (
+          {account?.pinSet === false &&
+            (account.roles.includes("admin") || ["payments.verify", "refunds.create", "refunds.approve"].some((code) => account.permissions.includes(code))) &&
+            pathname !== "/admin/security" && (
             <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand-copper/30 bg-brand-copper/5 px-4 py-3">
               <p className="text-sm text-foreground">
-                <span className="font-semibold">Set your transaction PIN.</span> Then you sign in on this device with
-                the PIN, and approve refunds and other money actions with it instead of the authenticator code.
+                <span className="font-semibold">Set your transaction PIN.</span> Refunds, bank transfer approvals,
+                money settings and staff changes are approved with it.
               </p>
               <Link
                 className="inline-flex min-h-9 items-center rounded-md bg-brand-copper px-3 text-sm font-semibold text-white"

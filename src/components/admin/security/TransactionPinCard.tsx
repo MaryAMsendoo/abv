@@ -19,23 +19,34 @@ function weakPinReason(pin: string): string | undefined {
   return undefined;
 }
 
-type Step = "pin" | "confirm" | "code";
+type Step = "pin" | "confirm" | "verify";
 
 const STEPS: { id: Step; title: string; hint: string }[] = [
   { id: "pin", title: "Choose a 6-digit PIN", hint: "Avoid easy PINs like 123456, 111111 or your birthday." },
   { id: "confirm", title: "Type it again", hint: "Enter the same 6 digits to make sure there's no typo." },
-  { id: "code", title: "Confirm with your app", hint: "Enter the 6-digit code from your authenticator app." },
+  { id: "verify", title: "Confirm it's you", hint: "Enter your account password." },
 ];
 
 /**
  * Setting or changing the PIN, one step at a time in a dialog. Each step
  * moves on by itself when its 6 boxes are filled.
  */
-function PinDialog({ changing, onClose, onSaved }: { changing: boolean; onClose: () => void; onSaved: () => void }) {
+function PinDialog({
+  changing,
+  mfaEnabled,
+  onClose,
+  onSaved,
+}: {
+  changing: boolean;
+  mfaEnabled: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [step, setStep] = useState<Step>("pin");
   const [pin, setPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const closeRef = useRef(onClose);
@@ -75,15 +86,17 @@ function PinDialog({ changing, onClose, onSaved }: { changing: boolean; onClose:
       return;
     }
     setError("");
-    setStep("code");
+    setStep("verify");
   }
 
-  async function save(value: string) {
-    if (busy) return;
+  const ready = password.length > 0 && (!mfaEnabled || code.trim().length >= 6);
+
+  async function save() {
+    if (busy || !ready) return;
     setBusy(true);
     setError("");
     try {
-      await setTransactionPin(pin, value.trim());
+      await setTransactionPin(pin, password, mfaEnabled ? code.trim() : undefined);
       onSaved();
     } catch (saveError) {
       setCode("");
@@ -125,7 +138,10 @@ function PinDialog({ changing, onClose, onSaved }: { changing: boolean; onClose:
           ))}
         </div>
 
-        <p className="mt-5 text-sm leading-6 text-muted">{current.hint}</p>
+        <p className="mt-5 text-sm leading-6 text-muted">
+          {current.hint}
+          {step === "verify" && mfaEnabled ? " Two-step login is on, so the code from your authenticator app too." : ""}
+        </p>
 
         <div className="mt-4">
           {step === "pin" && (
@@ -146,20 +162,47 @@ function PinDialog({ changing, onClose, onSaved }: { changing: boolean; onClose:
           {step === "confirm" && (
             <PinInput autoFocus id="pin-confirm" label="Confirm PIN" masked onChange={setConfirmPin} onComplete={confirm} value={confirmPin} />
           )}
-          {step === "code" && (
-            <PinInput
-              autoFocus
-              disabled={busy}
-              id="pin-code"
-              invalid={Boolean(error)}
-              label="Authenticator code"
-              onChange={(value) => {
-                setCode(value);
-                if (error) setError("");
+          {step === "verify" && (
+            <form
+              className="grid gap-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void save();
               }}
-              onComplete={(value) => void save(value)}
-              value={code}
-            />
+            >
+              <label className="grid gap-1.5 text-sm font-medium text-foreground" htmlFor="pin-password">
+                Your password
+                <input
+                  autoComplete="current-password"
+                  autoFocus
+                  className="min-h-11 rounded-md border border-border bg-white px-3 text-sm"
+                  disabled={busy}
+                  id="pin-password"
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    if (error) setError("");
+                  }}
+                  type="password"
+                  value={password}
+                />
+              </label>
+              {mfaEnabled && (
+                <PinInput
+                  disabled={busy}
+                  id="pin-code"
+                  invalid={Boolean(error)}
+                  label="Authenticator code"
+                  onChange={(value) => {
+                    setCode(value);
+                    if (error) setError("");
+                  }}
+                  value={code}
+                />
+              )}
+              <Button className="justify-self-start" disabled={busy || !ready} type="submit">
+                {busy ? "Saving…" : changing ? "Save new PIN" : "Save PIN"}
+              </Button>
+            </form>
           )}
         </div>
 
@@ -186,6 +229,7 @@ function PinDialog({ changing, onClose, onSaved }: { changing: boolean; onClose:
                   setStep("pin");
                 } else {
                   setCode("");
+                  setPassword("");
                   setConfirmPin("");
                   setStep("confirm");
                 }
@@ -207,9 +251,9 @@ function PinDialog({ changing, onClose, onSaved }: { changing: boolean; onClose:
 }
 
 /**
- * The transaction PIN: signs in on devices you've used within 30 days, and
- * approves each money or staff action. Setting or changing it needs a code
- * from the authenticator app.
+ * The transaction PIN approves each money or staff action (the only thing
+ * that does). Setting or changing it needs the password, and the app code
+ * for people who turned two-step login on.
  */
 export function TransactionPinCard({ status, onSaved }: { status: MfaStatus; onSaved: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
@@ -246,10 +290,11 @@ export function TransactionPinCard({ status, onSaved }: { status: MfaStatus; onS
         </Badge>
       </div>
       <ul className="grid gap-1 text-sm leading-6 text-muted">
-        <li>• Signing in on a device you&apos;ve used in the last 30 days asks for the PIN instead of the app code.</li>
-        <li>• A new device, or more than 30 days away, still asks for the code from your authenticator app.</li>
-        <li>• Each refund, transfer approval, money setting or staff change asks for the PIN.</li>
-        <li>• After you sign in fully, this device signs in with the PIN alone for the next 24 hours.</li>
+        <li>• Each refund, transfer approval, money setting or staff change asks for your PIN.</li>
+        <li>• Forgot it, or locked it? Set a new one here with your password.</li>
+        {status.enabled && (
+          <li>• With two-step login on, signing in on a device you&apos;ve used in the last 30 days asks for the PIN instead of the app code.</li>
+        )}
       </ul>
       {quickUntil && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface-subtle px-3 py-2 text-sm">
@@ -269,8 +314,8 @@ export function TransactionPinCard({ status, onSaved }: { status: MfaStatus; onS
       {locked && (
         <p className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
           Too many wrong PINs. It unlocks at{" "}
-          {locked.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}; until then use the
-          authenticator code, or set a new PIN.
+          {locked.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}, or set a new PIN now with
+          your password.
         </p>
       )}
       {notice && <p className="text-sm text-success" role="status">{notice}</p>}
@@ -289,10 +334,11 @@ export function TransactionPinCard({ status, onSaved }: { status: MfaStatus; onS
       {open && (
         <PinDialog
           changing={status.pinSet}
+          mfaEnabled={status.enabled}
           onClose={() => setOpen(false)}
           onSaved={() => {
             setOpen(false);
-            setNotice(status.pinSet ? "PIN changed." : "PIN set. You'll use it from your next sign-in on this device.");
+            setNotice(status.pinSet ? "PIN changed." : "PIN set. Money and staff actions will ask for it.");
             void onSaved();
           }}
         />

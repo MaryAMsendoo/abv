@@ -69,10 +69,20 @@ export function SecurityPage() {
       <PageHeading
         eyebrow="Your account"
         title="Security"
-        description="Keep your admin account safe with your phone and a PIN."
+        description="Your transaction PIN approves money and staff actions. Two-step login is optional extra protection when signing in."
       />
 
       {error && <p className="rounded-md border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">{error}</p>}
+
+      {!recoveryCodes && status && (
+        <TransactionPinCard
+          onSaved={async () => {
+            await load();
+            if (account) setAccount({ ...account, pinSet: true });
+          }}
+          status={status}
+        />
+      )}
 
       {recoveryCodes ? (
         <Card className="grid gap-4">
@@ -122,7 +132,8 @@ export function SecurityPage() {
                   setDisabling(false);
                   setPassword("");
                   setCode("");
-                  if (account) setAccount({ ...account, mfaEnabled: false, pinSet: false });
+                  // The PIN stays: it works without two-step login.
+                  if (account) setAccount({ ...account, mfaEnabled: false });
                   await load();
                 });
               }}
@@ -189,12 +200,12 @@ export function SecurityPage() {
       ) : (
         <Card className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-foreground">Two-step login</h2>
-            <Badge tone="warning">Off</Badge>
+            <h2 className="text-lg font-semibold text-foreground">Two-step login (optional)</h2>
+            <Badge tone="neutral">Off</Badge>
           </div>
           <p className="text-sm leading-6 text-muted">
-            Protect your account with a code from your phone. It&apos;s needed for refunds, bank transfer approvals,
-            money settings and staff changes.
+            Extra protection for signing in: after your password, a code from an app on your phone. Optional; turn it
+            on if you like.
           </p>
           <div>
             <Button disabled={busy} onClick={() => void run(async () => setSetup(await beginMfaSetup()))}>
@@ -204,15 +215,6 @@ export function SecurityPage() {
         </Card>
       )}
 
-      {!recoveryCodes && status?.enabled && (
-        <TransactionPinCard
-          onSaved={async () => {
-            await load();
-            if (account) setAccount({ ...account, pinSet: true });
-          }}
-          status={status}
-        />
-      )}
 
       <SignedInDevices />
     </div>

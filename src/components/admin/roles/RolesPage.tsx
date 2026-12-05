@@ -339,7 +339,7 @@ export function RolesPage() {
                         onClick={async () => {
                           const yes = await confirm({
                             title: `Reset two-step login for ${member.fullName}?`,
-                            description: "Their app code and PIN stop working. They sign in with their password and set both up again.",
+                            description: "Their app code and PIN stop working. They sign in with their password, set a new PIN, and turn two-step login on again if they want it.",
                             confirmLabel: "Reset",
                           });
                           if (!yes) return;

@@ -116,19 +116,19 @@ function PasswordCard() {
 function SecurityCard() {
   const { account } = useAuth();
   if (!account) return null;
-  const row = (label: string, on: boolean | undefined, hint: string) => (
+  const row = (label: string, on: boolean | undefined, hint: string, optional = false) => (
     <div className="flex items-start justify-between gap-3 border-t border-border pt-3 first:border-0 first:pt-0">
       <div>
         <p className="text-sm font-medium">{label}</p>
         <p className="text-xs text-muted">{hint}</p>
       </div>
-      <Badge tone={on ? "success" : "warning"}>{on ? "On" : "Not set"}</Badge>
+      <Badge tone={on ? "success" : optional ? "neutral" : "warning"}>{on ? "On" : optional ? "Off" : "Not set"}</Badge>
     </div>
   );
   return (
     <Card className="grid content-start gap-3">
       <h2 className="text-lg font-semibold">Security</h2>
-      {row("Two-step login", account.mfaEnabled, "A code from your authenticator app when you sign in.")}
+      {row("Two-step login (optional)", account.mfaEnabled, "A code from your authenticator app when you sign in.", true)}
       {row("Transaction PIN", account.pinSet, "Approves refunds and other money actions.")}
       <Link className="text-sm font-semibold text-brand-copper" href="/admin/security">Manage security →</Link>
     </Card>
