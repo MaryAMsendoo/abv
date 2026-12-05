@@ -16,9 +16,9 @@ type Mode = "closed" | "pin" | "code" | "setup";
 /**
  * Money and staff actions need a fresh approval. Wrap them with
  * useStepUp(): when the server asks, a small dialog collects the
- * transaction PIN (or the authenticator code), then the action runs again.
- * With a PIN set, every action asks; without one, a code counts for 15
- * minutes. If two-step login isn't set up, the dialog points to Security.
+ * transaction PIN, then the action runs again. Every money or staff action
+ * asks for it (the PIN only; two-step login is optional and only protects
+ * signing in). Without a PIN yet, the dialog points to Security.
  */
 export function StepUpProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<Mode>("closed");
@@ -45,7 +45,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
       try {
         return await action();
       } catch (error) {
-        if (error instanceof ApiError && error.code === "MFA_SETUP_REQUIRED") {
+        if (error instanceof ApiError && (error.code === "PIN_SETUP_REQUIRED" || error.code === "MFA_SETUP_REQUIRED")) {
           setMode("setup");
           throw error;
         }
@@ -69,11 +69,6 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
       pending.current?.resolve();
       pending.current = null;
     } catch (submitError) {
-      // A locked PIN can't be used for a while: offer the code straight away.
-      if (submitError instanceof ApiError && submitError.code === "PIN_LOCKED") {
-        setMode("code");
-        setValue("");
-      }
       setValue("");
       setError(submitError instanceof Error ? submitError.message : "That didn't work.");
     } finally {
@@ -156,17 +151,13 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
                   </Button>
                 </div>
                 {isPin ? (
-                  <button
+                  <Link
                     className="justify-self-start text-xs text-muted underline underline-offset-4"
-                    onClick={() => {
-                      setMode("code");
-                      setValue("");
-                      setError("");
-                    }}
-                    type="button"
+                    href="/admin/security"
+                    onClick={cancel}
                   >
-                    Forgot your PIN? Use the authenticator code instead
-                  </button>
+                    Forgot your PIN? Set a new one in Security with your password
+                  </Link>
                 ) : (
                   <button
                     className="justify-self-start text-xs text-muted underline underline-offset-4"
@@ -184,10 +175,10 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
             ) : (
               <div className="grid gap-4">
                 <div>
-                  <h2 className="text-lg font-semibold text-foreground" id="step-up-title">Set up two-step login first</h2>
+                  <h2 className="text-lg font-semibold text-foreground" id="step-up-title">Set your transaction PIN first</h2>
                   <p className="mt-1 text-sm leading-6 text-muted">
-                    Refunds, transfer approvals, money settings and staff changes need two-step login and a PIN.
-                    It takes about two minutes.
+                    Refunds, transfer approvals, money settings and staff changes are approved with your 6-digit PIN.
+                    Setting it takes a minute: choose the PIN and confirm with your password.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -196,7 +187,7 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
                     href="/admin/security"
                     onClick={() => setMode("closed")}
                   >
-                    Set it up now
+                    Set my PIN
                   </Link>
                   <Button onClick={() => setMode("closed")} variant="outline">Later</Button>
                 </div>
