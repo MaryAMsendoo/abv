@@ -13,6 +13,7 @@ const dashboardPermissions = [
 
 function requiredPermissions(pathname: string): string[] {
   if (pathname === "/admin") return dashboardPermissions;
+  if (pathname.startsWith("/admin/products/costs")) return ["costs.view"];
   if (pathname.startsWith("/admin/products") || pathname.startsWith("/admin/categories")) {
     return ["catalog.manage"];
   }

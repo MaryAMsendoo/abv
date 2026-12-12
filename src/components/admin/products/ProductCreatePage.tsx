@@ -28,11 +28,14 @@ import {
   type RealCategory,
 } from "@/services/catalogApi";
 import { buildStockGrid, emptyPhotoDetails } from "@/lib/photo-stock";
+import { useAuth } from "@/context/auth-context";
+import { nairaToKobo, saveProductCosts } from "@/services/storeSalesApi";
 
 const FIELD_IDS: Record<string, string> = {
   name: "product-name",
   categoryId: "product-category",
   price: "product-price",
+  costPrice: "product-cost",
   images: "product-images-input",
   onHand: "product-on-hand",
   reorderPoint: "product-reorder",
@@ -47,6 +50,9 @@ function showFirstError(field: string | undefined) {
 
 export function ProductCreatePage() {
   const router = useRouter();
+  const { account } = useAuth();
+  // Cost prices are the Super Admin's only (costs.view).
+  const canSeeCosts = account?.permissions.includes("costs.view") ?? false;
   const [categories, setCategories] = useState<RealCategory[]>([]);
   const [values, setValues] = useState<ProductFormValues>(emptyProductForm);
   const [errors, setErrors] = useState<ProductFormErrors>({});
@@ -122,6 +128,9 @@ export function ProductCreatePage() {
       try {
         // 2. Colours, sizes, prices, notes and stock.
         await saveProductStockGrid(productId, grid);
+        // 2b. What one item costs the shop, for profit (Super Admin only).
+        const costKobo = canSeeCosts ? nairaToKobo(values.costPrice) : null;
+        if (costKobo !== null) await saveProductCosts(productId, { costPriceKobo: costKobo, variants: [] });
         // 3. Each photo linked to its colour.
         if (grid.colours.length > 0) {
           await replaceProductImages(
@@ -201,6 +210,7 @@ export function ProductCreatePage() {
               images={images}
               includeStock
               setImages={setImages}
+              showCost={canSeeCosts}
               setSizes={setSizes}
               sizes={sizes}
               onAddGroup={() => patch({ groups: [...values.groups, { name: "", options: "" }] })}

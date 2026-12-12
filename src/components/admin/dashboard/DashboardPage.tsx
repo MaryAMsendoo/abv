@@ -11,6 +11,7 @@ import { PageHeading } from "@/components/ui/PageHeading";
 import { MyTillNotice } from "@/components/admin/profile/MyTillNotice";
 import { ApprovalsNotice } from "@/components/admin/store/ApprovalsNotice";
 import { ContactNotice } from "@/components/admin/contact/ContactNotice";
+import { TodayProfit } from "@/components/admin/dashboard/TodayProfit";
 import { DataTable, TableRowLink } from "@/components/admin/ui/DataTable";
 import { StatCard, StatGrid } from "@/components/admin/ui/StatCard";
 import { TrendChart } from "@/components/admin/ui/TrendChart";
@@ -153,6 +154,7 @@ function SalesDashboard() {
       <ContactNotice />
       <ApprovalsNotice />
       <MyTillNotice />
+      <TodayProfit />
 
       <Card>
         <form

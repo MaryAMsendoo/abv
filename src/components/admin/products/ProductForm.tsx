@@ -12,6 +12,8 @@ export type ProductFormValues = {
   description: string;
   categoryId: string;
   price: string;
+  /** What one item costs the shop, in naira (Super Admin only; empty: not set yet). */
+  costPrice: string;
   groups: { name: string; options: string }[];
   /** Naira per variant, keyed by its label ("S / Red"); empty uses the main price. */
   variantPrices: Record<string, string>;
@@ -39,6 +41,8 @@ type ProductFormProps = {
   sizes: string[];
   setSizes: (sizes: string[]) => void;
   disabled?: boolean;
+  /** Show the cost price field (Super Admin, when adding a product). */
+  showCost?: boolean;
 };
 
 export const emptyProductForm: ProductFormValues = {
@@ -47,6 +51,7 @@ export const emptyProductForm: ProductFormValues = {
   description: "",
   categoryId: "",
   price: "",
+  costPrice: "",
   groups: [],
   variantPrices: {},
   onHand: "0",
@@ -65,6 +70,8 @@ export function validateProductForm(
   if (!values.name.trim()) errors.name = "Give the product a name.";
   if (!values.categoryId) errors.categoryId = "Choose a category.";
   if (!Number.isFinite(price) || price <= 0) errors.price = "Enter a price above zero.";
+  const cost = values.costPrice.trim();
+  if (cost && !(Number(cost) >= 0)) errors.costPrice = "Enter what one item costs you, or leave it empty.";
   const badVariantPrice = previewVariants(values).find((label) => {
     const typed = values.variantPrices[label]?.trim();
     return typed !== undefined && typed !== "" && !(Number(typed) > 0);
@@ -158,7 +165,14 @@ export function ProductForm({
   sizes,
   setSizes,
   disabled = false,
+  showCost = false,
 }: ProductFormProps) {
+  const priceNumber = Number(values.price);
+  const costNumber = Number(values.costPrice);
+  const margin =
+    showCost && values.costPrice.trim() && priceNumber > 0 && costNumber >= 0
+      ? Math.round(((priceNumber - costNumber) / priceNumber) * 100)
+      : null;
 
   return (
     <div className="grid gap-6">
@@ -209,6 +223,27 @@ export function ProductForm({
             type="number"
             value={values.price}
           />
+          {showCost && (
+            <div className="grid gap-1">
+              <Input
+                error={errors.costPrice}
+                id="product-cost"
+                inputMode="decimal"
+                label="Cost price (NGN, only you see this)"
+                min="0"
+                onChange={(event) => onChange({ costPrice: event.target.value })}
+                placeholder="What one item costs you"
+                step="any"
+                type="number"
+                value={values.costPrice}
+              />
+              <p className="text-xs text-muted">
+                {margin === null
+                  ? "Used to work out your profit. You can set a different cost for one colour later on the product page."
+                  : `Profit per item: NGN ${(priceNumber - costNumber).toLocaleString("en-NG")} (${margin}% margin).`}
+              </p>
+            </div>
+          )}
           <div className="md:col-span-2">
             <Textarea
               id="product-description"

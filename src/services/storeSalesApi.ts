@@ -338,3 +338,20 @@ export type StockCountResult = { countId: string; items: number; shortItems: num
 export async function saveStockCount(lines: Array<{ variantId: string; counted: number }>, note: string): Promise<StockCountResult> {
   return (await api<{ data: StockCountResult }>("/admin/stock-counts", json("POST", note.trim() ? { lines, note: note.trim() } : { lines }))).data;
 }
+
+// Products still without a cost price (Super Admin only)
+export type ProductMissingCost = {
+  productId: string;
+  name: string;
+  slug: string;
+  categoryName: string;
+  publicationState: string;
+  priceKobo: number;
+  imageUrl: string | null;
+  variantsWithoutCost: number;
+  onHand: number;
+  soldWithoutCost30Days: number;
+};
+export async function fetchProductsMissingCost(): Promise<ProductMissingCost[]> {
+  return (await api<{ data: ProductMissingCost[] }>("/admin/cost-prices/missing")).data;
+}
