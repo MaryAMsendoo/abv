@@ -29,7 +29,7 @@ export function TodayProfit() {
         const sales = rows.reduce((sum, row) => sum + row.salesWithCostKobo, 0);
         const cost = rows.reduce((sum, row) => sum + row.costKobo, 0);
         const discounts = rows.reduce((sum, row) => sum + row.discountKobo, 0);
-        const fees = summary.paystack.feesKobo;
+        const fees = rows.reduce((sum, row) => sum + row.feesKobo, 0);
         setToday({
           sales,
           cost,
