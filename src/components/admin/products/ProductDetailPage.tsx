@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { DataTable } from "@/components/admin/ui/DataTable";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Input, Select, Textarea } from "@/components/ui/Input";
+import { NumberInput } from "@/components/ui/NumberInput";
 import { PageHeading } from "@/components/ui/PageHeading";
 import { formatDateTime } from "@/data/admin/format";
 import { formatNaira } from "@/lib/currency";
@@ -512,13 +513,13 @@ export function ProductDetailPage({ productId }: { productId: string }) {
               header: "Price (NGN)",
               cellClass: "tabular-nums",
               render: (variant) => (
-                <input
+                <NumberInput
                   aria-label={`Price for ${Object.values(variant.options).join(" / ") || variant.sku} in naira`}
                   className="min-h-9 w-28 rounded-md border border-border px-2 tabular-nums"
+                  decimal
                   disabled={savingPrices}
-                  inputMode="decimal"
                   onChange={(event) => setPrices((current) => ({ ...current, [variant.id]: event.target.value }))}
-                  placeholder={String(Number(product.basePriceKobo) / 100)}
+                  placeholder={(Number(product.basePriceKobo) / 100).toLocaleString("en-NG")}
                   value={prices[variant.id] ?? ""}
                 />
               ),

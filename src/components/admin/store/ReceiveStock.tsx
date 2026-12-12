@@ -5,6 +5,7 @@ import { useConfirm } from "@/components/admin/ui/ConfirmProvider";
 import { Modal } from "@/components/admin/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { NumberInput } from "@/components/ui/NumberInput";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/context/auth-context";
 import { fetchProductCosts, findItemByCode, nairaToKobo, optionsText, receiveStock, type SellableItem } from "@/services/storeSalesApi";
@@ -173,24 +174,23 @@ export function ReceiveStockModal({ open, onClose, onSaved }: { open: boolean; o
                   </div>
                   <div className="flex items-center gap-2">
                     <button aria-label="One less" className="grid size-8 place-items-center rounded-md border border-border hover:bg-surface" onClick={() => setQuantity(item.variantId, quantity - 1)} type="button">−</button>
-                    <input
+                    <NumberInput
                       aria-label={`Units of ${item.productName}`}
                       className="h-8 w-16 rounded-md border border-border text-center tabular-nums"
-                      inputMode="numeric"
-                      onChange={(event) => setQuantity(item.variantId, Number(event.target.value.replace(/\D/g, "")) || 0)}
-                      value={quantity}
+                      onChange={(event) => setQuantity(item.variantId, Number(event.target.value) || 0)}
+                      value={String(quantity)}
                     />
                     <button aria-label="One more" className="grid size-8 place-items-center rounded-md border border-border hover:bg-surface" onClick={() => setQuantity(item.variantId, quantity + 1)} type="button">+</button>
                   </div>
                   {canSeeCosts && (
                     <label className="flex basis-full flex-wrap items-center gap-2 text-xs text-muted sm:basis-auto">
                       <span>Cost each (NGN)</span>
-                      <input
+                      <NumberInput
                         aria-label={`Cost of each ${item.productName} in this delivery`}
                         className={`h-8 w-28 rounded-md border px-2 text-sm text-foreground tabular-nums ${
                           cost.trim() && nairaToKobo(cost) === null ? "border-danger" : "border-border"
                         }`}
-                        inputMode="decimal"
+                        decimal
                         onChange={(event) => setCost(item.variantId, event.target.value)}
                         placeholder="Optional"
                         value={cost}

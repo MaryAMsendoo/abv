@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -30,8 +30,21 @@ const text = (kobo: number | null) => (kobo === null ? "" : String(kobo / 100));
  * Super Admin only (costs.view): what each item cost to buy. Each sale saves
  * the cost at that moment, so changing it later never rewrites past profit.
  */
-export function ProductCostCard({ productId, priceKobo }: { productId: string; priceKobo: number }) {
+export function ProductCostCard({
+  productId,
+  priceKobo,
+  onSaved,
+  embedded = false,
+}: {
+  productId: string;
+  priceKobo: number;
+  /** Called with the saved costs (e.g. the Cost prices page drops the product from its list). */
+  onSaved?: (costs: ProductCosts) => void;
+  /** Inside another card: no title or border of its own. */
+  embedded?: boolean;
+}) {
   const toast = useToast();
+  const uid = useId();
   const [costs, setCosts] = useState<ProductCosts | null>(null);
   const [error, setError] = useState("");
   const [main, setMain] = useState("");
@@ -67,8 +80,10 @@ export function ProductCostCard({ productId, priceKobo }: { productId: string; p
         const overrideKobo = nairaToKobo(overrides[group.label] ?? "");
         return group.variantIds.map((variantId) => ({ variantId, costOverrideKobo: overrideKobo }));
       });
-      apply(await saveProductCosts(productId, { costPriceKobo: mainKobo, variants }));
+      const saved = await saveProductCosts(productId, { costPriceKobo: mainKobo, variants });
+      apply(saved);
       toast("Cost prices saved. New sales use them from now on.", { tone: "success", title: "Cost price" });
+      onSaved?.(saved);
     } catch (requestError) {
       toast(requestError instanceof Error ? requestError.message : "Couldn't save the cost prices.", { tone: "error" });
     } finally {
@@ -77,14 +92,16 @@ export function ProductCostCard({ productId, priceKobo }: { productId: string; p
   }
 
   return (
-    <Card>
-      <div>
-        <h2 className="text-lg font-semibold text-foreground">Cost price</h2>
-        <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
-          What you paid for this item. Only the Super Admin sees it. Each sale keeps the cost at that moment, so changing
-          it later doesn&apos;t change past profit.
-        </p>
-      </div>
+    <Card className={embedded ? "border-0! bg-transparent! shadow-none!" : undefined} padded={!embedded}>
+      {!embedded && (
+        <div>
+          <h2 className="text-lg font-semibold text-foreground">Cost price</h2>
+          <p className="mt-1 max-w-3xl text-sm leading-6 text-muted">
+            What you paid for this item. Only the Super Admin sees it. Each sale keeps the cost at that moment, so changing
+            it later doesn&apos;t change past profit.
+          </p>
+        </div>
+      )}
       {error ? (
         <p className="mt-4 text-sm text-danger" role="alert">{error}</p>
       ) : !costs ? (
@@ -92,7 +109,7 @@ export function ProductCostCard({ productId, priceKobo }: { productId: string; p
       ) : (
         <>
           <div className="mt-5 grid gap-4 sm:grid-cols-[16rem_1fr] sm:items-end">
-            <Input id="cost-main" label="Cost price (NGN)" onChange={(event) => setMain(event.target.value)} placeholder="Not set" step="any" type="number" value={main} />
+            <Input id={`${uid}-cost-main`} label="Cost price (NGN)" onChange={(event) => setMain(event.target.value)} placeholder="Not set" step="any" type="number" value={main} />
             <p className="pb-3 text-sm text-muted">
               Sells at {formatNaira(priceKobo / 100)}
               {margin !== null && (
@@ -109,7 +126,7 @@ export function ProductCostCard({ productId, priceKobo }: { productId: string; p
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {groups.map((group) => (
                   <Input
-                    id={`cost-${group.label}`}
+                    id={`${uid}-cost-${group.label}`}
                     key={group.label}
                     label={group.label}
                     onChange={(event) => setOverrides((current) => ({ ...current, [group.label]: event.target.value }))}
