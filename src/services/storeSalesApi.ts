@@ -241,8 +241,8 @@ export async function emailReceipt(orderId: string, email: string): Promise<{ qu
   return (await api<{ data: { queued: boolean } }>(`/admin/store-sales/${encodeURIComponent(orderId)}/receipt/email`, json("POST", { email }))).data;
 }
 
-export async function receiveStock(input: { lines: Array<{ variantId: string; quantity: number }>; note: string }): Promise<{ items: number; units: number }> {
-  return (await api<{ data: { items: number; units: number } }>("/admin/inventory/receive", json("POST", input))).data;
+export async function receiveStock(input: { lines: Array<{ variantId: string; quantity: number; costKobo?: number }>; note: string }): Promise<{ items: number; units: number; costsUpdated: number }> {
+  return (await api<{ data: { items: number; units: number; costsUpdated: number } }>("/admin/inventory/receive", json("POST", input))).data;
 }
 
 /** A link to the labels PDF (opened in a new tab to print). */
