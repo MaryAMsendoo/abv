@@ -59,7 +59,7 @@ export function TodayProfit() {
     <Card className="grid gap-3" id="today-profit">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold text-foreground">Today&apos;s profit</h2>
-        <Link className="text-sm font-semibold text-brand-copper" href="/admin/finance">
+        <Link className="text-sm font-semibold text-brand-copper" href="/admin/finance#profit">
           Other dates in Finance →
         </Link>
       </div>

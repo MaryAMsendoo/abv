@@ -23,6 +23,7 @@ import {
 } from "@/services/catalogApi";
 
 import { useNoticeToast } from "@/components/ui/Toast";
+import { useAuth } from "@/context/auth-context";
 const PAGE_SIZE = 10;
 const ALL = "all";
 
@@ -31,7 +32,45 @@ function stockState(product: RealAdminProduct) {
   return available === 0 ? "out" : "healthy";
 }
 
+const kobo = (value: number) => formatNaira(value / 100);
+
+function CostCell({ product }: { product: RealAdminProduct }) {
+  const cost = product.cost;
+  if (!cost || cost.minKobo === null || cost.maxKobo === null) {
+    return (
+      <Link className="text-xs font-semibold text-brand-copper" href="/admin/products/costs">
+        Not set
+      </Link>
+    );
+  }
+  return (
+    <span className="grid">
+      <span>{cost.minKobo === cost.maxKobo ? kobo(cost.minKobo) : `${kobo(cost.minKobo)} – ${kobo(cost.maxKobo)}`}</span>
+      {cost.missing > 0 && <span className="text-xs text-warning">{cost.missing} colour/size not set</span>}
+    </span>
+  );
+}
+
+function ProfitCell({ product }: { product: RealAdminProduct }) {
+  const cost = product.cost;
+  if (!cost || cost.minKobo === null || cost.maxKobo === null) return <span className="text-muted">—</span>;
+  const price = Number(product.basePriceKobo);
+  const low = price - cost.maxKobo;
+  const high = price - cost.minKobo;
+  const margin = price > 0 ? Math.round((low / price) * 100) : null;
+  return (
+    <span className="grid">
+      <span className={`font-semibold ${low < 0 ? "text-danger" : "text-foreground"}`}>
+        {low === high ? kobo(low) : `${kobo(low)} – ${kobo(high)}`}
+      </span>
+      {margin !== null && low === high && <span className="text-xs text-muted">{margin}% margin</span>}
+    </span>
+  );
+}
+
 export function ProductsPage() {
+  const { account } = useAuth();
+  const canSeeCosts = account?.permissions.includes("costs.view") ?? false;
   const [products, setProducts] = useState<RealAdminProduct[]>([]);
   const [categories, setCategories] = useState<RealCategory[]>([]);
   const [term, setTerm] = useState("");
@@ -222,7 +261,14 @@ export function ProductsPage() {
                 ),
               },
               { hideBelow: "sm", id: "category", header: "Category", render: (product) => product.categoryName },
-              { id: "price", header: "Price", cellClass: "tabular-nums", render: (product) => formatNaira(Number(product.basePriceKobo) / 100) },
+              { id: "price", header: "Price", cellClass: "tabular-nums whitespace-nowrap", render: (product) => formatNaira(Number(product.basePriceKobo) / 100) },
+              // Cost price and profit per item: the Super Admin only (the server sends them only to costs.view).
+              ...(canSeeCosts
+                ? [
+                    { id: "cost", header: "Cost", cellClass: "tabular-nums whitespace-nowrap", render: (product: RealAdminProduct) => <CostCell product={product} /> },
+                    { id: "profit", header: "Profit each", cellClass: "tabular-nums whitespace-nowrap", render: (product: RealAdminProduct) => <ProfitCell product={product} /> },
+                  ]
+                : []),
               {
                 id: "stock",
                 header: "Available",

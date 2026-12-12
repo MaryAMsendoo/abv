@@ -87,7 +87,14 @@ const navigation: AdminNavigationEntry[] = [
       { href: "/admin/reports/categories", label: "By category", icon: "chart", permission: "orders.read" },
     ],
   },
-  { href: "/admin/finance", label: "Finance", icon: "chart", permission: "finance.read" },
+  {
+    label: "Finance",
+    icon: "chart",
+    children: [
+      { href: "/admin/finance", label: "Overview", icon: "chart", permission: "finance.read" },
+      { href: "/admin/finance/expenses", label: "Expenses", icon: "receipt", permission: "expenses.manage" },
+    ],
+  },
   { href: "/admin/roles", label: "Staff & roles", icon: "users", permission: "staff.manage" },
   {
     label: "Settings",

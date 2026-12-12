@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeading } from "@/components/ui/PageHeading";
-import { DataTable } from "@/components/admin/ui/DataTable";
+import { DataTable, type TableColumn } from "@/components/admin/ui/DataTable";
 import { StatCard, StatGrid } from "@/components/admin/ui/StatCard";
 import { formatDateTime } from "@/data/admin/format";
 import { formatNaira } from "@/lib/currency";
@@ -16,6 +16,8 @@ import type { Channel } from "@/services/salesReportsApi";
 import {
   fetchFinanceSummary,
   fetchReconciliationRuns,
+  profitFigures,
+  type ProfitDay,
   runReconciliationNow,
   type FinanceSummary,
   type ReconciliationRun,
@@ -193,6 +195,8 @@ export function FinancePage() {
           </StatGrid>
           {!summary.profit && <CostNote />}
 
+          {summary.profitDaily && <ProfitSection channel={channel} days={summary.profitDaily} />}
+
           <section className="grid gap-3">
             <h2 className="text-lg font-semibold text-foreground">By payment method</h2>
             <DataTable
@@ -343,5 +347,100 @@ export function FinancePage() {
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * Super Admin: profit after cost price and expenses, in total and day by day.
+ * Expenses are the whole shop's, so with "Online" or "In-store" chosen only
+ * the profit before expenses is shown.
+ */
+function ProfitSection({ days, channel }: { days: ProfitDay[]; channel: Channel }) {
+  const all = channel === "all";
+  const rows = days.map((day) => profitFigures(day, channel));
+  const total = rows.reduce(
+    (sum, row) => ({
+      salesKobo: sum.salesKobo + row.salesKobo,
+      costKobo: sum.costKobo + row.costKobo,
+      discountKobo: sum.discountKobo + row.discountKobo,
+      feesKobo: sum.feesKobo + row.feesKobo,
+      grossProfitKobo: sum.grossProfitKobo + row.grossProfitKobo,
+      expensesKobo: sum.expensesKobo + row.expensesKobo,
+      netProfitKobo: sum.netProfitKobo + row.netProfitKobo,
+      unitsWithoutCost: sum.unitsWithoutCost + row.unitsWithoutCost,
+    }),
+    { salesKobo: 0, costKobo: 0, discountKobo: 0, feesKobo: 0, grossProfitKobo: 0, expensesKobo: 0, netProfitKobo: 0, unitsWithoutCost: 0 },
+  );
+  const active = rows.filter((row) => row.salesKobo || row.expensesKobo || row.feesKobo).reverse();
+  const signed = (kobo: number) => <span className={kobo < 0 ? "text-danger" : undefined}>{naira(kobo)}</span>;
+  type Row = (typeof rows)[number];
+  const columns: (TableColumn<Row> & { total: ReactNode })[] = [
+    {
+      id: "day",
+      header: "Day",
+      render: (row) => new Date(`${row.day}T12:00:00Z`).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short" }),
+      total: "Total",
+    },
+    { id: "sales", header: "Item sales", cellClass: "tabular-nums", render: (row) => naira(row.salesKobo), total: naira(total.salesKobo) },
+    { id: "cost", header: "Cost price", cellClass: "tabular-nums", render: (row) => naira(row.costKobo), total: naira(total.costKobo) },
+    { id: "discount", header: "Discounts", hideBelow: "lg", cellClass: "tabular-nums", render: (row) => (row.discountKobo ? naira(row.discountKobo) : "—"), total: naira(total.discountKobo) },
+    ...(channel !== "in_store"
+      ? [{ id: "fees", header: "Paystack fees", hideBelow: "lg" as const, cellClass: "tabular-nums", render: (row: Row) => (row.feesKobo ? naira(row.feesKobo) : "—"), total: naira(total.feesKobo) }]
+      : []),
+    { id: "gross", header: "Profit", cellClass: "tabular-nums font-semibold", render: (row) => signed(row.grossProfitKobo), total: signed(total.grossProfitKobo) },
+    ...(all
+      ? [
+          { id: "expenses", header: "Expenses", cellClass: "tabular-nums", render: (row: Row) => (row.expensesKobo ? naira(row.expensesKobo) : "—"), total: naira(total.expensesKobo) },
+          { id: "net", header: "Net profit", cellClass: "tabular-nums font-semibold", render: (row: Row) => signed(row.netProfitKobo), total: signed(total.netProfitKobo) },
+        ]
+      : []),
+  ];
+  const hide = { sm: "hidden sm:table-cell", md: "hidden md:table-cell", lg: "hidden lg:table-cell" } as const;
+
+  return (
+    <section className="grid gap-3" id="profit">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold text-foreground">Profit and expenses</h2>
+          <p className="max-w-3xl text-sm text-muted">
+            Only you see this. Profit = item sales − their cost price − discounts{channel !== "in_store" ? " − Paystack fees" : ""}.
+            {all ? " Net profit is what's left after the shop's expenses." : " Expenses are the whole shop's, so choose \"All\" to see net profit."}
+          </p>
+        </div>
+        <ButtonLink href="/admin/finance/expenses" variant="outline">Record an expense</ButtonLink>
+      </div>
+      <StatGrid>
+        <StatCard hint="What customers paid for items" label="Item sales" value={naira(total.salesKobo)} />
+        <StatCard hint="What those items cost you" label="Cost price" value={naira(total.costKobo)} />
+        <StatCard
+          hint={all ? `Profit ${naira(total.grossProfitKobo)} − expenses ${naira(total.expensesKobo)}` : "Before expenses"}
+          label={all ? "Net profit" : "Profit"}
+          value={naira(all ? total.netProfitKobo : total.grossProfitKobo)}
+        />
+        <StatCard hint={all ? "Rent, transport, salaries and more" : "Shown with \"All\" chosen"} label="Expenses" value={all ? naira(total.expensesKobo) : "—"} />
+      </StatGrid>
+      {total.unitsWithoutCost > 0 && (
+        <p className="text-sm text-muted">
+          {total.unitsWithoutCost} item{total.unitsWithoutCost === 1 ? "" : "s"} sold without a cost price {total.unitsWithoutCost === 1 ? "is" : "are"} left out of profit.{" "}
+          <a className="font-semibold text-brand-copper" href="/admin/products/costs">Add cost prices</a>
+        </p>
+      )}
+      <DataTable
+        caption="Profit and expenses per day"
+        columns={columns}
+        emptyState={<EmptyState description="No sales or expenses in this period." title="Nothing yet" />}
+        footer={
+          <tr className="font-semibold">
+            {columns.map((column) => (
+              <td className={`px-4 py-3 ${column.cellClass ?? ""} ${column.hideBelow ? hide[column.hideBelow] : ""}`} key={column.id}>
+                {column.total}
+              </td>
+            ))}
+          </tr>
+        }
+        rowKey={(row) => row.day}
+        rows={active}
+      />
+    </section>
   );
 }
