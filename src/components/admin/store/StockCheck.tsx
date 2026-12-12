@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { useToast } from "@/components/ui/Toast";
+import { NumberInput } from "@/components/ui/NumberInput";
 import { useAuth } from "@/context/auth-context";
 import {
   fetchStockCheck,
@@ -303,12 +304,10 @@ export function StockCheck() {
                       id: "counted",
                       header: "Counted",
                       render: (row: StockCheckRow) => (
-                        <input
+                        <NumberInput
                           aria-label={`Counted for ${row.productName} ${optionsText(row.options)}`}
                           className="min-h-10 w-20 rounded-md border border-border bg-white px-2 text-sm tabular-nums"
-                          inputMode="numeric"
-                          min={0}
-                          onChange={(event) => setCounts((current) => ({ ...current, [row.variantId]: event.target.value.replace(/\D/g, "") }))}
+                          onChange={(event) => setCounts((current) => ({ ...current, [row.variantId]: event.target.value }))}
                           placeholder="—"
                           value={counts[row.variantId] ?? ""}
                         />
