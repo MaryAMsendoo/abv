@@ -25,7 +25,10 @@ export type FinanceSummary = {
     salesKobo: number;
     salesWithCostKobo: number;
     costKobo: number;
+    /** Discounts on items with a cost price (each order's shared by value). */
     discountKobo: number;
+    /** Paystack fees on items with a cost price. */
+    feesKobo: number;
     unitsWithoutCost: number;
   }[];
   /** Super Admin only (costs.view + expenses.manage): one row per day of the range. */

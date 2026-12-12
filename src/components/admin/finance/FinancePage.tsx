@@ -120,11 +120,12 @@ export function FinancePage() {
       salesWithCost: sum.salesWithCost + row.salesWithCostKobo,
       cost: sum.cost + row.costKobo,
       discount: sum.discount + row.discountKobo,
+      fees: sum.fees + row.feesKobo,
       unitsWithoutCost: sum.unitsWithoutCost + row.unitsWithoutCost,
     }),
-    { salesWithCost: 0, cost: 0, discount: 0, unitsWithoutCost: 0 },
+    { salesWithCost: 0, cost: 0, discount: 0, fees: 0, unitsWithoutCost: 0 },
   );
-  const profitKobo = profit.salesWithCost - profit.cost - profit.discount - feesKobo;
+  const profitKobo = profit.salesWithCost - profit.cost - profit.discount - profit.fees;
   const tills = summary?.inStore.tills;
 
   return (
@@ -403,7 +404,7 @@ function ProfitSection({ days, channel }: { days: ProfitDay[]; channel: Channel 
         <div>
           <h2 className="text-lg font-semibold text-foreground">Profit and expenses</h2>
           <p className="max-w-3xl text-sm text-muted">
-            Only you see this. Profit = item sales − their cost price − discounts{channel !== "in_store" ? " − Paystack fees" : ""}.
+            Only you see this. Profit = item sales − their cost price − discounts{channel !== "in_store" ? " − Paystack fees" : ""}. Items without a cost price are left out, with their discounts and fees.
             {all ? " Net profit is what's left after the shop's expenses." : " Expenses are the whole shop's, so choose \"All\" to see net profit."}
           </p>
         </div>
