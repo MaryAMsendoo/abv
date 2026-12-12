@@ -33,6 +33,8 @@ export type RealAdminProduct = {
   variantCount: number;
   createdAt: string;
   updatedAt: string;
+  /** Super Admin only (costs.view): lowest/highest cost over the colours/sizes, and how many have none. */
+  cost?: { minKobo: number | null; maxKobo: number | null; missing: number };
 };
 
 export type AdminProductDiscount = {

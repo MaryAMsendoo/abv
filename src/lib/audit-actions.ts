@@ -15,6 +15,8 @@ export const ACTIONS: Record<string, string> = {
   "stock_flag.resolve": "Recounted an item",
   "variant.supplier_barcode": "Linked a supplier barcode",
   "product.costs": "Changed cost prices",
+  "expense.recorded": "Recorded an expense",
+  "expense.removed": "Removed an expense",
   "product.created": "Added a product",
   "product.updated": "Edited a product",
   "product.images_replaced": "Changed product photos",
