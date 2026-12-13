@@ -91,7 +91,7 @@ export function ProductCreatePage() {
   }
 
   async function submit(publicationState: "draft" | "published") {
-    const found = validateProductForm(values, true, images, sizes);
+    const found = validateProductForm(values, true, images, sizes, canSeeCosts);
     setErrors(found);
     if (Object.keys(found).length) {
       showFirstError(Object.keys(found)[0]);
@@ -195,6 +195,7 @@ export function ProductCreatePage() {
         <Card>
           <form
             className="grid gap-6"
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
               void submit("draft");

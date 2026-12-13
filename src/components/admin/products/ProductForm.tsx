@@ -63,6 +63,8 @@ export function validateProductForm(
   includeStock: boolean,
   images: ProductImageDraft[] = [],
   sizes: string[] = [],
+  /** The Super Admin must give the cost price, so profit is never missing. */
+  requireCost = false,
 ): ProductFormErrors {
   const errors: ProductFormErrors = {};
   const price = Number(values.price);
@@ -71,7 +73,8 @@ export function validateProductForm(
   if (!values.categoryId) errors.categoryId = "Choose a category.";
   if (!Number.isFinite(price) || price <= 0) errors.price = "Enter a price above zero.";
   const cost = values.costPrice.trim();
-  if (cost && !(Number(cost) >= 0)) errors.costPrice = "Enter what one item costs you, or leave it empty.";
+  if (requireCost && !cost) errors.costPrice = "Enter what one item costs you. It's needed to work out your profit.";
+  else if (cost && !(Number(cost.replace(/,/g, "")) > 0)) errors.costPrice = "Enter what one item costs you: an amount above zero.";
   const badVariantPrice = previewVariants(values).find((label) => {
     const typed = values.variantPrices[label]?.trim();
     return typed !== undefined && typed !== "" && !(Number(typed) > 0);
@@ -233,13 +236,14 @@ export function ProductForm({
                 min="0"
                 onChange={(event) => onChange({ costPrice: event.target.value })}
                 placeholder="What one item costs you"
+                required
                 step="any"
                 type="number"
                 value={values.costPrice}
               />
               <p className="text-xs text-muted">
                 {margin === null
-                  ? "Used to work out your profit. You can set a different cost for one colour later on the product page."
+                  ? "Needed to work out your profit. You can set a different cost for one colour later on the product page."
                   : `Profit per item: NGN ${(priceNumber - costNumber).toLocaleString("en-NG")} (${margin}% margin).`}
               </p>
             </div>
